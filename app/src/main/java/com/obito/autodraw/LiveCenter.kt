@@ -1,4 +1,5 @@
 package com.obito.autodraw
+import androidx.compose.foundation.clickable
 
 import android.graphics.Bitmap
 import androidx.compose.foundation.background
