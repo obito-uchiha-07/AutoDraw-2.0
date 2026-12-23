@@ -207,6 +207,7 @@ fun VyroxDashboard() {
                     SmallAction("STOP SESSION") { drawingStarted = false; sessionMessage = "SESSION STOPPED" }
                 }
                 Text("●  $sessionMessage", color = Neon, fontSize = 10.sp, fontWeight = FontWeight.Medium)
+                FloatingLauncherControls()
                 Text("VYROX · MADE BY OBITO", color = Muted, fontSize = 9.sp, letterSpacing = 1.5.sp, modifier = Modifier.align(Alignment.CenterHorizontally))
             }
         }
