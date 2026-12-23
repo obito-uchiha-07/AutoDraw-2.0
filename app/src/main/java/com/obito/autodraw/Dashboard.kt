@@ -1,5 +1,7 @@
 package com.obito.autodraw
 
+import android.graphics.Bitmap
+import android.graphics.BitmapFactory
 import android.net.Uri
 import android.widget.ImageView
 import androidx.activity.compose.rememberLauncherForActivityResult
@@ -15,6 +17,9 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.*
 import androidx.compose.ui.viewinterop.AndroidView
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 
 private val Neon = Color(0xFF00FF66)
 private val Background = Color(0xFF050807)
@@ -25,176 +30,126 @@ private val Muted = Color(0xFF8AA394)
 fun VyroxDashboard() {
     var imageUri by remember { mutableStateOf<Uri?>(null) }
     var mode by remember { mutableStateOf("OUTLINE") }
+    var detail by remember { mutableFloatStateOf(55f) }
     var opacity by remember { mutableFloatStateOf(75f) }
-    var stroke by remember { mutableFloatStateOf(3f) }
+    var sourceBitmap by remember { mutableStateOf<Bitmap?>(null) }
+    var resultBitmap by remember { mutableStateOf<Bitmap?>(null) }
+    var status by remember { mutableStateOf("IDLE • SELECT A PHOTO") }
+    var processing by remember { mutableStateOf(false) }
 
     val context = LocalContext.current
-
+    val scope = rememberCoroutineScope()
     val picker = rememberLauncherForActivityResult(
         ActivityResultContracts.GetContent()
-    ) { uri -> imageUri = uri }
+    ) { uri ->
+        imageUri = uri
+        sourceBitmap = null
+        resultBitmap = null
+        status = if (uri == null) "IDLE • SELECT A PHOTO" else "PHOTO SELECTED • READY"
+        if (uri != null) {
+            scope.launch {
+                val loaded = withContext(Dispatchers.IO) {
+                    runCatching {
+                        context.contentResolver.openInputStream(uri)?.use { input ->
+                            BitmapFactory.decodeStream(input)
+                        }
+                    }.getOrNull()
+                }
+                sourceBitmap = loaded
+                if (loaded == null) status = "COULD NOT READ IMAGE • TRY ANOTHER PHOTO"
+            }
+        }
+    }
 
-    MaterialTheme {
-        Box(
-            modifier = Modifier
-                .fillMaxSize()
-                .background(Background)
-        ) {
+    MaterialTheme(colorScheme = darkColorScheme(primary = Neon, background = Background, surface = Panel)) {
+        Box(Modifier.fillMaxSize().background(Background)) {
             Column(
-                modifier = Modifier
-                    .fillMaxSize()
-                    .verticalScroll(rememberScrollState())
-                    .padding(20.dp),
-                verticalArrangement = Arrangement.spacedBy(18.dp)
+                Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(18.dp),
+                verticalArrangement = Arrangement.spacedBy(15.dp)
             ) {
-                Text(
-                    "VYROX",
-                    color = Neon,
-                    fontSize = 34.sp,
-                    fontWeight = FontWeight.Black,
-                    letterSpacing = 5.sp
-                )
+                Text("VYROX", color = Neon, fontSize = 34.sp, fontWeight = FontWeight.Black, letterSpacing = 5.sp)
+                Text("MADE BY OBITO  //  MATRIX ENGINE", color = Muted, fontSize = 10.sp, letterSpacing = 2.sp)
+                HorizontalDivider(color = Neon.copy(alpha = .4f))
 
-                Text(
-                    "MADE BY OBITO  //  MATRIX ENGINE",
-                    color = Muted,
-                    fontSize = 10.sp,
-                    letterSpacing = 2.sp
-                )
+                SectionLabel("IMAGE SOURCE")
+                ImagePanel(bitmap = sourceBitmap, emptyText = if (imageUri == null) "NO IMAGE SELECTED" else "LOADING IMAGE…")
+                NeonActionButton("＋  SELECT PHOTO", Modifier.fillMaxWidth()) { picker.launch("image/*") }
 
-                HorizontalDivider(color = Neon.copy(alpha = 0.4f))
-
-                Text("IMAGE WORKSPACE", color = Neon, fontSize = 13.sp)
-
-                Box(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .height(220.dp)
-                        .background(Panel, RoundedCornerShape(16.dp))
-                        .border(
-                            1.dp,
-                            Neon.copy(alpha = 0.6f),
-                            RoundedCornerShape(16.dp)
-                        ),
-                    contentAlignment = Alignment.Center
-                ) {
-                    if (imageUri != null) {
-                        AndroidView(
-                            factory = {
-                                ImageView(it).apply {
-                                    scaleType = ImageView.ScaleType.FIT_CENTER
-                                }
-                            },
-                            update = { it.setImageURI(imageUri) },
-                            modifier = Modifier.fillMaxSize()
-                        )
-                    } else {
-                        Text(
-                            "NO IMAGE SELECTED",
-                            color = Muted,
-                            fontSize = 12.sp
-                        )
-                    }
-                }
-
-                NeonActionButton("＋  SELECT IMAGE") {
-                    picker.launch("image/*")
-                }
-
-                Text("DRAWING MODE", color = Neon, fontSize = 13.sp)
-
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.spacedBy(8.dp)
-                ) {
+                SectionLabel("DRAWING MODE")
+                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(7.dp)) {
                     listOf("OUTLINE", "COLOR", "SHADING").forEach { item ->
                         Box(
-                            modifier = Modifier
-                                .weight(1f)
-                                .border(
-                                    1.dp,
-                                    if (mode == item) Neon else Muted,
-                                    RoundedCornerShape(10.dp)
-                                )
-                                .background(
-                                    if (mode == item) Neon.copy(alpha = 0.12f)
-                                    else Panel,
-                                    RoundedCornerShape(10.dp)
-                                )
-                                .clickable { mode = item }
-                                .padding(vertical = 14.dp),
+                            Modifier.weight(1f).border(1.dp, if (mode == item) Neon else Muted, RoundedCornerShape(9.dp))
+                                .background(if (mode == item) Neon.copy(alpha = .12f) else Panel, RoundedCornerShape(9.dp))
+                                .clickable { mode = item }.padding(vertical = 13.dp),
                             contentAlignment = Alignment.Center
                         ) {
-                            Text(
-                                item,
-                                color = if (mode == item) Neon else Muted,
-                                fontSize = 10.sp,
-                                fontWeight = FontWeight.Bold
-                            )
+                            Text(item, color = if (mode == item) Neon else Muted, fontSize = 10.sp, fontWeight = FontWeight.Bold)
                         }
                     }
                 }
 
-                Text(
-                    "OVERLAY OPACITY  ${opacity.toInt()}%",
-                    color = Neon
-                )
+                Text("DETAIL  ${detail.toInt()}", color = Neon, fontSize = 12.sp)
+                Slider(value = detail, onValueChange = { detail = it }, valueRange = 0f..100f,
+                    colors = SliderDefaults.colors(thumbColor = Neon, activeTrackColor = Neon))
+                Text("REFERENCE OPACITY  ${opacity.toInt()}%", color = Neon, fontSize = 12.sp)
+                Slider(value = opacity, onValueChange = { opacity = it }, valueRange = 10f..100f,
+                    colors = SliderDefaults.colors(thumbColor = Neon, activeTrackColor = Neon))
 
-                Slider(
-                    value = opacity,
-                    onValueChange = { opacity = it },
-                    valueRange = 0f..100f,
-                    colors = SliderDefaults.colors(
-                        thumbColor = Neon,
-                        activeTrackColor = Neon
-                    )
-                )
-
-                Text(
-                    "STROKE WIDTH  ${stroke.toInt()}",
-                    color = Neon
-                )
-
-                Slider(
-                    value = stroke,
-                    onValueChange = { stroke = it },
-                    valueRange = 1f..10f,
-                    colors = SliderDefaults.colors(
-                        thumbColor = Neon,
-                        activeTrackColor = Neon
-                    )
-                )
-
-                HorizontalDivider(color = Neon.copy(alpha = 0.3f))
-
-                Text("FLOATING WORKSPACE", color = Neon, fontSize = 13.sp)
-
-                Text(
-                    "Use your reference image over another drawing app with VYROX FLOAT.",
-                    color = Muted,
-                    fontSize = 12.sp
-                )
-
-                NeonActionButton("VYROX FLOAT  →") {
-                    android.widget.Toast.makeText(
-                        context,
-                        "Floating panel setup is coming next.",
-                        android.widget.Toast.LENGTH_SHORT
-                    ).show()
+                NeonActionButton(
+                    if (processing) "PROCESSING…" else "⚡  GENERATE DRAWING PREVIEW",
+                    Modifier.fillMaxWidth(),
+                    enabled = sourceBitmap != null && !processing
+                ) {
+                    val input = sourceBitmap
+                    if (input != null) {
+                        processing = true
+                        status = "PROCESSING IMAGE • PLEASE WAIT"
+                        scope.launch {
+                            val output = withContext(Dispatchers.Default) {
+                                runCatching { ImageProcessor.process(input, mode, detail) }.getOrNull()
+                            }
+                            resultBitmap = output
+                            processing = false
+                            status = if (output != null) "PREVIEW READY • NOT DRAWN ON OTHER APP" else "PROCESSING FAILED"
+                        }
+                    }
                 }
 
-                Text(
-                    "SYSTEM STATUS  •  READY",
-                    color = Neon,
-                    fontSize = 11.sp
-                )
+                SectionLabel("LIVE BOARD • EXPECTED RESULT")
+                ImagePanel(bitmap = resultBitmap, emptyText = "GENERATE A PREVIEW TO SEE THE RESULT")
 
+                Text("SYSTEM STATUS  •  $status", color = Neon, fontSize = 11.sp)
                 Text(
-                    "VYROX  //  MADE BY OBITO",
-                    color = Muted,
-                    fontSize = 10.sp
+                    "NOTE: This preview converts the selected image. Automatic touch drawing, floating overlay and LIVE MIRROR are not implemented yet.",
+                    color = Muted, fontSize = 11.sp, lineHeight = 16.sp
                 )
+                Text("VYROX  //  MADE BY OBITO", color = Muted, fontSize = 10.sp)
             }
+        }
+    }
+}
+
+@Composable
+private fun SectionLabel(text: String) {
+    Text(text, color = Neon, fontSize = 13.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.5.sp)
+}
+
+@Composable
+private fun ImagePanel(bitmap: Bitmap?, emptyText: String) {
+    Box(
+        Modifier.fillMaxWidth().height(220.dp).background(Panel, RoundedCornerShape(14.dp))
+            .border(1.dp, Neon.copy(alpha = .55f), RoundedCornerShape(14.dp)),
+        contentAlignment = Alignment.Center
+    ) {
+        if (bitmap != null) {
+            AndroidView(
+                factory = { ImageView(it).apply { scaleType = ImageView.ScaleType.FIT_CENTER } },
+                update = { it.setImageBitmap(bitmap) },
+                modifier = Modifier.fillMaxSize().padding(6.dp)
+            )
+        } else {
+            Text(emptyText, color = Muted, fontSize = 11.sp)
         }
     }
 }
@@ -202,22 +157,17 @@ fun VyroxDashboard() {
 @Composable
 private fun NeonActionButton(
     text: String,
+    modifier: Modifier = Modifier,
+    enabled: Boolean = true,
     onClick: () -> Unit
 ) {
     Box(
-        modifier = Modifier
-            .fillMaxWidth()
-            .height(52.dp)
-            .border(1.5.dp, Neon, RoundedCornerShape(12.dp))
+        modifier.height(52.dp)
+            .border(1.5.dp, if (enabled) Neon else Muted, RoundedCornerShape(12.dp))
             .background(Panel, RoundedCornerShape(12.dp))
-            .clickable { onClick() },
+            .clickable(enabled = enabled) { onClick() },
         contentAlignment = Alignment.Center
     ) {
-        Text(
-            text,
-            color = Neon,
-            fontWeight = FontWeight.Bold,
-            letterSpacing = 1.5.sp
-        )
+        Text(text, color = if (enabled) Neon else Muted, fontWeight = FontWeight.Bold, letterSpacing = 1.sp, fontSize = 12.sp)
     }
 }
