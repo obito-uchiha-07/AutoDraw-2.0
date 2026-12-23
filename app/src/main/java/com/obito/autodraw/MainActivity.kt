@@ -2,6 +2,12 @@ package com.obito.autodraw
 
 import android.os.Bundle
 import android.net.Uri
+import android.content.Intent
+import android.provider.Settings
+import android.widget.Toast
+import androidx.compose.ui.viewinterop.AndroidView
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.foundation.rememberScrollState
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.activity.compose.rememberLauncherForActivityResult
@@ -41,7 +47,7 @@ class MainActivity : ComponentActivity() {
         super.onCreate(savedInstanceState)
         window.statusBarColor = android.graphics.Color.rgb(5, 8, 7)
         window.navigationBarColor = android.graphics.Color.rgb(5, 8, 7)
-        setContent { AutoDrawApp() }
+        setContent { VyroxDashboard() }
     }
 }
 
