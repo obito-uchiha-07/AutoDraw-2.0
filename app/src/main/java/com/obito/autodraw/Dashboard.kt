@@ -1,6 +1,11 @@
 package com.obito.autodraw
 
 import android.net.Uri
+import android.graphics.Bitmap
+import android.graphics.BitmapFactory
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 import android.widget.ImageView
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
@@ -47,10 +52,15 @@ fun VyroxDashboard() {
     var completedColors by remember { mutableIntStateOf(0) }
     var isPaused by remember { mutableStateOf(false) }
     var sessionMessage by remember { mutableStateOf("READY · SELECT AN IMAGE") }
+    var processedPreview by remember { mutableStateOf<Bitmap?>(null) }
+    var engineEvents by remember { mutableStateOf(listOf("VYROX UI initialized")) }
+    val scope = rememberCoroutineScope()
 
     val context = LocalContext.current
     val picker = rememberLauncherForActivityResult(ActivityResultContracts.GetContent()) { uri ->
         imageUri = uri
+        processedPreview = null
+        engineEvents = engineEvents + if (uri != null) "Image selected: $uri" else "Image selection cancelled"
         drawingStarted = false
         currentColorIndex = -1
         completedColors = 0
@@ -59,8 +69,8 @@ fun VyroxDashboard() {
 
     val currentColorName = when {
         currentColorIndex == 0 -> "BLACK"
-        currentColorIndex in 1..99 -> "PALETTE SLOT ${currentColorIndex + 1}"
-        currentColorIndex == 100 -> "COMPLETE"
+        currentColorIndex in 1..119 -> "PALETTE SLOT ${currentColorIndex + 1}"
+        currentColorIndex == 120 -> "COMPLETE"
         else -> "NOT STARTED"
     }
 
@@ -106,6 +116,14 @@ fun VyroxDashboard() {
                     NeonActionButton("＋  SELECT IMAGE") { picker.launch("image/*") }
                 }
 
+                VyroxLiveCenter(
+                    preview = processedPreview,
+                    events = engineEvents,
+                    sessionActive = drawingStarted,
+                    currentMode = mode,
+                    detail = detail
+                )
+
                 VyroxPanel("DRAWING MODE", "Choose the processing approach.") {
                     Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(7.dp)) {
                         listOf("OUTLINE", "COLOR", "SHADING").forEach { item ->
@@ -144,7 +162,7 @@ fun VyroxDashboard() {
                 }
 
                 if (mode == "COLOR") {
-                    VyroxPanel("COLOR CONTROL · FIXED 100", "Palette order is locked. Your supplied palette will fill these slots.") {
+                    VyroxPanel("COLOR CONTROL · FIXED 120", "Palette order is locked. Your supplied palette will fill these slots.") {
                         Row(verticalAlignment = Alignment.CenterVertically) {
                             Box(Modifier.size(34.dp).background(Color.Black, RoundedCornerShape(8.dp)).border(1.dp, Color.White.copy(alpha = .5f), RoundedCornerShape(8.dp)))
                             Spacer(Modifier.width(10.dp))
@@ -155,23 +173,25 @@ fun VyroxDashboard() {
                             Text("LOCKED", color = Neon, fontSize = 9.sp)
                         }
                         HorizontalDivider(color = Neon.copy(alpha = .2f))
-                        Text("100 fixed slots · no add/remove controls", color = Neon, fontSize = 11.sp)
+                        Text("120 fixed slots · no add/remove controls", color = Neon, fontSize = 11.sp)
                         Text("Palette not loaded yet. Unprovided slots remain placeholders until you share your exact colors.", color = Muted, fontSize = 10.sp)
-                        if (drawingStarted && currentColorIndex in 0..99) {
+                        if (drawingStarted && currentColorIndex in 0..119) {
                             ColorStepCard(currentColorIndex, currentColorName, completedColors)
-                            if (!isPaused) NeonActionButton("CONTINUE · ${if (currentColorIndex == 99) "FINISH" else "NEXT COLOR"}") {
-                                completedColors = (completedColors + 1).coerceAtMost(100)
-                                currentColorIndex = if (currentColorIndex < 99) currentColorIndex + 1 else 100
-                                sessionMessage = if (currentColorIndex == 100) "COLOR SEQUENCE COMPLETE" else "SELECT ${colorLabel(currentColorIndex)} IN YOUR DRAWING APP, THEN CONTINUE"
+                            if (!isPaused) NeonActionButton("CONTINUE · ${if (currentColorIndex == 119) "FINISH" else "NEXT COLOR"}") {
+                                completedColors = (completedColors + 1).coerceAtMost(120)
+                                engineEvents = engineEvents + "User acknowledged colour step ${currentColorIndex + 1}"
+                                currentColorIndex = if (currentColorIndex < 119) currentColorIndex + 1 else 120
+                                sessionMessage = if (currentColorIndex == 120) "COLOR SEQUENCE COMPLETE" else "SELECT ${colorLabel(currentColorIndex)} IN YOUR DRAWING APP, THEN CONTINUE"
                             }
                             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                                 SmallAction("RETRY SAME COLOR") { sessionMessage = "RETRY ${currentColorName} · CURRENT STEP KEPT" }
                                 SmallAction(if (isPaused) "RESUME" else "PAUSE") {
                                     isPaused = !isPaused
+                                    engineEvents = engineEvents + if (isPaused) "Workflow paused by user" else "Workflow resumed by user"
                                     sessionMessage = if (isPaused) "PAUSED · ${currentColorName}" else "RESUMED · ${currentColorName}"
                                 }
                             }
-                            if (currentColorIndex == 100) Text("All 100 palette steps have been acknowledged. Actual drawing automation is a separate engine milestone.", color = Neon, fontSize = 10.sp)
+                            if (currentColorIndex == 120) Text("All 120 palette steps have been acknowledged. Actual drawing automation is a separate engine milestone.", color = Neon, fontSize = 10.sp)
                         }
                     }
                 }
@@ -190,17 +210,45 @@ fun VyroxDashboard() {
                         completedColors = 0
                         isPaused = false
                         sessionMessage = "SESSION RESET"
+                        engineEvents = engineEvents + "Session reset by user"
                     } else if (imageUri == null) {
                         sessionMessage = "SELECT AN IMAGE FIRST"
-                    } else if (mode == "COLOR") {
-                        drawingStarted = true
-                        currentColorIndex = 0
-                        completedColors = 0
-                        isPaused = false
-                        sessionMessage = "BLACK FIRST · COLOR STEP 01 / 100"
                     } else {
                         drawingStarted = true
-                        sessionMessage = "$mode · $detail · SESSION READY"
+                        isPaused = false
+                        engineEvents = engineEvents + "Preview processing started · $mode · $detail"
+                        sessionMessage = "PROCESSING PREVIEW · $mode · $detail"
+                        val selectedUri = imageUri
+                        scope.launch {
+                            val result = withContext(Dispatchers.IO) {
+                                runCatching {
+                                    context.contentResolver.openInputStream(selectedUri!!)?.use { stream ->
+                                        BitmapFactory.decodeStream(stream)
+                                    }?.let { source ->
+                                        val factor = when (detail) {
+                                            "FAST" -> 35f
+                                            "DETAILED" -> 65f
+                                            "ULTRA" -> 85f
+                                            else -> 100f
+                                        }
+                                        ImageProcessor.process(source, mode, factor)
+                                    }
+                                }.getOrNull()
+                            }
+                            processedPreview = result
+                            if (result != null) {
+                                engineEvents = engineEvents + "Preview processing completed · ${result.width}×${result.height}"
+                                sessionMessage = "PREVIEW READY · DRAWING AUTOMATION NOT CONNECTED"
+                                if (mode == "COLOR") {
+                                    currentColorIndex = 0
+                                    completedColors = 0
+                                    engineEvents = engineEvents + "Colour workflow prepared · exact palette values still need source image"
+                                }
+                            } else {
+                                engineEvents = engineEvents + "ERROR · Could not decode or process selected image"
+                                sessionMessage = "PREVIEW FAILED · TRY ANOTHER IMAGE"
+                            }
+                        }
                     }
                 }
                 if (drawingStarted && mode != "COLOR") {
@@ -238,7 +286,7 @@ private fun ColorStepCard(index: Int, name: String, completed: Int) {
         Column(Modifier.weight(1f)) {
             Text("NEXT COLOR", color = Muted, fontSize = 9.sp)
             Text(name, color = Neon, fontSize = 16.sp, fontWeight = FontWeight.Black)
-            Text("STEP ${index + 1} / 100", color = Muted, fontSize = 9.sp)
+            Text("STEP ${index + 1} / 120", color = Muted, fontSize = 9.sp)
         }
         Text("$completed%", color = Neon, fontSize = 13.sp, fontWeight = FontWeight.Bold)
     }
