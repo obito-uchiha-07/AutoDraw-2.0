@@ -69,7 +69,7 @@ fun VyroxLiveCenter(
                 Text("Android MediaProjection permission flow and a real capture session are still required. No fake screen feed is shown.", color = LiveMuted, fontSize = 10.sp)
             }
             else -> {
-                Text(if (sessionActive) "SESSION: ACTIVE · ENGINE EXECUTION NOT CONNECTED" else "SESSION: IDLE", color = LiveNeon, fontSize = 10.sp, fontWeight = FontWeight.Bold)
+                Text(if (sessionActive) "PREVIEW: READY · DRAWING ENGINE NOT CONNECTED" else "SESSION: IDLE", color = LiveNeon, fontSize = 10.sp, fontWeight = FontWeight.Bold)
                 if (events.isEmpty()) Text("No events yet. Select an image and start a preview.", color = LiveMuted, fontSize = 9.sp)
                 events.takeLast(12).asReversed().forEach { event ->
                     Text("› $event", color = LiveMuted, fontSize = 9.sp)

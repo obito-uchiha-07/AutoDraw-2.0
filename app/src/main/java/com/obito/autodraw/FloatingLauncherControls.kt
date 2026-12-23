@@ -24,38 +24,40 @@ import com.obito.autodraw.overlay.VyroxFloatingService
 fun FloatingLauncherControls() {
     val context = LocalContext.current
     var enabled by remember { mutableStateOf(false) }
+    val hasPermission = Build.VERSION.SDK_INT < Build.VERSION_CODES.M || Settings.canDrawOverlays(context)
+
     Column(
-        Modifier.fillMaxWidth().background(Color(0xFF0B1510), RoundedCornerShape(14.dp))
-            .border(1.dp, Color(0xFF00FF66).copy(alpha = .35f), RoundedCornerShape(14.dp))
-            .padding(14.dp),
-        verticalArrangement = Arrangement.spacedBy(9.dp)
+        Modifier.fillMaxWidth().background(Color(0xFF07100B), RoundedCornerShape(10.dp))
+            .border(1.dp, Color(0xFF00FF66).copy(alpha = .3f), RoundedCornerShape(10.dp)).padding(12.dp),
+        verticalArrangement = Arrangement.spacedBy(8.dp)
     ) {
-        Text("FLOATING SCREEN", color = Color(0xFF00FF66), fontSize = 12.sp, fontWeight = FontWeight.Bold)
-        Text("A small draggable V bubble. Tap to expand; tap the square control to collapse.", color = Color(0xFF8AA394), fontSize = 10.sp)
-        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            Box(
-                Modifier.weight(1f).background(Color(0xFF102419), RoundedCornerShape(9.dp))
-                    .clickable {
-                        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.M && !Settings.canDrawOverlays(context)) {
-                            val intent = Intent(Settings.ACTION_MANAGE_OVERLAY_PERMISSION, Uri.parse("package:" + context.packageName))
-                            context.startActivity(intent)
-                        } else {
-                            val intent = Intent(context, VyroxFloatingService::class.java)
-                            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) context.startForegroundService(intent) else context.startService(intent)
-                            enabled = true
-                        }
-                    }.padding(12.dp),
-                contentAlignment = Alignment.Center
-            ) { Text("FLOAT ON", color = Color(0xFF00FF66), fontSize = 10.sp, fontWeight = FontWeight.Bold) }
-            Box(
-                Modifier.weight(1f).background(Color(0xFF102419), RoundedCornerShape(9.dp))
-                    .clickable {
+        Text("FLOATING CONTROLLER", color = Color(0xFF00FF66), fontSize = 11.sp, fontWeight = FontWeight.Bold)
+        Text("A compact draggable V bubble. Tap to expand or collapse.", color = Color(0xFF8AA394), fontSize = 9.sp)
+        Box(
+            Modifier.fillMaxWidth().background(Color(0xFF102419), RoundedCornerShape(9.dp))
+                .clickable {
+                    if (enabled) {
                         context.stopService(Intent(context, VyroxFloatingService::class.java))
                         enabled = false
-                    }.padding(12.dp),
-                contentAlignment = Alignment.Center
-            ) { Text("FLOAT OFF", color = Color(0xFF00FF66), fontSize = 10.sp, fontWeight = FontWeight.Bold) }
+                    } else if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.M && !Settings.canDrawOverlays(context)) {
+                        context.startActivity(Intent(Settings.ACTION_MANAGE_OVERLAY_PERMISSION, Uri.parse("package:${context.packageName}")))
+                    } else {
+                        val intent = Intent(context, VyroxFloatingService::class.java)
+                        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) context.startForegroundService(intent) else context.startService(intent)
+                        enabled = true
+                    }
+                }.padding(13.dp),
+            contentAlignment = Alignment.Center
+        ) {
+            Text(if (enabled) "FLOAT ON  ·  TAP TO TURN OFF" else "FLOAT OFF  ·  TAP TO TURN ON", color = Color(0xFF00FF66), fontSize = 10.sp, fontWeight = FontWeight.Bold)
         }
-        Text(if (enabled) "FLOATING CONTROLLER REQUESTED" else "FLOATING CONTROLLER OFF", color = Color(0xFF8AA394), fontSize = 9.sp)
+        Text(
+            when {
+                enabled -> "CONTROLLER START REQUESTED"
+                !hasPermission -> "OVERLAY PERMISSION REQUIRED · ALLOW IT, THEN TAP AGAIN"
+                else -> "CONTROLLER OFF"
+            },
+            color = Color(0xFF8AA394), fontSize = 9.sp
+        )
     }
 }

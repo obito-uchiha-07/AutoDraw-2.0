@@ -1,313 +1,289 @@
 package com.obito.autodraw
 
-import android.net.Uri
 import android.graphics.Bitmap
 import android.graphics.BitmapFactory
-import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.launch
-import kotlinx.coroutines.withContext
-import android.widget.ImageView
+import android.net.Uri
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
-import androidx.compose.foundation.*
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
-import androidx.compose.ui.*
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.unit.*
-import androidx.compose.ui.viewinterop.AndroidView
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
+import kotlinx.coroutines.delay
 
 private val Neon = Color(0xFF00FF66)
 private val Background = Color(0xFF050807)
 private val Panel = Color(0xFF0B1510)
 private val Muted = Color(0xFF8AA394)
 
-private data class DetailOption(
-    val id: String,
-    val title: String,
-    val subtitle: String,
-    val density: String
-)
-
-private val detailOptions = listOf(
-    DetailOption("FAST", "FAST", "Quick preview and lighter stroke planning", "LOW"),
-    DetailOption("DETAILED", "DETAILED", "Fine edges and balanced texture", "HIGH"),
-    DetailOption("ULTRA", "ULTRA", "Dense detail, slower processing", "VERY HIGH"),
-    DetailOption("MAXIMUM", "MAXIMUM", "Highest practical detail; longest processing", "MAX")
-)
-
 @Composable
 fun VyroxDashboard() {
+    val context = LocalContext.current
     var imageUri by remember { mutableStateOf<Uri?>(null) }
     var mode by remember { mutableStateOf("OUTLINE") }
     var detail by remember { mutableStateOf("ULTRA") }
-    var opacity by remember { mutableFloatStateOf(75f) }
-    var stroke by remember { mutableFloatStateOf(3f) }
-    var drawingStarted by remember { mutableStateOf(false) }
+    var detailStrength by remember { mutableFloatStateOf(82f) }
+    var autoTune by remember { mutableStateOf(true) }
+    var processedPreview by remember { mutableStateOf<Bitmap?>(null) }
+    var processing by remember { mutableStateOf(false) }
+    var sessionActive by remember { mutableStateOf(false) }
+    var events by remember { mutableStateOf(listOf("VYROX initialized · local preview engine ready")) }
+    var sessionMessage by remember { mutableStateOf("READY · SELECT AN IMAGE") }
     var currentColorIndex by remember { mutableIntStateOf(-1) }
     var completedColors by remember { mutableIntStateOf(0) }
-    var isPaused by remember { mutableStateOf(false) }
-    var sessionMessage by remember { mutableStateOf("READY · SELECT AN IMAGE") }
-    var processedPreview by remember { mutableStateOf<Bitmap?>(null) }
-    var engineEvents by remember { mutableStateOf(listOf("VYROX UI initialized")) }
-    val scope = rememberCoroutineScope()
+    var paused by remember { mutableStateOf(false) }
 
-    val context = LocalContext.current
+    fun addEvent(message: String) {
+        events = (events + message).takeLast(80)
+    }
+
     val picker = rememberLauncherForActivityResult(ActivityResultContracts.GetContent()) { uri ->
         imageUri = uri
         processedPreview = null
-        engineEvents = engineEvents + if (uri != null) "Image selected: $uri" else "Image selection cancelled"
-        drawingStarted = false
+        sessionActive = uri != null
         currentColorIndex = -1
         completedColors = 0
-        sessionMessage = if (uri != null) "IMAGE READY · CHOOSE YOUR MODE" else "READY · SELECT AN IMAGE"
+        paused = false
+        if (uri != null) {
+            sessionMessage = "IMAGE SELECTED · PREPARING PREVIEW"
+            addEvent("Image selected · preview queued")
+        } else {
+            sessionMessage = "READY · SELECT AN IMAGE"
+            addEvent("Image selection cancelled")
+        }
     }
 
-    val currentColorName = when {
-        currentColorIndex == 0 -> "BLACK"
-        currentColorIndex in 1..119 -> "PALETTE SLOT ${currentColorIndex + 1}"
-        currentColorIndex == 120 -> "COMPLETE"
-        else -> "NOT STARTED"
+    LaunchedEffect(imageUri, mode, detail, detailStrength, autoTune) {
+        val uri = imageUri ?: return@LaunchedEffect
+        delay(250)
+        processing = true
+        processedPreview = null
+        addEvent("Processing started · $mode · $detail")
+        sessionMessage = "PROCESSING PREVIEW · $mode"
+        val result = withContext(Dispatchers.IO) {
+            runCatching {
+                val bounds = BitmapFactory.Options().apply { inJustDecodeBounds = true }
+                context.contentResolver.openInputStream(uri)?.use {
+                    BitmapFactory.decodeStream(it, null, bounds)
+                }
+                val maxDimension = when (detail) {
+                    "FAST" -> 1280
+                    "DETAILED" -> 1920
+                    "ULTRA" -> 2560
+                    else -> 3072
+                }
+                var sample = 1
+                while (bounds.outWidth / sample > maxDimension || bounds.outHeight / sample > maxDimension) {
+                    sample *= 2
+                }
+                val options = BitmapFactory.Options().apply { inSampleSize = sample.coerceAtLeast(1) }
+                val bitmap = context.contentResolver.openInputStream(uri)?.use {
+                    BitmapFactory.decodeStream(it, null, options)
+                } ?: error("Could not decode image")
+                val strength = if (autoTune) detailStrength else 65f
+                ImageProcessor.process(bitmap, mode, strength)
+            }.getOrNull()
+        }
+        processedPreview = result
+        processing = false
+        if (result != null) {
+            addEvent("Preview ready · ${result.width}×${result.height}")
+            if (mode == "COLOR" && !ColorPalette.isLoaded) {
+                addEvent("COLOR preview retained original · exact 120-swatch palette not loaded")
+                sessionMessage = "PREVIEW READY · 120-COLOUR PALETTE REQUIRED"
+            } else {
+                sessionMessage = "PREVIEW READY · DRAWING AUTOMATION NOT CONNECTED"
+            }
+            if (mode == "COLOR" && ColorPalette.isLoaded && currentColorIndex < 0) {
+                currentColorIndex = 0
+                addEvent("120-colour sequence prepared · BLACK first")
+            }
+        } else {
+            addEvent("ERROR · image decode or processing failed")
+            sessionMessage = "PREVIEW FAILED · TRY ANOTHER IMAGE"
+        }
     }
 
-    MaterialTheme(
-        colorScheme = darkColorScheme(
-            primary = Neon,
-            background = Background,
-            surface = Panel,
-            onSurface = Color.White
-        )
-    ) {
+    MaterialTheme(colorScheme = darkColorScheme(primary = Neon, background = Background, surface = Panel)) {
         Box(Modifier.fillMaxSize().background(Background)) {
             Column(
-                Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(18.dp),
-                verticalArrangement = Arrangement.spacedBy(14.dp)
+                Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(16.dp),
+                verticalArrangement = Arrangement.spacedBy(12.dp)
             ) {
                 Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
                     Column(Modifier.weight(1f)) {
-                        Text("VYROX", color = Neon, fontSize = 31.sp, fontWeight = FontWeight.Black, letterSpacing = 4.sp)
-                        Text("MADE BY OBITO  ·  DRAWING STUDIO", color = Muted, fontSize = 9.sp, letterSpacing = 1.5.sp)
+                        Text("VYROX", color = Neon, fontSize = 30.sp, fontWeight = FontWeight.Black, letterSpacing = 4.sp)
+                        Text("MADE BY OBITO · DRAWING STUDIO", color = Muted, fontSize = 9.sp, letterSpacing = 1.4.sp)
                     }
-                    Text("01 / STUDIO", color = Neon, fontSize = 10.sp, fontWeight = FontWeight.Bold)
+                    Text("OFFLINE ENGINE", color = Neon, fontSize = 9.sp, fontWeight = FontWeight.Bold)
                 }
                 HorizontalDivider(color = Neon.copy(alpha = .35f))
 
-                VyroxPanel("IMAGE SOURCE", "Choose the reference image for your drawing.") {
-                    Box(
-                        Modifier.fillMaxWidth().height(190.dp)
-                            .background(Color(0xFF07100B), RoundedCornerShape(12.dp))
-                            .border(1.dp, Neon.copy(alpha = .35f), RoundedCornerShape(12.dp)),
-                        contentAlignment = Alignment.Center
-                    ) {
-                        if (imageUri != null) {
-                            AndroidView(
-                                factory = { ImageView(it).apply { scaleType = ImageView.ScaleType.FIT_CENTER } },
-                                update = { it.setImageURI(imageUri) },
-                                modifier = Modifier.fillMaxSize()
-                            )
-                        } else {
-                            Text("NO IMAGE SELECTED", color = Muted, fontSize = 11.sp)
+                PanelCard("IMAGE SOURCE", "Select a reference image. Preview processing starts automatically.") {
+                    Text(if (imageUri == null) "NO IMAGE SELECTED" else "IMAGE SELECTED", color = Color.White, fontSize = 11.sp)
+                    NeonButton("＋  SELECT IMAGE") { picker.launch("image/*") }
+                }
+
+                PanelCard("LIVE ENGINE LOG", "Real local processing events · no simulated drawing progress.") {
+                    Text(sessionMessage, color = Neon, fontSize = 10.sp, fontWeight = FontWeight.Bold)
+                    if (processing) LinearProgressIndicator(Modifier.fillMaxWidth(), color = Neon, trackColor = Muted.copy(alpha = .2f))
+                    events.takeLast(7).asReversed().forEach {
+                        Text("› $it", color = Muted, fontSize = 9.sp)
+                    }
+                }
+
+                PanelCard("DRAWING MODE", "Choose how the local preview is processed.") {
+                    val modes = listOf("OUTLINE", "COLOR", "SHADING", "BLACK & WHITE")
+                    modes.chunked(2).forEach { rowModes ->
+                        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                            rowModes.forEach { item ->
+                                ModeChip(item, mode == item, Modifier.weight(1f)) {
+                                    mode = item
+                                    if (item != "COLOR") currentColorIndex = -1
+                                }
+                            }
+                            if (rowModes.size == 1) Spacer(Modifier.weight(1f))
                         }
                     }
-                    NeonActionButton("＋  SELECT IMAGE") { picker.launch("image/*") }
+                }
+
+                PanelCard("DETAIL ENGINE + REFRESH SETTINGS", "Higher quality uses more memory and processing time.") {
+                    listOf("FAST", "DETAILED", "ULTRA", "MAXIMUM").forEach { option ->
+                        Row(
+                            Modifier.fillMaxWidth().clickable { detail = option }.padding(vertical = 5.dp),
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            RadioButton(detail == option, onClick = { detail = option }, colors = RadioButtonDefaults.colors(selectedColor = Neon))
+                            Column(Modifier.weight(1f)) {
+                                Text(option, color = if (detail == option) Neon else Color.White, fontSize = 11.sp, fontWeight = FontWeight.Bold)
+                                Text(when (option) {
+                                    "FAST" -> "Fast preview · lower memory"
+                                    "DETAILED" -> "Balanced fine detail"
+                                    "ULTRA" -> "High detail · slower"
+                                    else -> "Maximum practical resolution · slowest"
+                                }, color = Muted, fontSize = 9.sp)
+                            }
+                        }
+                    }
+                    HorizontalDivider(color = Neon.copy(alpha = .2f))
+                    Text("DETAIL STRENGTH · ${detailStrength.toInt()}%", color = Neon, fontSize = 10.sp)
+                    Slider(detailStrength, { detailStrength = it }, valueRange = 0f..100f, colors = SliderDefaults.colors(thumbColor = Neon, activeTrackColor = Neon))
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        Column(Modifier.weight(1f)) {
+                            Text("AUTO TUNING", color = Color.White, fontSize = 10.sp, fontWeight = FontWeight.Bold)
+                            Text("Use selected quality and detail strength", color = Muted, fontSize = 9.sp)
+                        }
+                        Switch(autoTune, { autoTune = it }, colors = SwitchDefaults.colors(checkedThumbColor = Neon, checkedTrackColor = Neon.copy(alpha = .35f)))
+                    }
+                    Text("Preview refresh: automatic after image, mode or setting changes.", color = Muted, fontSize = 9.sp)
+                }
+
+                if (mode == "COLOR") {
+                    PanelCard("COLOR WORKFLOW · FIXED 120", "Black first · original palette order is preserved.") {
+                        Text(if (ColorPalette.isLoaded) "EXACT 120-COLOUR PALETTE LOADED" else "PALETTE NOT LOADED · ORIGINAL 12×10 SWATCH IMAGE REQUIRED", color = if (ColorPalette.isLoaded) Neon else Muted, fontSize = 10.sp)
+                        Text("No substitute RGB values are generated. Colour-step controls activate only after the exact palette is loaded.", color = Muted, fontSize = 9.sp)
+                        if (ColorPalette.isLoaded && currentColorIndex in 0..119) {
+                            Text("${ColorPalette.slotLabel(currentColorIndex)} · STEP ${currentColorIndex + 1}/120", color = Neon, fontSize = 12.sp, fontWeight = FontWeight.Bold)
+                            Text("Acknowledged steps: $completedColors / 120", color = Muted, fontSize = 10.sp)
+                            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                                SmallButton(if (paused) "RESUME" else "PAUSE") { paused = !paused; addEvent(if (paused) "Colour workflow paused" else "Colour workflow resumed") }
+                                SmallButton("CONTINUE") {
+                                    if (!paused) {
+                                        completedColors = (completedColors + 1).coerceAtMost(120)
+                                        currentColorIndex = if (currentColorIndex < 119) currentColorIndex + 1 else 120
+                                        addEvent("User acknowledged palette step $completedColors")
+                                    }
+                                }
+                            }
+                        }
+                    }
                 }
 
                 VyroxLiveCenter(
                     preview = processedPreview,
-                    events = engineEvents,
-                    sessionActive = drawingStarted,
+                    events = events,
+                    sessionActive = sessionActive,
                     currentMode = mode,
                     detail = detail
                 )
 
-                VyroxPanel("DRAWING MODE", "Choose the processing approach.") {
-                    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(7.dp)) {
-                        listOf("OUTLINE", "COLOR", "SHADING").forEach { item ->
-                            Box(
-                                Modifier.weight(1f)
-                                    .border(1.dp, if (mode == item) Neon else Muted.copy(alpha = .45f), RoundedCornerShape(9.dp))
-                                    .background(if (mode == item) Neon.copy(alpha = .12f) else Color(0xFF07100B), RoundedCornerShape(9.dp))
-                                    .clickable { mode = item }
-                                    .padding(vertical = 13.dp),
-                                contentAlignment = Alignment.Center
-                            ) {
-                                Text(item, color = if (mode == item) Neon else Muted, fontSize = 10.sp, fontWeight = FontWeight.Bold)
-                            }
-                        }
-                    }
+                PanelCard("FLOATING CONTROLLER", "Compact movable on-screen controller.") {
+                    FloatingLauncherControls()
                 }
 
-                VyroxPanel("DETAIL ENGINE", "Higher detail uses more processing time and memory.") {
-                    detailOptions.forEach { option ->
-                        Row(
-                            Modifier.fillMaxWidth()
-                                .border(1.dp, if (detail == option.id) Neon.copy(alpha = .75f) else Color(0xFF203329), RoundedCornerShape(10.dp))
-                                .background(if (detail == option.id) Neon.copy(alpha = .08f) else Color(0xFF07100B), RoundedCornerShape(10.dp))
-                                .clickable { detail = option.id }
-                                .padding(11.dp),
-                            verticalAlignment = Alignment.CenterVertically
-                        ) {
-                            RadioButton(selected = detail == option.id, onClick = { detail = option.id }, colors = RadioButtonDefaults.colors(selectedColor = Neon, unselectedColor = Muted))
-                            Column(Modifier.weight(1f)) {
-                                Text(option.title, color = if (detail == option.id) Neon else Color.White, fontSize = 12.sp, fontWeight = FontWeight.Bold)
-                                Text(option.subtitle, color = Muted, fontSize = 10.sp)
-                            }
-                            Text(option.density, color = Neon, fontSize = 9.sp, fontWeight = FontWeight.Bold)
-                        }
-                    }
-                }
-
-                if (mode == "COLOR") {
-                    VyroxPanel("COLOR CONTROL · FIXED 120", "Palette order is locked. Your supplied palette will fill these slots.") {
-                        Row(verticalAlignment = Alignment.CenterVertically) {
-                            Box(Modifier.size(34.dp).background(Color.Black, RoundedCornerShape(8.dp)).border(1.dp, Color.White.copy(alpha = .5f), RoundedCornerShape(8.dp)))
-                            Spacer(Modifier.width(10.dp))
-                            Column(Modifier.weight(1f)) {
-                                Text("01 · BLACK FIRST", color = Color.White, fontSize = 12.sp, fontWeight = FontWeight.Bold)
-                                Text("Every color session begins with black.", color = Muted, fontSize = 10.sp)
-                            }
-                            Text("LOCKED", color = Neon, fontSize = 9.sp)
-                        }
-                        HorizontalDivider(color = Neon.copy(alpha = .2f))
-                        Text("120 fixed slots · no add/remove controls", color = Neon, fontSize = 11.sp)
-                        Text("Palette not loaded yet. Unprovided slots remain placeholders until you share your exact colors.", color = Muted, fontSize = 10.sp)
-                        if (drawingStarted && currentColorIndex in 0..119) {
-                            ColorStepCard(currentColorIndex, currentColorName, completedColors)
-                            if (!isPaused) NeonActionButton("CONTINUE · ${if (currentColorIndex == 119) "FINISH" else "NEXT COLOR"}") {
-                                completedColors = (completedColors + 1).coerceAtMost(120)
-                                engineEvents = engineEvents + "User acknowledged colour step ${currentColorIndex + 1}"
-                                currentColorIndex = if (currentColorIndex < 119) currentColorIndex + 1 else 120
-                                sessionMessage = if (currentColorIndex == 120) "COLOR SEQUENCE COMPLETE" else "SELECT ${colorLabel(currentColorIndex)} IN YOUR DRAWING APP, THEN CONTINUE"
-                            }
-                            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                                SmallAction("RETRY SAME COLOR") { sessionMessage = "RETRY ${currentColorName} · CURRENT STEP KEPT" }
-                                SmallAction(if (isPaused) "RESUME" else "PAUSE") {
-                                    isPaused = !isPaused
-                                    engineEvents = engineEvents + if (isPaused) "Workflow paused by user" else "Workflow resumed by user"
-                                    sessionMessage = if (isPaused) "PAUSED · ${currentColorName}" else "RESUMED · ${currentColorName}"
-                                }
-                            }
-                            if (currentColorIndex == 120) Text("All 120 palette steps have been acknowledged. Actual drawing automation is a separate engine milestone.", color = Neon, fontSize = 10.sp)
-                        }
-                    }
-                }
-
-                VyroxPanel("REFERENCE SETTINGS", "Overlay tuning for the planned reference window.") {
-                    Text("REFERENCE OPACITY  ${opacity.toInt()}%", color = Neon, fontSize = 11.sp)
-                    Slider(value = opacity, onValueChange = { opacity = it }, valueRange = 0f..100f, colors = SliderDefaults.colors(thumbColor = Neon, activeTrackColor = Neon))
-                    Text("STROKE WIDTH  ${stroke.toInt()}", color = Neon, fontSize = 11.sp)
-                    Slider(value = stroke, onValueChange = { stroke = it }, valueRange = 1f..10f, colors = SliderDefaults.colors(thumbColor = Neon, activeTrackColor = Neon))
-                }
-
-                NeonActionButton(if (drawingStarted) "RESET SESSION" else "▶  START SESSION") {
-                    if (drawingStarted) {
-                        drawingStarted = false
+                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    SmallButton("RESET PREVIEW") {
+                        processedPreview = null
+                        sessionActive = false
                         currentColorIndex = -1
                         completedColors = 0
-                        isPaused = false
-                        sessionMessage = "SESSION RESET"
-                        engineEvents = engineEvents + "Session reset by user"
-                    } else if (imageUri == null) {
-                        sessionMessage = "SELECT AN IMAGE FIRST"
-                    } else {
-                        drawingStarted = true
-                        isPaused = false
-                        engineEvents = engineEvents + "Preview processing started · $mode · $detail"
-                        sessionMessage = "PROCESSING PREVIEW · $mode · $detail"
-                        val selectedUri = imageUri
-                        scope.launch {
-                            val result = withContext(Dispatchers.IO) {
-                                runCatching {
-                                    context.contentResolver.openInputStream(selectedUri!!)?.use { stream ->
-                                        BitmapFactory.decodeStream(stream)
-                                    }?.let { source ->
-                                        val factor = when (detail) {
-                                            "FAST" -> 35f
-                                            "DETAILED" -> 65f
-                                            "ULTRA" -> 85f
-                                            else -> 100f
-                                        }
-                                        ImageProcessor.process(source, mode, factor)
-                                    }
-                                }.getOrNull()
-                            }
-                            processedPreview = result
-                            if (result != null) {
-                                engineEvents = engineEvents + "Preview processing completed · ${result.width}×${result.height}"
-                                sessionMessage = "PREVIEW READY · DRAWING AUTOMATION NOT CONNECTED"
-                                if (mode == "COLOR") {
-                                    currentColorIndex = 0
-                                    completedColors = 0
-                                    engineEvents = engineEvents + "Colour workflow prepared · exact palette values still need source image"
-                                }
-                            } else {
-                                engineEvents = engineEvents + "ERROR · Could not decode or process selected image"
-                                sessionMessage = "PREVIEW FAILED · TRY ANOTHER IMAGE"
-                            }
-                        }
+                        sessionMessage = "PREVIEW RESET"
+                        addEvent("Preview reset by user")
+                    }
+                    SmallButton("STOP SESSION") {
+                        sessionActive = false
+                        paused = true
+                        sessionMessage = "SESSION STOPPED · PREVIEW PROCESSING ONLY"
+                        addEvent("Session stopped by user")
                     }
                 }
-                if (drawingStarted && mode != "COLOR") {
-                    SmallAction("STOP SESSION") { drawingStarted = false; sessionMessage = "SESSION STOPPED" }
-                }
-                Text("●  $sessionMessage", color = Neon, fontSize = 10.sp, fontWeight = FontWeight.Medium)
-                FloatingLauncherControls()
-                Text("VYROX · MADE BY OBITO", color = Muted, fontSize = 9.sp, letterSpacing = 1.5.sp, modifier = Modifier.align(Alignment.CenterHorizontally))
+                Text("VYROX · MADE BY OBITO", color = Muted, fontSize = 9.sp, modifier = Modifier.align(Alignment.CenterHorizontally))
             }
         }
     }
 }
 
 @Composable
-private fun VyroxPanel(title: String, subtitle: String, content: @Composable ColumnScope.() -> Unit) {
+private fun PanelCard(title: String, subtitle: String, content: @Composable ColumnScope.() -> Unit) {
     Column(
         Modifier.fillMaxWidth().background(Panel, RoundedCornerShape(14.dp))
-            .border(1.dp, Neon.copy(alpha = .28f), RoundedCornerShape(14.dp)).padding(14.dp),
-        verticalArrangement = Arrangement.spacedBy(10.dp)
+            .border(1.dp, Neon.copy(alpha = .28f), RoundedCornerShape(14.dp)).padding(13.dp),
+        verticalArrangement = Arrangement.spacedBy(9.dp)
     ) {
-        Text(title, color = Neon, fontSize = 12.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.2.sp)
-        Text(subtitle, color = Muted, fontSize = 10.sp)
+        Text(title, color = Neon, fontSize = 11.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.1.sp)
+        Text(subtitle, color = Muted, fontSize = 9.sp)
         content()
     }
 }
 
 @Composable
-private fun ColorStepCard(index: Int, name: String, completed: Int) {
-    Row(
-        Modifier.fillMaxWidth().background(Color(0xFF07100B), RoundedCornerShape(12.dp)).padding(12.dp),
-        verticalAlignment = Alignment.CenterVertically
-    ) {
-        Box(Modifier.size(42.dp).background(if (index == 0) Color.Black else Color(0xFF17251C), RoundedCornerShape(9.dp)).border(1.dp, Neon.copy(alpha = .55f), RoundedCornerShape(9.dp)))
-        Spacer(Modifier.width(11.dp))
-        Column(Modifier.weight(1f)) {
-            Text("NEXT COLOR", color = Muted, fontSize = 9.sp)
-            Text(name, color = Neon, fontSize = 16.sp, fontWeight = FontWeight.Black)
-            Text("STEP ${index + 1} / 120", color = Muted, fontSize = 9.sp)
-        }
-        Text("$completed%", color = Neon, fontSize = 13.sp, fontWeight = FontWeight.Bold)
-    }
-}
-
-@Composable
-private fun SmallAction(text: String, onClick: () -> Unit) {
-    Box(Modifier.border(1.dp, Neon.copy(alpha = .6f), RoundedCornerShape(8.dp)).clickable { onClick() }.padding(horizontal = 12.dp, vertical = 10.dp)) {
-        Text(text, color = Neon, fontSize = 9.sp, fontWeight = FontWeight.Bold)
-    }
-}
-
-private fun colorLabel(index: Int): String = if (index == 0) "BLACK" else "PALETTE SLOT ${index + 1}"
-
-@Composable
-private fun NeonActionButton(text: String, onClick: () -> Unit) {
+private fun NeonButton(text: String, onClick: () -> Unit) {
     Box(
-        Modifier.fillMaxWidth().height(50.dp).border(1.5.dp, Neon, RoundedCornerShape(11.dp))
-            .background(Color(0xFF08110B), RoundedCornerShape(11.dp)).clickable { onClick() },
+        Modifier.fillMaxWidth().height(46.dp).border(1.4.dp, Neon, RoundedCornerShape(10.dp))
+            .background(Color(0xFF08110B), RoundedCornerShape(10.dp)).clickable(onClick = onClick),
         contentAlignment = Alignment.Center
-    ) {
-        Text(text, color = Neon, fontWeight = FontWeight.Bold, letterSpacing = 1.1.sp, fontSize = 11.sp)
-    }
+    ) { Text(text, color = Neon, fontSize = 11.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.sp) }
+}
+
+@Composable
+private fun ModeChip(text: String, selected: Boolean, modifier: Modifier = Modifier, onClick: () -> Unit) {
+    Box(
+        modifier.border(1.dp, if (selected) Neon else Muted.copy(alpha = .4f), RoundedCornerShape(8.dp))
+            .background(if (selected) Neon.copy(alpha = .12f) else Color(0xFF07100B), RoundedCornerShape(8.dp))
+            .clickable(onClick = onClick).padding(vertical = 12.dp),
+        contentAlignment = Alignment.Center
+    ) { Text(text, color = if (selected) Neon else Muted, fontSize = 9.sp, fontWeight = FontWeight.Bold) }
+}
+
+@Composable
+private fun SmallButton(text: String, onClick: () -> Unit) {
+    Box(
+        Modifier.border(1.dp, Neon.copy(alpha = .65f), RoundedCornerShape(8.dp))
+            .clickable(onClick = onClick).padding(horizontal = 11.dp, vertical = 9.dp)
+    ) { Text(text, color = Neon, fontSize = 9.sp, fontWeight = FontWeight.Bold) }
 }
