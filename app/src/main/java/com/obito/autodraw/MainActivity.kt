@@ -6,33 +6,155 @@ import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.animation.core.*
+import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.interaction.collectIsPressedAsState
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.shadow
+import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.drawscope.drawIntoCanvas
+import androidx.compose.ui.graphics.nativeCanvas
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import androidx.compose.ui.text.font.FontWeight
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.launch
+import kotlin.random.Random
 
-private val MatrixGreen = Color(0xFF00E676)
-private val DarkBackground = Color(0xFF080D0B)
-private val CardBackground = Color(0xFF121B16)
+private val MatrixGreen = Color(0xFF00FF66)
+private val DarkBackground = Color(0xFF050807)
+private val CardBackground = Color(0xDD0B1510)
+private val MutedGreen = Color(0xFF75B88C)
 
 class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        window.statusBarColor = android.graphics.Color.rgb(5, 8, 7)
+        window.navigationBarColor = android.graphics.Color.rgb(5, 8, 7)
+        setContent { AutoDrawApp() }
+    }
+}
 
-        window.statusBarColor = android.graphics.Color.rgb(8, 13, 11)
-        window.navigationBarColor = android.graphics.Color.rgb(8, 13, 11)
+@Composable
+fun MatrixRain() {
+    val columns = 22
+    val progress = remember { List(columns) { Animatable(Random.nextFloat()) } }
 
-        setContent {
-            AutoDrawApp()
+    LaunchedEffect(Unit) {
+        progress.forEachIndexed { index, anim ->
+            launch { launchRain(anim, index) }
         }
     }
+
+    Canvas(modifier = Modifier.fillMaxSize()) {
+        val paint = android.graphics.Paint().apply {
+            color = android.graphics.Color.rgb(0, 105, 45)
+            textSize = 27f
+            alpha = 110
+            typeface = android.graphics.Typeface.MONOSPACE
+        }
+
+        drawIntoCanvas { canvas ->
+            val native = canvas.nativeCanvas
+            val spacing = size.width / columns
+            progress.forEachIndexed { index, anim ->
+                val x = index * spacing + 5f
+                val startY = anim.value * size.height
+                for (i in 0..9) {
+                    val chars = "01アイウエオカキクケコ"
+                    val char = chars[Random(index * 31 + i * 7).nextInt(chars.length)]
+                    native.drawText(
+                        char.toString(),
+                        x,
+                        startY - i * 28f,
+                        paint
+                    )
+                }
+            }
+        }
+    }
+}
+
+private suspend fun launchRain(anim: Animatable<Float, AnimationVector1D>, index: Int) {
+    while (true) {
+        anim.snapTo(-Random.nextFloat())
+        anim.animateTo(
+            1.3f,
+            animationSpec = tween(
+                durationMillis = Random.nextInt(6500, 14000),
+                easing = LinearEasing
+            )
+        )
+        delay(index * 35L)
+    }
+}
+
+@Composable
+fun NeonButton(
+    text: String,
+    modifier: Modifier = Modifier,
+    enabled: Boolean = true,
+    onClick: () -> Unit
+) {
+    val interaction = remember { MutableInteractionSource() }
+    val pressed by interaction.collectIsPressedAsState()
+    val glow = if (pressed && enabled) MatrixGreen else Color.Transparent
+
+    Box(
+        modifier = modifier
+            .height(54.dp)
+            .shadow(
+                elevation = if (pressed) 18.dp else 0.dp,
+                shape = RoundedCornerShape(12.dp),
+                ambientColor = MatrixGreen,
+                spotColor = MatrixGreen
+            )
+            .background(
+                if (pressed) Color(0xFF10291B) else Color(0xFF080D0A),
+                RoundedCornerShape(12.dp)
+            )
+            .border(
+                width = if (pressed) 2.dp else 1.dp,
+                color = if (!enabled) Color.DarkGray else MatrixGreen,
+                shape = RoundedCornerShape(12.dp)
+            )
+            .clickable(
+                enabled = enabled,
+                interactionSource = interaction,
+                indication = null,
+                onClick = onClick
+            ),
+        contentAlignment = Alignment.Center
+    ) {
+        Text(
+            text = text,
+            color = if (enabled) MatrixGreen else Color.Gray,
+            fontWeight = FontWeight.Bold,
+            letterSpacing = 1.5.sp,
+            fontSize = 14.sp
+        )
+    }
+}
+
+@Composable
+fun SectionTitle(text: String) {
+    Text(
+        text = text,
+        color = MatrixGreen,
+        fontSize = 13.sp,
+        fontWeight = FontWeight.Bold,
+        letterSpacing = 2.sp
+    )
 }
 
 @Composable
@@ -54,124 +176,157 @@ fun AutoDrawApp() {
             surface = CardBackground
         )
     ) {
-        Column(
+        Box(
             modifier = Modifier
                 .fillMaxSize()
                 .background(DarkBackground)
-                .padding(20.dp),
-            horizontalAlignment = Alignment.CenterHorizontally
         ) {
-            Spacer(modifier = Modifier.height(25.dp))
+            MatrixRain()
 
-            Text(
-                text = "AUTO DRAW",
-                color = MatrixGreen,
-                fontSize = 30.sp,
-                fontWeight = FontWeight.ExtraBold
-            )
-
-            Text(
-                text = "VERSION 2.0  //  MATRIX ENGINE",
-                color = Color.Gray,
-                fontSize = 11.sp
-            )
-
-            Spacer(modifier = Modifier.height(35.dp))
-
-            Card(
-                modifier = Modifier.fillMaxWidth(),
-                shape = RoundedCornerShape(20.dp),
-                colors = CardDefaults.cardColors(
-                    containerColor = CardBackground
-                )
+            Column(
+                modifier = Modifier
+                    .fillMaxSize()
+                    .padding(horizontal = 22.dp)
+                    .padding(top = 25.dp, bottom = 20.dp),
+                horizontalAlignment = Alignment.CenterHorizontally
             ) {
-                Column(
-                    modifier = Modifier.padding(20.dp),
-                    horizontalAlignment = Alignment.CenterHorizontally
+                Text(
+                    "AUTO DRAW",
+                    color = MatrixGreen,
+                    fontSize = 31.sp,
+                    fontWeight = FontWeight.ExtraBold,
+                    letterSpacing = 4.sp
+                )
+
+                Text(
+                    "VERSION 2.0  //  MATRIX ENGINE",
+                    color = MutedGreen,
+                    fontSize = 10.sp,
+                    letterSpacing = 2.sp
+                )
+
+                Spacer(Modifier.height(30.dp))
+
+                Card(
+                    modifier = Modifier.fillMaxWidth(),
+                    shape = RoundedCornerShape(16.dp),
+                    colors = CardDefaults.cardColors(
+                        containerColor = CardBackground
+                    ),
+                    border = androidx.compose.foundation.BorderStroke(
+                        1.dp, Color(0xFF176B38)
+                    )
                 ) {
-                    Text(
-                        "IMAGE SOURCE",
-                        color = MatrixGreen,
-                        fontWeight = FontWeight.Bold
-                    )
-
-                    Spacer(modifier = Modifier.height(15.dp))
-
-                    Text(
-                        text = if (selectedImage == null)
-                            "No image selected"
-                        else "Image selected successfully",
-                        color = Color.White
-                    )
-
-                    Spacer(modifier = Modifier.height(15.dp))
-
-                    Button(
-                        onClick = { imagePicker.launch("image/*") }
+                    Column(
+                        modifier = Modifier.padding(18.dp),
+                        horizontalAlignment = Alignment.CenterHorizontally
                     ) {
-                        Text("SELECT PHOTO")
+                        SectionTitle("IMAGE SOURCE")
+
+                        Spacer(Modifier.height(16.dp))
+
+                        Text(
+                            if (selectedImage == null)
+                                "NO IMAGE SELECTED"
+                            else "IMAGE SELECTED SUCCESSFULLY",
+                            color = Color.White,
+                            fontSize = 13.sp
+                        )
+
+                        Spacer(Modifier.height(16.dp))
+
+                        NeonButton(
+                            text = "＋  SELECT PHOTO",
+                            modifier = Modifier.fillMaxWidth()
+                        ) {
+                            imagePicker.launch("image/*")
+                        }
                     }
                 }
-            }
 
-            Spacer(modifier = Modifier.height(25.dp))
+                Spacer(Modifier.height(25.dp))
 
-            Text(
-                "DRAWING MODE",
-                color = MatrixGreen,
-                fontWeight = FontWeight.Bold
-            )
-
-            Spacer(modifier = Modifier.height(12.dp))
-
-            listOf("Outline", "Color", "Shading").forEach { mode ->
-                Row(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .padding(vertical = 4.dp),
-                    verticalAlignment = Alignment.CenterVertically
-                ) {
-                    RadioButton(
-                        selected = selectedMode == mode,
-                        onClick = { selectedMode = mode },
-                        colors = RadioButtonDefaults.colors(
-                            selectedColor = MatrixGreen
-                        )
+                Card(
+                    modifier = Modifier.fillMaxWidth(),
+                    shape = RoundedCornerShape(16.dp),
+                    colors = CardDefaults.cardColors(
+                        containerColor = CardBackground
+                    ),
+                    border = androidx.compose.foundation.BorderStroke(
+                        1.dp, Color(0xFF176B38)
                     )
-                    Text(mode, color = Color.White)
+                ) {
+                    Column(Modifier.padding(18.dp)) {
+                        SectionTitle("DRAWING MODE")
+
+                        Spacer(Modifier.height(10.dp))
+
+                        listOf("Outline", "Color", "Shading").forEach { mode ->
+                            Row(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .clickable { selectedMode = mode }
+                                    .padding(vertical = 5.dp),
+                                verticalAlignment = Alignment.CenterVertically
+                            ) {
+                                RadioButton(
+                                    selected = selectedMode == mode,
+                                    onClick = { selectedMode = mode },
+                                    colors = RadioButtonDefaults.colors(
+                                        selectedColor = MatrixGreen,
+                                        unselectedColor = MutedGreen
+                                    )
+                                )
+                                Text(
+                                    mode.uppercase(),
+                                    color = if (selectedMode == mode)
+                                        MatrixGreen else Color.White,
+                                    fontSize = 13.sp,
+                                    fontWeight = FontWeight.Medium
+                                )
+                            }
+                        }
+                    }
                 }
+
+                Spacer(Modifier.height(25.dp))
+
+                NeonButton(
+                    text = "▶  START DRAWING",
+                    modifier = Modifier.fillMaxWidth(),
+                    enabled = selectedImage != null
+                ) {
+                    isDrawing = true
+                }
+
+                Spacer(Modifier.height(12.dp))
+
+                NeonButton(
+                    text = "■  STOP DRAWING",
+                    modifier = Modifier.fillMaxWidth()
+                ) {
+                    isDrawing = false
+                }
+
+                Spacer(Modifier.height(22.dp))
+
+                Text(
+                    if (isDrawing) "●  STATUS: READY FOR DRAWING ENGINE"
+                    else "●  STATUS: IDLE",
+                    color = MatrixGreen,
+                    fontSize = 11.sp,
+                    letterSpacing = 1.sp
+                )
+
+                Spacer(Modifier.weight(1f))
+
+                Text(
+                    "SYSTEM ONLINE  //  AUTODRAW 2.0",
+                    color = Color(0xFF39734D),
+                    fontSize = 9.sp,
+                    letterSpacing = 1.5.sp
+                )
             }
-
-            Spacer(modifier = Modifier.height(25.dp))
-
-            Button(
-                onClick = {
-                    if (selectedImage != null) isDrawing = true
-                },
-                enabled = selectedImage != null,
-                modifier = Modifier.fillMaxWidth()
-            ) {
-                Text("START DRAWING")
-            }
-
-            Spacer(modifier = Modifier.height(10.dp))
-
-            OutlinedButton(
-                onClick = { isDrawing = false },
-                modifier = Modifier.fillMaxWidth()
-            ) {
-                Text("STOP DRAWING")
-            }
-
-            Spacer(modifier = Modifier.height(15.dp))
-
-            Text(
-                text = if (isDrawing)
-                    "STATUS: READY FOR DRAWING ENGINE"
-                else "STATUS: IDLE",
-                color = MatrixGreen,
-                fontSize = 12.sp
-            )
         }
     }
 }
