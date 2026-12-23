@@ -191,7 +191,7 @@ fun AutoDrawApp() {
                 horizontalAlignment = Alignment.CenterHorizontally
             ) {
                 Text(
-                    "AUTO DRAW",
+                    "VYROX",
                     color = MatrixGreen,
                     fontSize = 31.sp,
                     fontWeight = FontWeight.ExtraBold,
@@ -199,7 +199,7 @@ fun AutoDrawApp() {
                 )
 
                 Text(
-                    "VERSION 2.0  //  MATRIX ENGINE",
+                    "MADE BY OBITO  //  MATRIX ENGINE",
                     color = MutedGreen,
                     fontSize = 10.sp,
                     letterSpacing = 2.sp
@@ -321,7 +321,7 @@ fun AutoDrawApp() {
                 Spacer(Modifier.weight(1f))
 
                 Text(
-                    "SYSTEM ONLINE  //  AUTODRAW 2.0",
+                    "VYROX SYSTEM ONLINE",
                     color = Color(0xFF39734D),
                     fontSize = 9.sp,
                     letterSpacing = 1.5.sp
