@@ -34,11 +34,13 @@ object VyroxDrawingSession {
     private var selectedColorIndex = -1
 
     fun setPlan(value: VyroxStrokePlan?, selectedMode: String) {
+        val wasRunning = running
+        running = false
+        paused = false
+        if (wasRunning) service?.showFrameOverlay()
         plan = value
         mode = selectedMode
         completed = 0
-        running = false
-        paused = false
         awaitingColor = false
         requiredColorIndex = -1
         selectedColorIndex = -1
@@ -170,6 +172,7 @@ object VyroxDrawingSession {
     }
 
     internal fun strokeCompleted() {
+        if (!running) return
         completed += 1
         val total = plan?.strokes?.size ?: 0
         if (completed >= total) {
