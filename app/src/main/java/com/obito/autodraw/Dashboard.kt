@@ -432,7 +432,7 @@ private fun NeonButton(text: String, onClick: () -> Unit) {
         Modifier.fillMaxWidth().height(46.dp)
             .shadow(if (pressed) 15.dp else 0.dp, RoundedCornerShape(10.dp), ambientColor = Neon, spotColor = Neon)
             .border(if (pressed) 2.dp else 1.4.dp, Neon, RoundedCornerShape(10.dp))
-            .background(if (pressed) Color(0xFF143B24) else Color(0xFF08110B), RoundedCornerShape(10.dp))
+            .background(if (pressed) Color(0xFF30204A) else Color(0xFF111522), RoundedCornerShape(10.dp))
             .clickable(interactionSource = interaction, indication = null, onClick = onClick),
         contentAlignment = Alignment.Center
     ) {
@@ -446,7 +446,7 @@ private fun ModeChip(text: String, selected: Boolean, modifier: Modifier = Modif
     Box(
         modifier.shadow(if (pressed) 12.dp else 0.dp, RoundedCornerShape(8.dp), ambientColor = Neon, spotColor = Neon)
             .border(if (selected || pressed) 1.7.dp else 1.dp, if (selected || pressed) Neon else Muted.copy(alpha = .4f), RoundedCornerShape(8.dp))
-            .background(if (selected || pressed) Neon.copy(alpha = .16f) else Color(0xFF07100B), RoundedCornerShape(8.dp))
+            .background(if (selected || pressed) Neon.copy(alpha = .16f) else Color(0xFF111522), RoundedCornerShape(8.dp))
             .clickable(interactionSource = interaction, indication = null, onClick = onClick)
             .padding(vertical = 12.dp),
         contentAlignment = Alignment.Center
