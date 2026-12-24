@@ -48,6 +48,8 @@ fun VyroxDashboard() {
     val context = LocalContext.current
     var imageUri by remember { mutableStateOf<Uri?>(null) }
     var mode by remember { mutableStateOf("OUTLINE") }
+    var paletteUri by remember { mutableStateOf<Uri?>(null) }
+    var paletteMessage by remember { mutableStateOf("PALETTE NOT LOADED · SELECT ORIGINAL 12×10 IMAGE") }
     var processedPreview by remember { mutableStateOf<Bitmap?>(null) }
     var strokePlan by remember { mutableStateOf<VyroxStrokePlan?>(null) }
     var completedStrokes by remember { mutableIntStateOf(0) }
@@ -95,7 +97,34 @@ fun VyroxDashboard() {
         }
     }
 
-    LaunchedEffect(imageUri, mode) {
+    val palettePicker = rememberLauncherForActivityResult(ActivityResultContracts.GetContent()) { uri ->
+        paletteUri = uri
+    }
+
+    LaunchedEffect(Unit) {
+        paletteMessage = if (ColorPalette.restore(context)) "EXACT 120-COLOUR PALETTE RESTORED" else "PALETTE NOT LOADED · SELECT ORIGINAL 12×10 IMAGE"
+    }
+
+    LaunchedEffect(paletteUri) {
+        val uri = paletteUri ?: return@LaunchedEffect
+        val loaded = withContext(Dispatchers.IO) {
+            runCatching {
+                val bitmap = context.contentResolver.openInputStream(uri)?.use { BitmapFactory.decodeStream(it) }
+                    ?: error("Palette image could not be decoded")
+                ColorPalette.loadFromBitmap(context, bitmap)
+            }.getOrDefault(false)
+        }
+        paletteMessage = if (loaded) "EXACT 120 SWATCHES LOADED AND SAVED" else "PALETTE REJECTED · CROP TO 12×10 WITH BLACK FIRST"
+        if (loaded) {
+            currentColorIndex = 0
+            completedColors = 0
+            addEvent("Exact 120-colour palette loaded from selected image")
+        } else {
+            addEvent("Palette load failed · expected 12×10 swatches with pure black first")
+        }
+    }
+
+    LaunchedEffect(imageUri, mode, paletteMessage) {
         val uri = imageUri ?: return@LaunchedEffect
         val tuning = tuningFor(mode)
         delay(180)
@@ -123,7 +152,7 @@ fun VyroxDashboard() {
         }
         if (imageUri == uri) {
             processedPreview = result
-            strokePlan = result?.let { VyroxStrokePlanner.build(it) }
+            strokePlan = result?.let { VyroxStrokePlanner.build(it, preserveExactColors = mode == "COLOR" && ColorPalette.isLoaded) }
             VyroxDrawingSession.setPlan(strokePlan, mode)
             completedStrokes = 0
             processing = false
@@ -237,8 +266,9 @@ fun VyroxDashboard() {
             }
             if (mode == "COLOR") {
                 PanelCard("COLOR WORKFLOW · FIXED 120", "Original 12×10 palette · black first · exact order.") {
-                    Text(if (ColorPalette.isLoaded) "EXACT 120-COLOUR PALETTE LOADED" else "WAITING FOR ORIGINAL PALETTE IMAGE", color = if (ColorPalette.isLoaded) Neon else Muted, fontSize = 10.sp)
-                    Text("No substitute RGB values are generated. The exact source palette must be supplied before colour execution can be enabled.", color = Muted, fontSize = 9.sp)
+                    Text(paletteMessage, color = if (ColorPalette.isLoaded) Neon else Muted, fontSize = 10.sp)
+                    NeonButton("LOAD ORIGINAL 12×10 PALETTE IMAGE") { palettePicker.launch("image/*") }
+                    Text("Use a tightly cropped 12-column × 10-row image, black in the first cell. The sampled RGB values are saved locally without generating replacements.", color = Muted, fontSize = 9.sp)
                     if (ColorPalette.isLoaded && currentColorIndex in 0..119) {
                         Text("${ColorPalette.slotLabel(currentColorIndex)} · STEP ${currentColorIndex + 1}/120", color = Neon, fontSize = 12.sp, fontWeight = FontWeight.Bold)
                         Text("Acknowledged steps: $completedColors / 120", color = Muted, fontSize = 10.sp)
