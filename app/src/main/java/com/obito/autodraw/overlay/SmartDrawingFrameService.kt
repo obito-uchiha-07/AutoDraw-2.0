@@ -75,12 +75,12 @@ class SmartDrawingFrameService : Service() {
     private inner class FrameView : View(this@SmartDrawingFrameService) {
         private val density = resources.displayMetrics.density
         private val borderPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-            color = 0xD0A56BFF.toInt()
+            color = 0xE6A56BFF.toInt()
             style = Paint.Style.STROKE
             strokeWidth = 2f * density
         }
         private val accentPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-            color = 0x8800D9FF.toInt()
+            color = 0xCC00D9FF.toInt()
             style = Paint.Style.STROKE
             strokeWidth = 1f * density
         }
@@ -90,7 +90,7 @@ class SmartDrawingFrameService : Service() {
         }
         private val namePaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
             color = 0xD0A56BFF.toInt()
-            textSize = 11f * density
+            textSize = 10f * density
             typeface = Typeface.create(Typeface.MONOSPACE, Typeface.BOLD)
         }
         private var downRawX = 0f
@@ -107,7 +107,7 @@ class SmartDrawingFrameService : Service() {
             val right = width - inset
             val bottom = height - inset
             canvas.drawRect(inset, inset, right, bottom, borderPaint)
-            val tick = 18f * density
+            val tick = 24f * density
             canvas.drawLine(inset, inset, inset + tick, inset, accentPaint)
             canvas.drawLine(inset, inset, inset, inset + tick, accentPaint)
             canvas.drawLine(right - tick, inset, right, inset, accentPaint)
@@ -116,9 +116,10 @@ class SmartDrawingFrameService : Service() {
             canvas.drawLine(inset, bottom, inset + tick, bottom, accentPaint)
             canvas.drawLine(right - tick, bottom, right, bottom, accentPaint)
             canvas.drawLine(right, bottom - tick, right, bottom, accentPaint)
-            canvas.drawText("OBITO", right - namePaint.measureText("OBITO") - 13f * density, bottom - 12f * density, namePaint)
+            val brand = "OBITO UCHIHA"
+            canvas.drawText(brand, right - namePaint.measureText(brand) - 15f * density, bottom - 12f * density, namePaint)
+            // The only resize affordance is the bottom-right cyan handle.
             canvas.drawCircle(right, bottom, 7f * density, handlePaint)
-            canvas.drawCircle(inset + 12f * density, inset + 12f * density, 4f * density, handlePaint)
         }
 
         override fun onTouchEvent(event: MotionEvent): Boolean {
