@@ -61,6 +61,26 @@ Target branch: `vyrox-integrated-dashboard`
 - [x] Slightly overlap local preview strokes to reduce visible raster seams.
 - [x] Increase recoverable saved-plan limit to support denser stroke plans.
 - [ ] Validate stroke coverage and brush-size calibration on the actual WePlay board; physical zero-gap coverage depends on target brush width and board scaling.
-- [ ] Add image-region analysis, uncovered-area verification/repass, variable brush-width calibration, curved/contour paths, and nearest-neighbour region ordering.
-- [ ] Add smart diagnostics, remaining-time estimate, drawing history, crop/rotate/flip, before/after comparison, auto-mode suggestion and local performance profiles.
-- [ ] Add a real local enhancement pipeline and quality/performance benchmarks before enabling any AI-labelled feature.
+- [x] Add tile-based image-region complexity scoring and deterministic region-aware stroke ordering for non-COLOR plans.
+- [x] Add source-image edge-density/detail diagnostics and a clearly labelled execution-time estimate.
+- [x] Add live stroke completion percentage and estimated remaining time to LIVE MIRROR.
+- [x] Add automatic mode recommendation with an APPLY MODE action; COLOR remains gated until the original 120-swatch palette is loaded.
+- [x] Add rotate 90°, horizontal flip and 10% center-crop toggle before image processing.
+- [ ] Add camera/screenshot-backed uncovered-area verification and correction pass; preview-only coverage must not be presented as proof of physical board coverage.
+- [ ] Calibrate actual brush width and board-to-screen mapping; add adaptive physical brush-size changes only if the target app exposes a reliable control.
+- [ ] Add curved/contour gesture paths and verify target-app gesture support before enabling them.
+- [ ] Add before/after comparison and persistent drawing history.
+- [ ] Add selectable local performance profiles and benchmark processing/memory/runtime on-device.
+- [ ] Improve local image enhancement and validate quality against a representative image set.
+- [ ] Build and inspect the latest branch commit; device-test all transformations, estimates and region ordering.
+
+
+## Smart optimizer and editing pass
+- [x] Added deterministic 32×32 tile complexity scoring and region-aware ordering for non-palette stroke plans.
+- [x] Added image edge-density diagnostics and a detail-level classification.
+- [x] Added a rough 120ms-per-stroke execution estimate; this is not a guaranteed ETA and varies with device/target-app latency.
+- [x] Added LIVE MIRROR completion percentage and remaining-time estimate.
+- [x] Added automatic drawing-mode recommendation and one-tap application; COLOR still requires the original 120-colour palette.
+- [x] Added 90-degree rotation, horizontal flip and optional 10% center crop before image processing.
+- [ ] Physical zero-gap coverage, brush-width calibration and correction passes remain unverified and are not claimed complete.
+- [ ] Curved/contour gestures, before/after comparison, persistent drawing history and performance-profile selector remain pending.
