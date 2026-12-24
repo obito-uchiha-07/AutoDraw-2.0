@@ -232,7 +232,7 @@ fun VyroxDashboard() {
                 ImageProcessor.process(transformed, mode, tuning.detail, subMode)
             }.getOrNull()
         }
-        val result = processedPair?.second
+        val result = processedPair
         if (imageUri == uri) {
             processedPreview = result
             VyroxDrawingSession.referenceBitmap = result
