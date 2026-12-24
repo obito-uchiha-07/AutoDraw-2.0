@@ -67,6 +67,12 @@ object VyroxDrawingSession {
             status = "ENABLE VYROX ACCESSIBILITY SERVICE"
             return false
         }
+        val foreground = connected.foregroundPackage
+        if (foreground == null || foreground == connected.packageName) {
+            status = "OPEN WEPLAY FIRST · THEN START FROM FLOATING CONTROLLER"
+            return false
+        }
+        connected.targetPackage = foreground
         if (!connected.hasFrameBounds()) {
             status = "TURN SMART DRAWING FRAME ON FIRST"
             return false
@@ -117,6 +123,10 @@ object VyroxDrawingSession {
         val connected = service
         if (connected == null) {
             status = "ACCESSIBILITY SERVICE DISCONNECTED"
+            return
+        }
+        if (connected.targetPackage != null && connected.foregroundPackage != connected.targetPackage) {
+            status = "RETURN TO WEPLAY BEFORE CONTINUING"
             return
         }
         if (awaitingColor) {
@@ -205,13 +215,27 @@ object VyroxDrawingSession {
 }
 
 class VyroxAccessibilityService : AccessibilityService() {
+    @Volatile var foregroundPackage: String? = null
+        private set
+    @Volatile var targetPackage: String? = null
+        internal set
+
     override fun onServiceConnected() {
         super.onServiceConnected()
         VyroxDrawingSession.service = this
         VyroxDrawingSession.status = "ACCESSIBILITY SERVICE CONNECTED"
     }
 
-    override fun onAccessibilityEvent(event: AccessibilityEvent?) = Unit
+    override fun onAccessibilityEvent(event: AccessibilityEvent?) {
+        val pkg = event?.packageName?.toString() ?: return
+        if (pkg == packageName) return
+        foregroundPackage = pkg
+        val target = targetPackage
+        if (VyroxDrawingSession.running && target != null && pkg != target) {
+            VyroxDrawingSession.pause()
+            VyroxDrawingSession.status = "TARGET APP CHANGED · PAUSED · RETURN TO WEPLAY"
+        }
+    }
 
     override fun onInterrupt() {
         VyroxDrawingSession.stop()
