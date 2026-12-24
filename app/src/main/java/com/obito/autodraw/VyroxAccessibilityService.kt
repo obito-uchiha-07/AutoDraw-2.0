@@ -151,7 +151,8 @@ object VyroxDrawingSession {
             return false
         }
         val foreground = connected.foregroundPackage
-        if (foreground == null || foreground == connected.packageName) {
+        if (foreground == null || foreground == connected.packageName ||
+            foreground.startsWith("com.android.") || foreground.startsWith("com.google.android.")) {
             status = "OPEN WEPLAY FIRST · THEN START FROM FLOATING CONTROLLER"
             return false
         }
