@@ -115,3 +115,11 @@ Target branch: `vyrox-integrated-dashboard`
 - [x] Restyled floating controller launcher and overlay; resume path now calls session resume separately.
 - [ ] Build verification and on-device performance/gesture testing still required.
 - [ ] Physical board coverage, brush calibration and gap correction remain unverified.
+
+
+## Drawing executor reliability pass (2026-12-25)
+- [x] Schedule strokes inside each 20-stroke gesture batch sequentially with one active pointer at a time; avoid simultaneous multi-touch that drawing apps may interpret as pinch/zoom.
+- [x] Cap each batch at Android's reported maximum gesture stroke count; COLOR mode remains one stroke per dispatch for manual palette selection.
+- [x] Anchor COLOR-mode output strokes to a real source palette swatch instead of averaging adjacent palette colours into an unintended third shade.
+- [ ] Confirm sequential gesture behaviour, line continuity, actual brush coverage and frame mapping in the target drawing app on a physical Android 11+ device.
+- [ ] Confirm exact 120-colour output with the user's original palette image loaded on-device.
