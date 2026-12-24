@@ -37,10 +37,10 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import kotlin.random.Random
 
-private val MatrixGreen = Color(0xFFA56BFF)
+private val MatrixGreen = Color(0xFF00D9FF)
 private val MatrixCyan = Color(0xFF00D9FF)
-private val DarkBackground = Color(0xFF080B13)
-private val CardBackground = Color(0xEE111827)
+private val DarkBackground = Color(0xFF000000)
+private val CardBackground = Color(0xEE05070B)
 private val MutedGreen = Color(0xFF9AA6BA)
 
 class MainActivity : ComponentActivity() {
@@ -72,7 +72,7 @@ fun MatrixRain() {
     val progress = remember { List(columns) { Animatable(-it * 0.12f) } }
     val paint = remember {
         android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG).apply {
-            color = android.graphics.Color.rgb(0, 220, 145)
+            color = android.graphics.Color.rgb(0, 217, 255)
             textSize = 19f
             alpha = 92
             typeface = android.graphics.Typeface.MONOSPACE
@@ -137,7 +137,7 @@ fun NeonButton(
                 spotColor = MatrixGreen
             )
             .background(
-                if (pressed) Color(0xFF10291B) else Color(0xFF080D0A),
+                if (pressed) Color(0xFF07151B) else Color(0xFF05070B),
                 RoundedCornerShape(12.dp)
             )
             .border(
@@ -231,7 +231,7 @@ fun AutoDrawApp() {
                         containerColor = CardBackground
                     ),
                     border = androidx.compose.foundation.BorderStroke(
-                        1.dp, Color(0xFF176B38)
+                        1.dp, Color(0xFF00D9FF)
                     )
                 ) {
                     Column(
