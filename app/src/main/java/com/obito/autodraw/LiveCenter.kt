@@ -76,7 +76,8 @@ fun VyroxLiveCenter(
         Text("MODE  ·  $currentMode", color = LiveNeon, fontSize = 10.sp, fontWeight = FontWeight.Bold)
         Text("STYLE  ·  $currentSubMode", color = LiveMuted, fontSize = 9.sp)
         if (tab == "LIVE MIRROR" && total > 0) {
-            val remaining = ((total - visibleCompleted).coerceAtLeast(0) * 120L) / 1000L
+            val remaining = if (actualExecution) VyroxDrawingSession.estimatedRemainingSeconds
+                else ((total - visibleCompleted).coerceAtLeast(0) * 120L) / 1000L
             val percent = (visibleCompleted * 100 / total).coerceIn(0, 100)
             LinearProgressIndicator(
                 progress = { visibleCompleted.toFloat() / total.toFloat() },
