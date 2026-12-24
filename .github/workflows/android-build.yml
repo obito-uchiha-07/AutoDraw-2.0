@@ -2,7 +2,7 @@ name: AutoDraw Android Build
 
 on:
   push:
-    branches: [main]
+    branches: [main, vyrox-integrated-dashboard]
   workflow_dispatch:
 
 jobs:
@@ -16,7 +16,7 @@ jobs:
       - name: Checkout source
         uses: actions/checkout@v5
         with:
-          ref: main
+          ref: ${{ github.ref }}
           fetch-depth: 0
 
       - name: Setup Java
