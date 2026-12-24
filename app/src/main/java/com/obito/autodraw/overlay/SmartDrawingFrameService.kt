@@ -133,7 +133,8 @@ class SmartDrawingFrameService : Service() {
             if (VyroxDrawingSession.awaitingColor && VyroxDrawingSession.mode == "COLOR") {
                 val plan = VyroxDrawingSession.plan
                 val colorIndex = VyroxDrawingSession.requiredColorIndex
-                if (plan != null && colorIndex >= 0) {
+                val selectedSwatch = ColorPalette.swatchAt(colorIndex)
+                if (plan != null && selectedSwatch != null) {
                     val scale = min(width / plan.width.toFloat(), height / plan.height.toFloat())
                     val contentW = plan.width * scale
                     val contentH = plan.height * scale
@@ -143,7 +144,7 @@ class SmartDrawingFrameService : Service() {
                     val maxMarks = 2400
                     var marks = 0
                     for (stroke in plan.strokes) {
-                        if (ColorPalette.indexOfColor(stroke.color) != colorIndex) continue
+                        if (stroke.color != selectedSwatch) continue
                         val cx = offsetX + stroke.x1 * contentW
                         val cy = offsetY + stroke.y * contentH
                         canvas.drawRect(cx - half, cy - half, cx + half, cy + half, colourBlockPaint)
