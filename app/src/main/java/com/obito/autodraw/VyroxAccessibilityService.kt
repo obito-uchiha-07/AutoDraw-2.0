@@ -4,6 +4,7 @@ import android.accessibilityservice.AccessibilityService
 import android.accessibilityservice.GestureDescription
 import android.content.Intent
 import android.graphics.Path
+import android.graphics.Bitmap
 import android.os.Build
 import kotlin.math.min
 import android.widget.Toast
@@ -16,6 +17,7 @@ import com.obito.autodraw.overlay.SmartDrawingFrameService
 
 object VyroxDrawingSession {
     @Volatile var plan: VyroxStrokePlan? = null
+    @Volatile var referenceBitmap: Bitmap? = null
     @Volatile var mode: String = "OUTLINE"
     var completed by mutableIntStateOf(0)
         private set
