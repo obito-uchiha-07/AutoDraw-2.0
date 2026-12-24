@@ -305,6 +305,16 @@ fun VyroxDashboard() {
                     Text("Use a tightly cropped 12-column × 10-row image, black in the first cell. The sampled RGB values are saved locally without generating replacements.", color = Muted, fontSize = 9.sp)
                     if (ColorPalette.isLoaded) {
                         Text("120 EXACT SWATCHES · ORIGINAL ORDER PRESERVED", color = Neon, fontSize = 10.sp, fontWeight = FontWeight.Bold)
+                        Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                            for (rowIndex in 0 until 10) {
+                                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(2.dp)) {
+                                    for (columnIndex in 0 until 12) {
+                                        val swatch = ColorPalette.swatchAt(rowIndex * 12 + columnIndex) ?: android.graphics.Color.BLACK
+                                        Box(Modifier.weight(1f).aspectRatio(1f).background(Color(swatch), RoundedCornerShape(2.dp)).border(.5.dp, Color.White.copy(alpha = .22f), RoundedCornerShape(2.dp)))
+                                    }
+                                }
+                            }
+                        }
                         Text("DRAW EXECUTOR · ${VyroxDrawingSession.status}", color = Muted, fontSize = 9.sp)
                         if (VyroxDrawingSession.awaitingColor && VyroxDrawingSession.requiredColorIndex in 0..119) {
                             val required = VyroxDrawingSession.requiredColorIndex
