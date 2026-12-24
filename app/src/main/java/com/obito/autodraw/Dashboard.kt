@@ -231,8 +231,10 @@ fun VyroxDashboard() {
         if (imageUri == uri) {
             processedPreview = result
             VyroxDrawingSession.referenceBitmap = result
-            strokePlan = result?.let { VyroxStrokePlanner.build(it, preserveExactColors = mode == "COLOR") }
-            val generatedPlan = strokePlan
+            val generatedPlan = withContext(Dispatchers.Default) {
+                result?.let { VyroxStrokePlanner.build(it, preserveExactColors = mode == "COLOR") }
+            }
+            strokePlan = generatedPlan
             VyroxDrawingSession.setPlan(strokePlan, mode)
             withContext(Dispatchers.IO) {
                 VyroxDrawingSession.savePlan(context)
