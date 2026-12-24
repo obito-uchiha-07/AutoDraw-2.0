@@ -213,6 +213,12 @@ object VyroxDrawingSession {
 
     private fun requestColorForCurrentStroke() {
         val stroke = plan?.strokes?.getOrNull(completed) ?: return
+        // Manual palette selection is waiting time, not drawing time. Stop the
+        // active clock here so the live ETA is based only on dispatched strokes.
+        if (lastResumeAtMs > 0L) {
+            activeElapsedMs += (SystemClock.elapsedRealtime() - lastResumeAtMs).coerceAtLeast(0L)
+            lastResumeAtMs = 0L
+        }
         requiredColorIndex = ColorPalette.indexOfColor(stroke.color)
         awaitingColor = true
         paused = true
