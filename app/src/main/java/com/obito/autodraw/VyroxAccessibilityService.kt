@@ -41,11 +41,13 @@ object VyroxDrawingSession {
         internal set
     @Volatile internal var service: VyroxAccessibilityService? = null
     @Volatile internal var inFlight = false
+    @Volatile internal var generation = 0L
     private var selectedColorIndex = -1
 
     fun setPlan(value: VyroxStrokePlan?, selectedMode: String) {
         val wasRunning = running
         val wasInFlight = inFlight
+        generation += 1
         running = false
         paused = false
         if (wasRunning && !wasInFlight) service?.showFrameOverlay()
@@ -55,7 +57,7 @@ object VyroxDrawingSession {
         awaitingColor = false
         requiredColorIndex = -1
         selectedColorIndex = -1
-        inFlight = false
+        if (!wasInFlight) inFlight = false
         status = if (value == null) "NO STROKE PLAN" else "PLAN READY · ${value.strokes.size} STROKES"
     }
 
@@ -156,6 +158,10 @@ object VyroxDrawingSession {
         connected.targetPackage = foreground
         if (!connected.hasFrameBounds()) {
             status = "TURN SMART DRAWING FRAME ON FIRST"
+            return false
+        }
+        if (inFlight) {
+            status = "CURRENT STROKE FINISHING · WAIT BEFORE STARTING AGAIN"
             return false
         }
         if (completed >= currentPlan.strokes.size) completed = 0
@@ -386,9 +392,15 @@ class VyroxAccessibilityService : AccessibilityService() {
         val gesture = GestureDescription.Builder()
             .addStroke(GestureDescription.StrokeDescription(path, 0, 55))
             .build()
+        val planGeneration = VyroxDrawingSession.generation
         VyroxDrawingSession.inFlight = true
         val accepted = dispatchGesture(gesture, object : GestureResultCallback() {
             override fun onCompleted(gestureDescription: GestureDescription?) {
+                if (planGeneration != VyroxDrawingSession.generation) {
+                    VyroxDrawingSession.inFlight = false
+                    VyroxDrawingSession.service?.showFrameOverlay()
+                    return
+                }
                 VyroxDrawingSession.inFlight = false
                 if (!VyroxDrawingSession.running) {
                     VyroxDrawingSession.service?.showFrameOverlay()
@@ -399,6 +411,11 @@ class VyroxAccessibilityService : AccessibilityService() {
             }
 
             override fun onCancelled(gestureDescription: GestureDescription?) {
+                if (planGeneration != VyroxDrawingSession.generation) {
+                    VyroxDrawingSession.inFlight = false
+                    VyroxDrawingSession.service?.showFrameOverlay()
+                    return
+                }
                 VyroxDrawingSession.inFlight = false
                 VyroxDrawingSession.stop()
                 VyroxDrawingSession.status = "GESTURE CANCELLED · CHECK TARGET APP AND FRAME"
