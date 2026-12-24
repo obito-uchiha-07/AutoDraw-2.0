@@ -47,6 +47,10 @@ fun VyroxDashboard() {
     var imageUri by remember { mutableStateOf<Uri?>(null) }
     var mode by remember { mutableStateOf("OUTLINE") }
     var processedPreview by remember { mutableStateOf<Bitmap?>(null) }
+    var strokePlan by remember { mutableStateOf<VyroxStrokePlan?>(null) }
+    var completedStrokes by remember { mutableIntStateOf(0) }
+    var drawingActive by remember { mutableStateOf(false) }
+    var drawingPaused by remember { mutableStateOf(false) }
     var processing by remember { mutableStateOf(false) }
     var events by remember { mutableStateOf(listOf("VYROX initialized · local preview engine ready")) }
     var sessionMessage by remember { mutableStateOf("READY · SELECT AN IMAGE") }
@@ -58,6 +62,10 @@ fun VyroxDashboard() {
     fun resetSession(message: String) {
         imageUri = null
         processedPreview = null
+        strokePlan = null
+        completedStrokes = 0
+        drawingActive = false
+        drawingPaused = false
         processing = false
         currentColorIndex = -1
         completedColors = 0
@@ -71,6 +79,10 @@ fun VyroxDashboard() {
         else {
             imageUri = uri
             processedPreview = null
+            strokePlan = null
+            completedStrokes = 0
+            drawingActive = false
+            drawingPaused = false
             currentColorIndex = -1
             completedColors = 0
             paused = false
@@ -85,6 +97,10 @@ fun VyroxDashboard() {
         delay(180)
         processing = true
         processedPreview = null
+        strokePlan = null
+        completedStrokes = 0
+        drawingActive = false
+        drawingPaused = false
         addEvent("Processing started · $mode · ${tuning.maxDimension}px profile")
         sessionMessage = "PROCESSING PREVIEW · $mode"
         val result = withContext(Dispatchers.IO) {
@@ -102,9 +118,12 @@ fun VyroxDashboard() {
         }
         if (imageUri == uri) {
             processedPreview = result
+            strokePlan = result?.let { VyroxStrokePlanner.build(it) }
+            completedStrokes = 0
             processing = false
             if (result != null) {
                 addEvent("Preview ready · ${result.width}×${result.height}")
+                addEvent("Shared stroke plan generated · ${strokePlan?.strokes?.size ?: 0} local strokes")
                 sessionMessage = if (mode == "COLOR" && !ColorPalette.isLoaded)
                     "PREVIEW READY · ORIGINAL 120-COLOUR PALETTE REQUIRED"
                 else "PREVIEW READY · LOCAL PREVIEW ONLY"
@@ -112,6 +131,21 @@ fun VyroxDashboard() {
             } else {
                 addEvent("ERROR · image decode or processing failed")
                 sessionMessage = "PREVIEW FAILED · TRY ANOTHER IMAGE"
+            }
+        }
+    }
+
+    LaunchedEffect(drawingActive, drawingPaused, strokePlan) {
+        val total = strokePlan?.strokes?.size ?: 0
+        if (drawingActive && !drawingPaused && total > 0) {
+            while (completedStrokes < total && drawingActive && !drawingPaused) {
+                delay(16)
+                completedStrokes = (completedStrokes + 4).coerceAtMost(total)
+            }
+            if (completedStrokes >= total) {
+                drawingActive = false
+                drawingPaused = false
+                addEvent("Local stroke-plan render completed · $total strokes")
             }
         }
     }
@@ -133,7 +167,7 @@ fun VyroxDashboard() {
                 }
                 NeonButton("＋  SELECT IMAGE") { picker.launch("image/*") }
             }
-            VyroxLiveCenter(preview = processedPreview, events = events, sessionActive = imageUri != null, currentMode = mode, processing = processing, sessionMessage = sessionMessage)
+            VyroxLiveCenter(plan = strokePlan, completedStrokes = completedStrokes, drawingActive = drawingActive, paused = drawingPaused, events = events, sessionActive = imageUri != null, currentMode = mode, processing = processing, sessionMessage = sessionMessage, onStart = { if (strokePlan == null) addEvent("Cannot start · generate a preview first") else { if (completedStrokes >= (strokePlan?.strokes?.size ?: 0)) completedStrokes = 0; drawingPaused = false; drawingActive = true; addEvent("Local stroke-plan render started") } }, onPauseResume = { if (drawingActive) { drawingPaused = !drawingPaused; addEvent(if (drawingPaused) "Local stroke-plan paused at stroke $completedStrokes" else "Local stroke-plan resumed") } else if (strokePlan != null) { drawingActive = true; drawingPaused = false; addEvent("Local stroke-plan resumed from stroke $completedStrokes") } }, onStop = { drawingActive = false; drawingPaused = false; addEvent("Local stroke-plan stopped at stroke $completedStrokes") })
             PanelCard("DRAWING MODE", "Each mode automatically selects its own processing profile.") {
                 val modes = listOf("OUTLINE", "COLOR", "SHADING", "BLACK & WHITE", "SKETCH", "COMIC", "PIXEL ART")
                 modes.chunked(2).forEach { rowModes ->
@@ -142,6 +176,10 @@ fun VyroxDashboard() {
                             ModeChip(item, mode == item, Modifier.weight(1f)) {
                                 if (mode != item) {
                                     mode = item
+                                    strokePlan = null
+                                    completedStrokes = 0
+                                    drawingActive = false
+                                    drawingPaused = false
                                     currentColorIndex = if (item == "COLOR" && ColorPalette.isLoaded) 0 else -1
                                     completedColors = 0
                                     paused = false
