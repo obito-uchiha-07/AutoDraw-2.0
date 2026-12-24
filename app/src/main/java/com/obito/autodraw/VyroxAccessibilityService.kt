@@ -45,9 +45,10 @@ object VyroxDrawingSession {
 
     fun setPlan(value: VyroxStrokePlan?, selectedMode: String) {
         val wasRunning = running
+        val wasInFlight = inFlight
         running = false
         paused = false
-        if (wasRunning) service?.showFrameOverlay()
+        if (wasRunning && !wasInFlight) service?.showFrameOverlay()
         plan = value
         mode = selectedMode
         completed = 0
@@ -193,7 +194,7 @@ object VyroxDrawingSession {
             paused = true
             if (!awaitingColor) {
                 status = "DRAWING PAUSED · $completed COMPLETED"
-                service?.showFrameOverlay()
+                if (!inFlight) service?.showFrameOverlay()
             }
             service?.persistSessionProgress()
         }
@@ -262,12 +263,15 @@ object VyroxDrawingSession {
         paused = false
         awaitingColor = false
         status = "DRAWING STOPPED · $completed COMPLETED"
-        service?.showFrameOverlay()
+        if (!inFlight) service?.showFrameOverlay()
         service?.persistSessionProgress()
     }
 
     internal fun strokeCompleted() {
-        if (!running) return
+        if (!running) {
+            service?.showFrameOverlay()
+            return
+        }
         completed += 1
         val total = plan?.strokes?.size ?: 0
         if (completed >= total) {
@@ -277,7 +281,13 @@ object VyroxDrawingSession {
             status = "DRAWING COMPLETE · $total STROKES"
             service?.showFrameOverlay()
             service?.persistSessionProgress()
-        } else if (completed % 20 == 0) {
+        } else {
+            if (paused && !awaitingColor) service?.showFrameOverlay()
+            if (completed % 20 == 0) service?.persistSessionProgress()
+        }
+    }
+
+    internal fun needsColorSelection
             service?.persistSessionProgress()
         }
     }
@@ -385,6 +395,10 @@ class VyroxAccessibilityService : AccessibilityService() {
         val accepted = dispatchGesture(gesture, object : GestureResultCallback() {
             override fun onCompleted(gestureDescription: GestureDescription?) {
                 VyroxDrawingSession.inFlight = false
+                if (!VyroxDrawingSession.running) {
+                    VyroxDrawingSession.service?.showFrameOverlay()
+                    return
+                }
                 VyroxDrawingSession.strokeCompleted()
                 dispatchNextStroke()
             }
