@@ -473,10 +473,26 @@ class VyroxFloatingService : Service() {
 
     private fun dp(value: Int) = (value * resources.displayMetrics.density).toInt()
 
+    override fun onConfigurationChanged(newConfig: android.content.res.Configuration) {
+        super.onConfigurationChanged(newConfig)
+        val view = root ?: return
+        val lp = params ?: return
+        val screenW = resources.displayMetrics.widthPixels.coerceAtLeast(1)
+        val screenH = resources.displayMetrics.heightPixels.coerceAtLeast(1)
+        lp.width = lp.width.coerceAtMost(screenW).coerceAtLeast(1)
+        lp.height = lp.height.coerceAtMost(screenH).coerceAtLeast(1)
+        lp.x = lp.x.coerceIn(0, (screenW - lp.width).coerceAtLeast(0))
+        lp.y = lp.y.coerceIn(0, (screenH - lp.height).coerceAtLeast(0))
+        runCatching { wm.updateViewLayout(view, lp) }
+        prefs.edit().putInt("x", lp.x).putInt("y", lp.y).apply()
+    }
+
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int = START_STICKY
 
     override fun onDestroy() {
-        VyroxDrawingSession.stop()
+        // Removing/restarting the overlay must not erase the drawing checkpoint.
+        // The user can explicitly stop drawing from the controller itself.
+        VyroxDrawingSession.pause()
         getSharedPreferences(PREFS, MODE_PRIVATE).edit().putBoolean("enabled", false).apply()
         startService(Intent(this, VyroxReferenceOverlayService::class.java).setAction(VyroxReferenceOverlayService.ACTION_HIDE))
         removeCurrent()
