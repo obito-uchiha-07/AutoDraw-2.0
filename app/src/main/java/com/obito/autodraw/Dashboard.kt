@@ -119,6 +119,15 @@ fun VyroxDashboard() {
         }
     }
 
+    LaunchedEffect(VyroxDrawingSession.status) {
+        if (strokePlan == null && VyroxDrawingSession.plan != null) {
+            strokePlan = VyroxDrawingSession.plan
+            completedStrokes = VyroxDrawingSession.completed
+            mode = VyroxDrawingSession.mode
+            sessionMessage = "RECOVERED STROKE PLAN · READY TO RESUME"
+        }
+    }
+
     LaunchedEffect(paletteUri) {
         val uri = paletteUri ?: return@LaunchedEffect
         val loaded = withContext(Dispatchers.IO) {
