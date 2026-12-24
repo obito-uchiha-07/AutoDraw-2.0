@@ -240,6 +240,7 @@ class VyroxFloatingService : Service() {
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int = START_STICKY
     override fun onDestroy() {
         VyroxDrawingSession.stop()
+        startService(Intent(this, VyroxReferenceOverlayService::class.java).setAction(VyroxReferenceOverlayService.ACTION_HIDE))
         removeCurrent()
         super.onDestroy()
     }
