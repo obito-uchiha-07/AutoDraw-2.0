@@ -326,6 +326,12 @@ class VyroxFloatingService : Service() {
                         cornerRadius = dp(2).toFloat()
                         setStroke(dp(2), Color.WHITE)
                     }
+                    blackCell.background = GradientDrawable().apply {
+                        setColor(Color.BLACK)
+                        cornerRadius = dp(1).toFloat()
+                        setStroke(dp(if (liveIndex == ColorPalette.BLACK_FIRST_INDEX) 2 else 1),
+                            if (liveIndex == ColorPalette.BLACK_FIRST_INDEX) Color.WHITE else 0x66000000)
+                    }
                     paletteCells.forEachIndexed { cellIndex, cell ->
                         val index = cellIndex + 1
                         cell.background = GradientDrawable().apply {
