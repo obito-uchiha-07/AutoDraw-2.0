@@ -92,6 +92,10 @@ object VyroxStrokePlanner {
         var count = 0
         var firstColor = 0
         var points = ArrayList<Float>(12)
+        // A compact coverage map enforces that every planned pixel is visited
+        // once, never skipped or visited twice by a sweep transition.
+        val visited = ByteArray(pixels.size)
+        var visitedCount = 0
 
         fun appendPoint(x: Int, y: Int) {
             val nx = x.toFloat() / targetWidth
@@ -105,6 +109,9 @@ object VyroxStrokePlanner {
         fun flush() {
             if (count == 0) return
             appendPoint(endX, endY)
+            check(points.size <= MAX_PIXELS_PER_STROKE * 2) {
+                "Stroke geometry exceeded the bounded point budget"
+            }
             // COLOR plans arrive already quantized by ImageProcessor. Preserve
             // the exact palette swatch; a second nearest-colour lookup can move a
             // valid swatch to a neighbour when both fall in the same 5-bit RGB bin.
@@ -133,7 +140,11 @@ object VyroxStrokePlanner {
         }
 
         fun visit(x: Int, y: Int) {
-            val color = pixels[y * targetWidth + x]
+            val pixelIndex = y * targetWidth + x
+            check(visited[pixelIndex].toInt() == 0) { "Drawing sweep visited a pixel twice" }
+            visited[pixelIndex] = 1
+            visitedCount++
+            val color = pixels[pixelIndex]
             val r = (color ushr 16) and 255
             val g = (color ushr 8) and 255
             val b = color and 255
@@ -208,6 +219,9 @@ object VyroxStrokePlanner {
             for (x in 0 until targetWidth) visit(x, bandY)
         }
         flush()
+        check(visitedCount == pixels.size) {
+            "Drawing sweep missed " + (pixels.size - visitedCount) + " pixels"
+        }
 
         if (preserveExactColors && ColorPalette.isLoaded) {
             val rank = (0 until ColorPalette.SLOT_COUNT)
