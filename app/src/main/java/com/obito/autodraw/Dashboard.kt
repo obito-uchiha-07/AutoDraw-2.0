@@ -2,6 +2,7 @@ package com.obito.autodraw
 
 import android.graphics.Bitmap
 import android.graphics.BitmapFactory
+import android.graphics.Matrix
 import android.content.Intent
 import android.provider.Settings
 import com.obito.autodraw.overlay.VyroxReferenceOverlayService
@@ -81,6 +82,9 @@ fun VyroxDashboard() {
     var processedPreview by remember { mutableStateOf<Bitmap?>(null) }
     var strokePlan by remember { mutableStateOf<VyroxStrokePlan?>(null) }
     var imageDiagnostics by remember { mutableStateOf<VyroxImageDiagnostics?>(null) }
+    var rotationDegrees by remember { mutableIntStateOf(0) }
+    var flipHorizontal by remember { mutableStateOf(false) }
+    var cropEdges by remember { mutableStateOf(false) }
     var completedStrokes by remember { mutableIntStateOf(0) }
     var drawingActive by remember { mutableStateOf(false) }
     var drawingPaused by remember { mutableStateOf(false) }
@@ -96,6 +100,9 @@ fun VyroxDashboard() {
         context.startService(Intent(context, VyroxReferenceOverlayService::class.java).setAction(VyroxReferenceOverlayService.ACTION_HIDE))
         VyroxDrawingSession.referenceBitmap = null
         imageUri = null
+        rotationDegrees = 0
+        flipHorizontal = false
+        cropEdges = false
         processedPreview = null
         strokePlan = null
         imageDiagnostics = null
@@ -181,7 +188,7 @@ fun VyroxDashboard() {
         }
     }
 
-    LaunchedEffect(imageUri, mode, subMode, paletteMessage) {
+    LaunchedEffect(imageUri, mode, subMode, paletteMessage, rotationDegrees, flipHorizontal, cropEdges) {
         val uri = imageUri ?: return@LaunchedEffect
         if (mode == "COLOR" && !ColorPalette.isLoaded) {
             processing = false
@@ -215,8 +222,21 @@ fun VyroxDashboard() {
                 val options = BitmapFactory.Options().apply { inSampleSize = sample.coerceAtLeast(1) }
                 val bitmap = context.contentResolver.openInputStream(uri)?.use { BitmapFactory.decodeStream(it, null, options) }
                     ?: error("Could not decode image")
+                val matrix = Matrix().apply {
+                    if (rotationDegrees != 0) postRotate(rotationDegrees.toFloat())
+                    if (flipHorizontal) postScale(-1f, 1f, bitmap.width / 2f, bitmap.height / 2f)
+                }
+                var transformed = Bitmap.createBitmap(bitmap, 0, 0, bitmap.width, bitmap.height, matrix, true)
+                if (cropEdges && transformed.width > 20 && transformed.height > 20) {
+                    val insetX = (transformed.width * 0.05f).toInt()
+                    val insetY = (transformed.height * 0.05f).toInt()
+                    transformed = Bitmap.createBitmap(
+                        transformed, insetX, insetY,
+                        transformed.width - insetX * 2, transformed.height - insetY * 2
+                    )
+                }
                 if (mode == "COLOR") require(ColorPalette.isLoaded) { "Load your original 120-shade palette first" }
-                ImageProcessor.process(bitmap, mode, tuning.detail, subMode)
+                ImageProcessor.process(transformed, mode, tuning.detail, subMode)
             }.getOrNull()
         }
         if (imageUri == uri) {
@@ -280,6 +300,13 @@ fun VyroxDashboard() {
                     if (imageUri != null || strokePlan != null) SmallButton("REMOVE IMAGE / PLAN") { resetSession("READY · SELECT AN IMAGE") }
                 }
                 NeonButton("＋  SELECT IMAGE") { picker.launch("image/*") }
+                if (imageUri != null) {
+                    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                        SmallButton("ROTATE 90°") { rotationDegrees = (rotationDegrees + 90) % 360 }
+                        SmallButton("FLIP H") { flipHorizontal = !flipHorizontal }
+                        SmallButton(if (cropEdges) "UNCROP" else "CROP") { cropEdges = !cropEdges }
+                    }
+                }
             }
             VyroxLiveCenter(
                 plan = strokePlan, completedStrokes = completedStrokes, drawingActive = drawingActive,
