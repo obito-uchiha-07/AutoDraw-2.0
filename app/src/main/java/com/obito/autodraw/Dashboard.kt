@@ -427,6 +427,17 @@ fun VyroxDashboard() {
                         }
                     }
                     Text("ESTIMATED EXECUTION · ${stats.estimatedSeconds / 60}m ${stats.estimatedSeconds % 60}s", color = Muted, fontSize = 9.sp)
+                    Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.SpaceBetween) {
+                        Text("AUTO MODE · ${stats.suggestedMode}", color = Neon, fontSize = 9.sp, fontWeight = FontWeight.Bold)
+                        if (stats.suggestedMode != "COLOR" || ColorPalette.isLoaded) {
+                            SmallButton("APPLY MODE") {
+                                mode = stats.suggestedMode
+                                subMode = defaultSubMode(stats.suggestedMode)
+                            }
+                        } else {
+                            Text("120-SHADE PALETTE REQUIRED", color = Muted, fontSize = 8.sp)
+                        }
+                    }
                     Text("Estimate only; actual time depends on target-app response and manual palette changes.", color = Muted, fontSize = 8.sp)
                 }
             }
