@@ -35,6 +35,10 @@
         </service>
 
         <service
+            android:name=".overlay.VyroxReferenceOverlayService"
+            android:exported="false" />
+
+        <service
             android:name=".overlay.SmartDrawingFrameService"
             android:exported="false" />
 
