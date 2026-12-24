@@ -4,6 +4,7 @@ import android.graphics.Bitmap
 import android.graphics.BitmapFactory
 import android.content.Intent
 import android.provider.Settings
+import com.obito.autodraw.overlay.VyroxReferenceOverlayService
 import android.net.Uri
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
@@ -64,6 +65,8 @@ fun VyroxDashboard() {
 
     fun addEvent(message: String) { events = (events + message).takeLast(80) }
     fun resetSession(message: String) {
+        context.startService(Intent(context, VyroxReferenceOverlayService::class.java).setAction(VyroxReferenceOverlayService.ACTION_HIDE))
+        VyroxDrawingSession.referenceBitmap = null
         imageUri = null
         processedPreview = null
         strokePlan = null
@@ -82,6 +85,8 @@ fun VyroxDashboard() {
     val picker = rememberLauncherForActivityResult(ActivityResultContracts.GetContent()) { uri ->
         if (uri == null) addEvent("Image selection cancelled · current session kept")
         else {
+            context.startService(Intent(context, VyroxReferenceOverlayService::class.java).setAction(VyroxReferenceOverlayService.ACTION_HIDE))
+            VyroxDrawingSession.referenceBitmap = null
             imageUri = uri
             processedPreview = null
             strokePlan = null
@@ -128,6 +133,8 @@ fun VyroxDashboard() {
         val uri = imageUri ?: return@LaunchedEffect
         val tuning = tuningFor(mode)
         delay(180)
+        context.startService(Intent(context, VyroxReferenceOverlayService::class.java).setAction(VyroxReferenceOverlayService.ACTION_HIDE))
+        VyroxDrawingSession.referenceBitmap = null
         processing = true
         processedPreview = null
         strokePlan = null
@@ -152,6 +159,7 @@ fun VyroxDashboard() {
         }
         if (imageUri == uri) {
             processedPreview = result
+            VyroxDrawingSession.referenceBitmap = result
             strokePlan = result?.let { VyroxStrokePlanner.build(it, preserveExactColors = mode == "COLOR" && ColorPalette.isLoaded) }
             VyroxDrawingSession.setPlan(strokePlan, mode)
             completedStrokes = 0
