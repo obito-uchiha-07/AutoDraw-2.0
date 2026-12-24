@@ -18,8 +18,9 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 
-private val LiveNeon = Color(0xFF00FF66)
-private val LiveMuted = Color(0xFF8AA394)
+private val LiveNeon = Color(0xFFA56BFF)
+private val LiveCyan = Color(0xFF00D9FF)
+private val LiveMuted = Color(0xFF9AA6BA)
 
 @Composable
 fun VyroxLiveCenter(
@@ -33,7 +34,7 @@ fun VyroxLiveCenter(
     val visibleCompleted = if (actualExecution) VyroxDrawingSession.completed else completedStrokes
     Column(
         Modifier.fillMaxWidth()
-            .background(Color(0xDD0B1510), RoundedCornerShape(14.dp))
+            .background(Color(0xEE111827), RoundedCornerShape(14.dp))
             .border(1.dp, LiveNeon.copy(alpha = .3f), RoundedCornerShape(14.dp))
             .padding(13.dp),
         verticalArrangement = Arrangement.spacedBy(10.dp)
@@ -46,7 +47,7 @@ fun VyroxLiveCenter(
                 Box(
                     Modifier.weight(1f)
                         .shadow(if (pressed) 12.dp else 0.dp, RoundedCornerShape(8.dp), ambientColor = LiveNeon, spotColor = LiveNeon)
-                        .background(if (tab == item || pressed) LiveNeon.copy(alpha = .13f) else Color(0xFF07100B), RoundedCornerShape(8.dp))
+                        .background(if (tab == item || pressed) LiveNeon.copy(alpha = .13f) else Color(0xFF080B13), RoundedCornerShape(8.dp))
                         .border(if (pressed) 2.dp else 1.dp, if (tab == item || pressed) LiveNeon else LiveMuted.copy(alpha = .25f), RoundedCornerShape(8.dp))
                         .clickable(interactionSource = interaction, indication = null) { tab = item }
                         .padding(vertical = 10.dp),
@@ -70,7 +71,7 @@ fun VyroxLiveCenter(
             }
             if (processing) LinearProgressIndicator(
                 Modifier.align(Alignment.BottomCenter).fillMaxWidth(),
-                color = LiveNeon, trackColor = LiveMuted.copy(alpha = .2f)
+                color = LiveCyan, trackColor = LiveMuted.copy(alpha = .2f)
             )
         }
         Text("MODE  ·  $currentMode", color = LiveNeon, fontSize = 10.sp, fontWeight = FontWeight.Bold)
