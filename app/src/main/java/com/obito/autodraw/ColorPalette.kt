@@ -76,22 +76,14 @@ object ColorPalette {
 
     fun nearestColor(color: Int): Int {
         check(isLoaded) { "Original 120-colour palette is not loaded" }
-        val r = Color.red(color)
-        val g = Color.green(color)
-        val b = Color.blue(color)
-        var best = swatches[0]
-        var bestDistance = Int.MAX_VALUE
-        for (candidate in swatches) {
-            val dr = r - Color.red(candidate)
-            val dg = g - Color.green(candidate)
-            val db = b - Color.blue(candidate)
-            val distance = dr * dr + dg * dg + db * db
-            if (distance < bestDistance) {
-                bestDistance = distance
-                best = candidate
-            }
+        val table = lookup ?: synchronized(this) {
+            lookup ?: buildLookup(swatches).also { lookup = it }
         }
-        return best
+        val r = (color ushr 16) and 255
+        val g = (color ushr 8) and 255
+        val b = color and 255
+        val key = ((r ushr 3) shl 10) or ((g ushr 3) shl 5) or (b ushr 3)
+        return (0xFF shl 24) or table[key]
     }
     fun hexAt(index: Int): String? = swatchAt(index)?.let { "#%06X".format(it and 0xFFFFFF) }
 
@@ -121,7 +113,9 @@ object ColorPalette {
     fun applyIfLoaded(source: Bitmap): Bitmap {
         if (!isLoaded) return source.copy(Bitmap.Config.ARGB_8888, false)
         val palette = swatches
-        val table = lookup ?: buildLookup(palette).also { lookup = it }
+        val table = lookup ?: synchronized(this) {
+            lookup ?: buildLookup(palette).also { lookup = it }
+        }
         val pixels = IntArray(source.width * source.height)
         source.getPixels(pixels, 0, source.width, 0, 0, source.width, source.height)
         for (i in pixels.indices) {
