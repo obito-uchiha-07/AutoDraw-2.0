@@ -87,55 +87,19 @@ object VyroxStrokePlanner {
             flush()
         }
 
-        val tileSize = 32
-        var lineIndex = 0
-        val tilesX = (targetWidth + tileSize - 1) / tileSize
-        val tilesY = (targetHeight + tileSize - 1) / tileSize
-        // Each tile is fully covered once, with its own traversal direction.
-        // Adjacent tiles rotate through horizontal, vertical, down-right and
-        // down-left paths, avoiding a single global top-to-bottom scan.
-        for (ty in 0 until tilesY) {
-            val tileXs = if (ty % 2 == 0) 0 until tilesX else (tilesX - 1 downTo 0)
-            for (tx in tileXs) {
-                val x0 = tx * tileSize
-                val xEnd = minOf(targetWidth, x0 + tileSize)
-                val y0 = ty * tileSize
-                val yEnd = minOf(targetHeight, y0 + tileSize)
-                val tileW = xEnd - x0
-                val tileH = yEnd - y0
-                when ((tx + ty) % 4) {
-                    0 -> { // left-right / right-left horizontal passes
-                        for (y in y0 until yEnd) {
-                            val points = (x0 until xEnd).map { it to y }
-                            addLine(points, lineIndex++ % 2 == 1)
-                        }
-                    }
-                    1 -> { // top-bottom / bottom-top vertical passes
-                        for (x in x0 until xEnd) {
-                            val points = (y0 until yEnd).map { x to it }
-                            addLine(points, lineIndex++ % 2 == 1)
-                        }
-                    }
-                    2 -> { // diagonal down-right passes
-                        for (d in -(tileH - 1)..(tileW - 1)) {
-                            val points = ArrayList<Pair<Int, Int>>()
-                            val localYStart = maxOf(0, -d)
-                            val localYEnd = minOf(tileH - 1, tileW - 1 - d)
-                            for (ly in localYStart..localYEnd) points.add((x0 + ly + d) to (y0 + ly))
-                            addLine(points, lineIndex++ % 2 == 1)
-                        }
-                    }
-                    else -> { // diagonal down-left passes
-                        for (sum in 0..(tileW + tileH - 2)) {
-                            val points = ArrayList<Pair<Int, Int>>()
-                            val localYStart = maxOf(0, sum - (tileW - 1))
-                            val localYEnd = minOf(tileH - 1, sum)
-                            for (ly in localYStart..localYEnd) points.add((x0 + sum - ly) to (y0 + ly))
-                            addLine(points, lineIndex++ % 2 == 1)
-                        }
-                    }
-                }
+        // Sweep the WHOLE canvas in continuous diagonal passes. The previous
+        // 32x32 tile traversal restarted direction at every tile edge, creating
+        // visible square/block boundaries in the preview and in the generated path.
+        // A global diagonal sweep has no tile seams and alternates travel direction.
+        var diagonalIndex = 0
+        for (diagonal in -(targetHeight - 1)..(targetWidth - 1)) {
+            val points = ArrayList<Pair<Int, Int>>()
+            val yStart = maxOf(0, -diagonal)
+            val yEnd = minOf(targetHeight - 1, targetWidth - 1 - diagonal)
+            for (py in yStart..yEnd) {
+                points.add((py + diagonal) to py)
             }
+            addLine(points, diagonalIndex++ % 2 == 1)
         }
         if (preserveExactColors && ColorPalette.isLoaded) {
             // Keep the manual target-app palette workflow grouped by swatch.
@@ -147,7 +111,16 @@ object VyroxStrokePlanner {
         return VyroxStrokePlan(targetWidth, targetHeight, result)
     }
 
-    private fun colorKey(color: Int): Int = color and 0x00FFFFFF
+    // Merge tiny per-pixel colour fluctuations into stable tone bands. Exact
+    // RGB grouping fragmented shaded gradients into thousands of one-pixel
+    // strokes, which looked like little boxes. Final stroke colours still use
+    // the averaged source colour (or nearest exact palette swatch in COLOR mode).
+    private fun colorKey(color: Int): Int {
+        val r = ((color ushr 16) and 255) shr 3
+        val g = ((color ushr 8) and 255) shr 3
+        val b = (color and 255) shr 3
+        return (r shl 10) or (g shl 5) or b
+    }
 }
 
 @Composable
