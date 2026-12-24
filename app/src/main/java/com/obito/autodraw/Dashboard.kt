@@ -277,6 +277,7 @@ fun VyroxDashboard() {
                         Text("DRAW EXECUTOR · ${VyroxDrawingSession.status}", color = Muted, fontSize = 9.sp)
                         if (VyroxDrawingSession.awaitingColor && VyroxDrawingSession.requiredColorIndex in 0..119) {
                             val required = VyroxDrawingSession.requiredColorIndex
+                            Text("COLOUR STEP ${required + 1}/120 · ${120 - required} REMAINING", color = Muted, fontSize = 9.sp)
                             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                                 Box(Modifier.size(34.dp).background(Color(ColorPalette.swatchAt(required) ?: android.graphics.Color.BLACK), RoundedCornerShape(6.dp)).border(1.dp, Color.White, RoundedCornerShape(6.dp)))
                                 Column(Modifier.weight(1f)) {
