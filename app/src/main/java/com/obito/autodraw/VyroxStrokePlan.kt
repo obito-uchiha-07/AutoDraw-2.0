@@ -31,7 +31,7 @@ data class VyroxStrokePlan(
  * Both final preview and progressive mirror render this exact same plan.
  */
 object VyroxStrokePlanner {
-    fun build(bitmap: Bitmap): VyroxStrokePlan {
+    fun build(bitmap: Bitmap, preserveExactColors: Boolean = false): VyroxStrokePlan {
         val targetWidth = 240
         val targetHeight = max(1, (bitmap.height.toFloat() * targetWidth / bitmap.width).toInt().coerceAtMost(360))
         val scaled = Bitmap.createScaledBitmap(bitmap, targetWidth, targetHeight, true)
@@ -44,7 +44,7 @@ object VyroxStrokePlanner {
         val xStep = 2
         for (y in 0 until targetHeight step rowStep) {
             var start = 0
-            var lastKey = colorKey(pixels[y * targetWidth])
+            var lastKey = colorKey(pixels[y * targetWidth], preserveExactColors)
             var colorSumR = 0
             var colorSumG = 0
             var colorSumB = 0
@@ -52,7 +52,7 @@ object VyroxStrokePlanner {
             var x = 0
             while (x < targetWidth) {
                 val color = pixels[y * targetWidth + x]
-                val key = colorKey(color)
+                val key = colorKey(color, preserveExactColors)
                 if (key != lastKey && count > 0) {
                     result.add(makeStroke(start, x - xStep, y, colorSumR, colorSumG, colorSumB, count, targetWidth, targetHeight))
                     start = x
@@ -67,10 +67,15 @@ object VyroxStrokePlanner {
             }
             if (count > 0) result.add(makeStroke(start, targetWidth - 1, y, colorSumR, colorSumG, colorSumB, count, targetWidth, targetHeight))
         }
+        if (preserveExactColors && ColorPalette.isLoaded) {
+            val rank = (0 until ColorPalette.SLOT_COUNT).associate { ColorPalette.swatchAt(it)!! to it }
+            result.sortWith(compareBy<VyroxStroke> { rank[it.color] ?: Int.MAX_VALUE }.thenBy { it.y }.thenBy { it.x1 })
+        }
         return VyroxStrokePlan(targetWidth, targetHeight, result)
     }
 
-    private fun colorKey(c: Int): Int {
+    private fun colorKey(c: Int, preserveExactColors: Boolean): Int {
+        if (preserveExactColors) return c and 0x00FFFFFF
         val r = ((c ushr 16) and 255) shr 4
         val g = ((c ushr 8) and 255) shr 4
         val b = (c and 255) shr 4
