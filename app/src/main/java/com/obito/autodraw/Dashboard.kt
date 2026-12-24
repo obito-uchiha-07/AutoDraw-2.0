@@ -247,10 +247,11 @@ fun VyroxDashboard() {
                                 inSampleSize = sample.coerceAtLeast(1)
                                 inPreferredConfig = Bitmap.Config.ARGB_8888
                             }
-                            decoded = context.contentResolver.openInputStream(uri)?.use {
+                            val sourceBitmap = context.contentResolver.openInputStream(uri)?.use {
                                 BitmapFactory.decodeStream(it, null, options)
                             } ?: error("Could not decode image")
-                            processed = ImageProcessor.process(decoded, mode, tuning.detail, subMode)
+                            decoded = sourceBitmap
+                            processed = ImageProcessor.process(sourceBitmap, mode, tuning.detail, subMode)
                         } catch (memory: OutOfMemoryError) {
                             lastOutOfMemory = memory
                             sample *= 2
