@@ -171,6 +171,7 @@ class VyroxFloatingService : Service() {
             val ok = VyroxDrawingSession.start()
             Toast.makeText(this@VyroxFloatingService, if (ok) "Drawing started" else VyroxDrawingSession.status, Toast.LENGTH_SHORT).show()
             status.text = "STATUS: " + VyroxDrawingSession.status
+            if (ok) showBubble()
         }
         val pause = label("PAUSE", 9f)
         pause.setOnClickListener {
@@ -205,11 +206,11 @@ class VyroxFloatingService : Service() {
 
         val colorRow = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL }
         val continueColor = label("CONTINUE", 8f)
-        continueColor.setOnClickListener { VyroxDrawingSession.resume(); status.text = "STATUS: " + VyroxDrawingSession.status }
+        continueColor.setOnClickListener { VyroxDrawingSession.resume(); showBubble() }
         val retryColor = label("RETRY COLOR", 8f)
-        retryColor.setOnClickListener { VyroxDrawingSession.retryCurrentColor(); status.text = "STATUS: " + VyroxDrawingSession.status }
+        retryColor.setOnClickListener { VyroxDrawingSession.retryCurrentColor(); showBubble() }
         val skipColor = label("SKIP COLOR", 8f)
-        skipColor.setOnClickListener { VyroxDrawingSession.skipCurrentColor(); status.text = "STATUS: " + VyroxDrawingSession.status }
+        skipColor.setOnClickListener { VyroxDrawingSession.skipCurrentColor(); showBubble() }
         colorRow.addView(continueColor, LinearLayout.LayoutParams(0, dp(34), 1f))
         colorRow.addView(retryColor, LinearLayout.LayoutParams(0, dp(34), 1f))
         colorRow.addView(skipColor, LinearLayout.LayoutParams(0, dp(34), 1f))
