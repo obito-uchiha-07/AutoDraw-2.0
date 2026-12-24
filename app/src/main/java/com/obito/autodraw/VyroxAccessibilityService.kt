@@ -6,8 +6,6 @@ import android.content.Intent
 import android.graphics.Path
 import android.os.Build
 import android.view.accessibility.AccessibilityEvent
-import android.graphics.PixelFormat
-import android.view.WindowManager
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
@@ -23,10 +21,15 @@ object VyroxDrawingSession {
         private set
     var paused by mutableStateOf(false)
         private set
+    var awaitingColor by mutableStateOf(false)
+        private set
+    var requiredColorIndex by mutableIntStateOf(-1)
+        private set
     var status by mutableStateOf("ENGINE IDLE")
         internal set
     @Volatile internal var service: VyroxAccessibilityService? = null
     @Volatile internal var inFlight = false
+    private var selectedColorIndex = -1
 
     fun setPlan(value: VyroxStrokePlan?, selectedMode: String) {
         plan = value
@@ -34,6 +37,9 @@ object VyroxDrawingSession {
         completed = 0
         running = false
         paused = false
+        awaitingColor = false
+        requiredColorIndex = -1
+        selectedColorIndex = -1
         inFlight = false
         status = if (value == null) "NO STROKE PLAN" else "PLAN READY · ${value.strokes.size} STROKES"
     }
@@ -43,12 +49,13 @@ object VyroxDrawingSession {
             status = "ANDROID 7.0 OR NEWER REQUIRED FOR GESTURES"
             return false
         }
-        if (mode == "COLOR") {
-            status = "COLOR MODE · MANUAL SWATCH WORKFLOW REQUIRED"
+        val currentPlan = plan
+        if (currentPlan == null) {
+            status = "SELECT AN IMAGE FIRST"
             return false
         }
-        if (plan == null) {
-            status = "SELECT AN IMAGE FIRST"
+        if (mode == "COLOR" && !ColorPalette.isLoaded) {
+            status = "LOAD EXACT 120-COLOUR PALETTE FIRST"
             return false
         }
         val connected = service
@@ -56,39 +63,105 @@ object VyroxDrawingSession {
             status = "ENABLE VYROX ACCESSIBILITY SERVICE"
             return false
         }
-        if (completed >= (plan?.strokes?.size ?: 0)) completed = 0
+        if (!connected.hasFrameBounds()) {
+            status = "TURN SMART DRAWING FRAME ON FIRST"
+            return false
+        }
+        if (completed >= currentPlan.strokes.size) completed = 0
         running = true
         paused = false
+        selectedColorIndex = -1
+        if (mode == "COLOR") {
+            requestColorForCurrentStroke()
+            connected.hideFrameOverlay()
+            return true
+        }
+        awaitingColor = false
+        requiredColorIndex = -1
         status = "DRAWING · STARTED"
         connected.hideFrameOverlay()
         connected.dispatchNextStroke()
         return true
     }
 
+    private fun requestColorForCurrentStroke() {
+        val stroke = plan?.strokes?.getOrNull(completed) ?: return
+        requiredColorIndex = ColorPalette.indexOfColor(stroke.color)
+        awaitingColor = true
+        paused = true
+        status = colorPrompt(requiredColorIndex)
+    }
+
+    private fun colorPrompt(index: Int): String {
+        if (index !in 0 until ColorPalette.SLOT_COUNT) return "PALETTE COLOUR NOT FOUND · STOPPED"
+        return "SELECT ${ColorPalette.slotLabel(index)} ${ColorPalette.hexAt(index)} IN W E P L A Y · THEN CONTINUE"
+    }
+
     fun pause() {
         if (running) {
             paused = true
-            status = "DRAWING PAUSED · $completed COMPLETED"
-            service?.showFrameOverlay()
+            if (!awaitingColor) {
+                status = "DRAWING PAUSED · $completed COMPLETED"
+                service?.showFrameOverlay()
+            }
         }
     }
 
     fun resume() {
         if (plan == null) return
-        if (service == null) {
+        val connected = service
+        if (connected == null) {
             status = "ACCESSIBILITY SERVICE DISCONNECTED"
             return
         }
+        if (awaitingColor) {
+            selectedColorIndex = requiredColorIndex
+            awaitingColor = false
+        }
         running = true
         paused = false
-        status = "DRAWING RESUMED"
-        service?.hideFrameOverlay()
-        service?.dispatchNextStroke()
+        status = if (mode == "COLOR") "COLOUR CONFIRMED · DRAWING" else "DRAWING RESUMED"
+        connected.hideFrameOverlay()
+        connected.dispatchNextStroke()
+    }
+
+    fun retryCurrentColor() {
+        val currentPlan = plan ?: return
+        if (mode != "COLOR" || requiredColorIndex !in 0 until ColorPalette.SLOT_COUNT) return
+        val first = currentPlan.strokes.indexOfFirst { ColorPalette.indexOfColor(it.color) == requiredColorIndex }
+        if (first >= 0) {
+            completed = first
+            selectedColorIndex = -1
+            awaitingColor = true
+            paused = true
+            running = true
+            status = "RETRY · " + colorPrompt(requiredColorIndex)
+        }
+    }
+
+    fun skipCurrentColor() {
+        val currentPlan = plan ?: return
+        if (mode != "COLOR" || requiredColorIndex !in 0 until ColorPalette.SLOT_COUNT) return
+        val skipped = requiredColorIndex
+        while (completed < currentPlan.strokes.size &&
+            ColorPalette.indexOfColor(currentPlan.strokes[completed].color) == skipped) completed++
+        selectedColorIndex = -1
+        if (completed >= currentPlan.strokes.size) {
+            running = false
+            paused = false
+            awaitingColor = false
+            status = "COLOUR WORKFLOW COMPLETE"
+            service?.showFrameOverlay()
+        } else {
+            requestColorForCurrentStroke()
+            service?.hideFrameOverlay()
+        }
     }
 
     fun stop() {
         running = false
         paused = false
+        awaitingColor = false
         status = "DRAWING STOPPED · $completed COMPLETED"
         service?.showFrameOverlay()
     }
@@ -99,9 +172,29 @@ object VyroxDrawingSession {
         if (completed >= total) {
             running = false
             paused = false
+            awaitingColor = false
             status = "DRAWING COMPLETE · $total STROKES"
             service?.showFrameOverlay()
         }
+    }
+
+    internal fun needsColorSelection(stroke: VyroxStroke): Boolean {
+        if (mode != "COLOR") return false
+        val index = ColorPalette.indexOfColor(stroke.color)
+        if (index < 0) {
+            running = false
+            paused = false
+            status = "STROKE COLOUR NOT IN EXACT PALETTE"
+            return true
+        }
+        if (selectedColorIndex != index) {
+            requiredColorIndex = index
+            awaitingColor = true
+            paused = true
+            status = colorPrompt(index)
+            return true
+        }
+        return false
     }
 }
 
@@ -117,6 +210,9 @@ class VyroxAccessibilityService : AccessibilityService() {
     override fun onInterrupt() {
         VyroxDrawingSession.stop()
     }
+
+    internal fun hasFrameBounds(): Boolean =
+        getSharedPreferences("vyrox_frame_bounds", MODE_PRIVATE).getBoolean("has_bounds", false)
 
     internal fun hideFrameOverlay() {
         startService(Intent(this, SmartDrawingFrameService::class.java).setAction(SmartDrawingFrameService.ACTION_HIDE))
@@ -134,6 +230,7 @@ class VyroxAccessibilityService : AccessibilityService() {
             VyroxDrawingSession.stop()
             return
         }
+        if (VyroxDrawingSession.needsColorSelection(stroke)) return
         val prefs = getSharedPreferences("vyrox_frame_bounds", MODE_PRIVATE)
         if (!prefs.getBoolean("has_bounds", false)) {
             VyroxDrawingSession.stop()
