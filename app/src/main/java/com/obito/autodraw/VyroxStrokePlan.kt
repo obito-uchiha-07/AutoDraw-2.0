@@ -144,6 +144,10 @@ object VyroxStrokePlanner {
             green += (color ushr 8) and 255
             blue += color and 255
             count++
+            // Keep each persisted/accessibility polyline bounded. When the
+            // turn list reaches 511 points, flush at this pixel; the next
+            // pixel begins a new stroke at its adjacent position.
+            if (points.size >= 1022) flush()
         }
 
         // Alternate paired diagonal sweeps with paired horizontal serpentine
