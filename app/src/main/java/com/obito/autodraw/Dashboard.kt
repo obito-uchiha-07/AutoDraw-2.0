@@ -228,9 +228,10 @@ fun VyroxDashboard() {
         addEvent("Processing started · $mode · ${tuning.maxDimension}px profile")
         sessionMessage = "PROCESSING PREVIEW · $mode"
         val processedPair = withContext(Dispatchers.IO) {
+            val processingContext = currentCoroutineContext()
             imagePipelineMutex.withLock {
                 try {
-                    currentCoroutineContext().ensureActive()
+                    processingContext.ensureActive()
                     val bounds = BitmapFactory.Options().apply { inJustDecodeBounds = true }
                     context.contentResolver.openInputStream(uri)?.use { BitmapFactory.decodeStream(it, null, bounds) }
                     require(bounds.outWidth > 0 && bounds.outHeight > 0) { "Unsupported image" }
@@ -244,7 +245,7 @@ fun VyroxDashboard() {
                     var processed: Bitmap? = null
                     var lastOutOfMemory: OutOfMemoryError? = null
                     for (attempt in 0 until 5) {
-                        currentCoroutineContext().ensureActive()
+                        processingContext.ensureActive()
                         if (processed == null) {
                             var decoded: Bitmap? = null
                             try {
@@ -257,7 +258,7 @@ fun VyroxDashboard() {
                                 } ?: error("Could not decode image")
                                 decoded = sourceBitmap
                                 processed = ImageProcessor.process(sourceBitmap, mode, tuning.detail, subMode)
-                                currentCoroutineContext().ensureActive()
+                                processingContext.ensureActive()
                             } catch (memory: OutOfMemoryError) {
                                 lastOutOfMemory = memory
                                 sample *= 2
@@ -267,7 +268,7 @@ fun VyroxDashboard() {
                             }
                         }
                     }
-                    currentCoroutineContext().ensureActive()
+                    processingContext.ensureActive()
                     processed ?: throw (lastOutOfMemory ?: IllegalStateException("Could not process image"))
                 } catch (cancelled: CancellationException) {
                     processed?.let { if (!it.isRecycled) it.recycle() }
@@ -284,10 +285,13 @@ fun VyroxDashboard() {
             processedPreview = result
             VyroxDrawingSession.referenceBitmap = result
             val generatedPlan = try {
-                imagePipelineMutex.withLock {
+                imagePipelineMutex.lock()
+                try {
                     withContext(Dispatchers.Default) {
                         result?.let { VyroxStrokePlanner.build(it, preserveExactColors = mode == "COLOR") }
                     }
+                } finally {
+                    imagePipelineMutex.unlock()
                 }
             } catch (cancelled: CancellationException) {
                 throw cancelled
