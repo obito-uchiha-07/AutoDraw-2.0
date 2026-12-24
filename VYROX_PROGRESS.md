@@ -101,3 +101,17 @@ Target branch: `vyrox-integrated-dashboard`
 - [ ] Add a bundled learned offline AI enhancement model; current local enhancement is a deterministic image-processing pass and must not be described as generative AI.
 - [ ] Verify pause/resume, ETA, history recovery, profile pacing and image enhancement on the user's physical device.
 - [ ] Verify real WePlay board coverage, brush calibration and no-gap performance with camera/screenshot feedback; preview coverage is not proof of physical coverage.
+
+
+## VYROX Minimal Neon redesign (2026-12-24)
+- [x] Removed Smart Analysis panel and its dashboard presentation.
+- [x] Removed Drawing History panel, persistent history class and service progress dependency.
+- [x] Removed manual crop/rotate/flip and enhancement controls from the main workflow.
+- [x] Rebuilt the dashboard around image selection and drawing-style selection.
+- [x] Added compact hybrid bottom navigation: HOME, MIRROR, COLOR, TOOLS.
+- [x] Added AMOLED black, neon purple and cyan accent palette.
+- [x] Kept Japanese Matrix Rain full-screen while reducing columns/glyphs and per-frame allocations.
+- [x] Restyled Smart Frame and its single ON/OFF control in matching purple/cyan neon.
+- [x] Restyled floating controller launcher and overlay; resume path now calls session resume separately.
+- [ ] Build verification and on-device performance/gesture testing still required.
+- [ ] Physical board coverage, brush calibration and gap correction remain unverified.
