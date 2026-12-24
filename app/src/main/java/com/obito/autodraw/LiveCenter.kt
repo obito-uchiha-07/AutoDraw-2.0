@@ -1,7 +1,5 @@
 package com.obito.autodraw
 
-import android.graphics.Bitmap
-import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -13,8 +11,6 @@ import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.asImageBitmap
-import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -23,8 +19,13 @@ private val LiveNeon = Color(0xFF00FF66)
 private val LiveMuted = Color(0xFF8AA394)
 
 @Composable
-fun VyroxLiveCenter(preview: Bitmap?, events: List<String>, sessionActive: Boolean, currentMode: String, processing: Boolean, sessionMessage: String) {
+fun VyroxLiveCenter(
+    plan: VyroxStrokePlan?, completedStrokes: Int, drawingActive: Boolean, paused: Boolean,
+    events: List<String>, sessionActive: Boolean, currentMode: String, processing: Boolean,
+    sessionMessage: String, onStart: () -> Unit, onPauseResume: () -> Unit, onStop: () -> Unit
+) {
     var tab by remember { mutableStateOf("PREVIEW") }
+    val total = plan?.strokes?.size ?: 0
     Column(Modifier.fillMaxWidth().background(Color(0xFF0B1510), RoundedCornerShape(14.dp)).border(1.dp, LiveNeon.copy(alpha = .3f), RoundedCornerShape(14.dp)).padding(13.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
         Text("LIVE CENTER", color = LiveNeon, fontSize = 13.sp, fontWeight = FontWeight.Black, letterSpacing = 1.4.sp)
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
@@ -36,24 +37,40 @@ fun VyroxLiveCenter(preview: Bitmap?, events: List<String>, sessionActive: Boole
         }
         when (tab) {
             "PREVIEW" -> {
-                Box(Modifier.fillMaxWidth().height(230.dp).background(Color(0xFF050807), RoundedCornerShape(9.dp)), contentAlignment = Alignment.Center) {
-                    if (preview != null) Image(preview.asImageBitmap(), contentDescription = "Processed drawing preview", modifier = Modifier.fillMaxSize(), contentScale = ContentScale.Fit)
-                    else Text("SELECT AN IMAGE TO GENERATE PREVIEW", color = LiveMuted, fontSize = 9.sp)
+                Box(Modifier.fillMaxWidth().height(230.dp).border(1.dp, LiveMuted.copy(alpha = .18f), RoundedCornerShape(9.dp)), contentAlignment = Alignment.Center) {
+                    if (plan != null) VyroxStrokeCanvas(plan, total, Modifier.fillMaxSize()) else Text("SELECT AN IMAGE TO GENERATE PREVIEW", color = LiveMuted, fontSize = 9.sp)
                 }
                 if (processing) LinearProgressIndicator(Modifier.fillMaxWidth(), color = LiveNeon, trackColor = LiveMuted.copy(alpha = .2f))
                 Text("MODE: $currentMode", color = LiveNeon, fontSize = 9.sp)
                 Text(sessionMessage, color = LiveMuted, fontSize = 9.sp)
             }
             "LIVE MIRROR" -> {
-                Text("LOCAL STROKE CANVAS · NOT CONNECTED", color = LiveNeon, fontSize = 11.sp, fontWeight = FontWeight.Bold)
-                Text("The progressive mirror needs a shared stroke-plan engine. This screen currently shows the processed preview only; no simulated strokes or WePlay screen feed are displayed.", color = LiveMuted, fontSize = 10.sp)
+                Box(Modifier.fillMaxWidth().height(230.dp).border(1.dp, LiveMuted.copy(alpha = .18f), RoundedCornerShape(9.dp)), contentAlignment = Alignment.Center) {
+                    if (plan != null) VyroxStrokeCanvas(plan, completedStrokes, Modifier.fillMaxSize()) else Text("WAITING FOR A STROKE PLAN", color = LiveMuted, fontSize = 9.sp)
+                }
+                Text("LOCAL STROKE CANVAS · $completedStrokes / $total", color = LiveNeon, fontSize = 10.sp, fontWeight = FontWeight.Bold)
+                if (total > 0) LinearProgressIndicator(progress = { completedStrokes.toFloat() / total.toFloat() }, modifier = Modifier.fillMaxWidth(), color = LiveNeon, trackColor = LiveMuted.copy(alpha = .2f))
+                Text("This is the local stroke-plan mirror. It does not yet send touch gestures to WePlay.", color = LiveMuted, fontSize = 9.sp)
+                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(7.dp)) {
+                    MiniAction("START", Modifier.weight(1f), onStart)
+                    MiniAction(if (paused) "RESUME" else "PAUSE", Modifier.weight(1f), onPauseResume)
+                    MiniAction("STOP", Modifier.weight(1f), onStop)
+                }
             }
             else -> {
                 Text(if (sessionActive) sessionMessage else "SESSION: IDLE", color = LiveNeon, fontSize = 10.sp, fontWeight = FontWeight.Bold)
+                if (drawingActive) Text("LOCAL ENGINE · ${if (paused) "PAUSED" else "RUNNING"} · $completedStrokes/$total strokes", color = LiveNeon, fontSize = 9.sp)
                 if (events.isEmpty()) Text("No engine events yet.", color = LiveMuted, fontSize = 9.sp)
                 events.takeLast(14).asReversed().forEach { Text("› $it", color = LiveMuted, fontSize = 9.sp) }
-                Text("Completed strokes and remaining work will appear only after a real stroke executor is connected.", color = LiveMuted, fontSize = 9.sp)
+                Text("Local stroke counts are real for this canvas plan; WePlay execution is not connected.", color = LiveMuted, fontSize = 9.sp)
             }
         }
+    }
+}
+
+@Composable
+private fun MiniAction(label: String, modifier: Modifier, action: () -> Unit) {
+    Box(modifier.border(1.dp, LiveNeon.copy(alpha = .6f), RoundedCornerShape(7.dp)).clickable(onClick = action).padding(vertical = 9.dp), contentAlignment = Alignment.Center) {
+        Text(label, color = LiveNeon, fontSize = 9.sp, fontWeight = FontWeight.Bold)
     }
 }
