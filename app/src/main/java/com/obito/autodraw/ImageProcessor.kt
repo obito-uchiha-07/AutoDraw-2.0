@@ -1,8 +1,10 @@
 package com.obito.autodraw
 
 import android.graphics.Bitmap
-import android.graphics.PointF
-import android.media.FaceDetector
+import com.google.android.gms.tasks.Tasks
+import com.google.mlkit.vision.common.InputImage
+import com.google.mlkit.vision.face.FaceDetection
+import com.google.mlkit.vision.face.FaceDetectorOptions
 import kotlin.math.abs
 import kotlin.math.max
 import kotlin.math.min
@@ -186,29 +188,26 @@ object ImageProcessor {
         val height = source.height
         val mask = BooleanArray(width * height)
         return runCatching {
-            var detectW = 256
-            var detectH = (height.toFloat() * detectW / width).toInt().coerceIn(64, 256)
-            detectW -= detectW % 2
-            detectH -= detectH % 2
-            val scaled = Bitmap.createScaledBitmap(source, detectW, detectH, true)
-            val rgb565 = scaled.copy(Bitmap.Config.RGB_565, false)
-            if (scaled !== source) scaled.recycle()
-            val detector = FaceDetector(detectW, detectH, 8)
-            val faces = Array(8) { detector.Face() }
-            val found = detector.findFaces(rgb565, faces)
-            rgb565.recycle()
-            val scaleX = width.toFloat() / detectW
-            val scaleY = height.toFloat() / detectH
-            for (index in 0 until found) {
-                val face = faces[index]
-                val mid = PointF()
-                face.getMidPoint(mid)
-                val eye = face.eyesDistance()
-                if (eye <= 0f) continue
-                val left = ((mid.x - eye * 1.55f) * scaleX).toInt().coerceIn(0, width - 1)
-                val right = ((mid.x + eye * 1.55f) * scaleX).toInt().coerceIn(0, width - 1)
-                val top = ((mid.y - eye * 1.55f) * scaleY).toInt().coerceIn(0, height - 1)
-                val bottom = ((mid.y + eye * 2.15f) * scaleY).toInt().coerceIn(0, height - 1)
+            val options = FaceDetectorOptions.Builder()
+                .setPerformanceMode(FaceDetectorOptions.PERFORMANCE_MODE_FAST)
+                .setLandmarkMode(FaceDetectorOptions.LANDMARK_MODE_NONE)
+                .setClassificationMode(FaceDetectorOptions.CLASSIFICATION_MODE_NONE)
+                .enableTracking()
+                .build()
+            val detector = FaceDetection.getClient(options)
+            val faces = try {
+                Tasks.await(detector.process(InputImage.fromBitmap(source, 0)))
+            } finally {
+                detector.close()
+            }
+            for (face in faces) {
+                val bounds = face.boundingBox
+                val marginX = (bounds.width() * 0.16f).toInt()
+                val marginY = (bounds.height() * 0.18f).toInt()
+                val left = (bounds.left - marginX).coerceIn(0, width - 1)
+                val right = (bounds.right + marginX).coerceIn(0, width - 1)
+                val top = (bounds.top - marginY).coerceIn(0, height - 1)
+                val bottom = (bounds.bottom + marginY).coerceIn(0, height - 1)
                 for (y in top..bottom) for (x in left..right) mask[y * width + x] = true
             }
             mask
