@@ -51,8 +51,10 @@ private fun tuningFor(mode: String, profile: String = "BALANCED"): ModeTuning {
         "COMIC" -> ModeTuning(1920, 78f, "Bold contours · simplified tones")
         else -> ModeTuning(1536, 70f, "Pixel art")
     }
-    val resolutionFactor = when (profile) { "FAST" -> .65f; "DETAIL" -> 1.2f; else -> 1f }
-    val detailFactor = when (profile) { "FAST" -> .82f; "DETAIL" -> 1.08f; else -> 1f }
+    // Profiles affect gesture pacing only; source resolution and detail stay
+    // identical so a faster profile never silently sacrifices image accuracy.
+    val resolutionFactor = 1f
+    val detailFactor = 1f
     return base.copy(
         maxDimension = (base.maxDimension * resolutionFactor).toInt().coerceIn(768, 3072),
         detail = (base.detail * detailFactor).coerceIn(35f, 100f)
@@ -88,6 +90,8 @@ fun VyroxDashboard() {
     var mode by remember { mutableStateOf("OUTLINE") }
     var subMode by remember { mutableStateOf(defaultSubMode("OUTLINE")) }
     var performanceProfile by remember { mutableStateOf("BALANCED") }
+    var localEnhancement by remember { mutableStateOf(false) }
+    var historyEntries by remember { mutableStateOf(VyroxDrawingHistory.recent(context)) }
     var accessibilityEnabled by remember { mutableStateOf(isVyroxAccessibilityEnabled(context)) }
     var paletteUri by remember { mutableStateOf<Uri?>(null) }
     var paletteMessage by remember { mutableStateOf("PALETTE NOT LOADED · SELECT ORIGINAL 12×10 IMAGE") }
@@ -164,6 +168,11 @@ fun VyroxDashboard() {
         while (true) { accessibilityEnabled = isVyroxAccessibilityEnabled(context); delay(500) }
     }
 
+    LaunchedEffect(performanceProfile) {
+        context.getSharedPreferences("vyrox_engine", android.content.Context.MODE_PRIVATE)
+            .edit().putString("performance_profile", performanceProfile).apply()
+    }
+
     LaunchedEffect(Unit) {
         paletteMessage = if (ColorPalette.restore(context)) "EXACT 120-COLOUR PALETTE RESTORED" else "PALETTE NOT LOADED · SELECT ORIGINAL 12×10 IMAGE"
         if (VyroxDrawingSession.restorePlan(context)) {
@@ -203,7 +212,7 @@ fun VyroxDashboard() {
         }
     }
 
-    LaunchedEffect(imageUri, mode, subMode, paletteMessage, rotationDegrees, flipHorizontal, cropEdges, performanceProfile) {
+    LaunchedEffect(imageUri, mode, subMode, paletteMessage, rotationDegrees, flipHorizontal, cropEdges, performanceProfile, localEnhancement) {
         val uri = imageUri ?: return@LaunchedEffect
         if (mode == "COLOR" && !ColorPalette.isLoaded) {
             processing = false
@@ -252,7 +261,8 @@ fun VyroxDashboard() {
                 }
                 if (mode == "COLOR") require(ColorPalette.isLoaded) { "Load your original 120-shade palette first" }
                 val before = transformed.copy(Bitmap.Config.ARGB_8888, false)
-                before to ImageProcessor.process(transformed, mode, tuning.detail, subMode)
+                val enhancementInput = if (localEnhancement) ImageProcessor.enhanceLocally(transformed) else transformed
+                before to ImageProcessor.process(enhancementInput, mode, tuning.detail, subMode)
             }.getOrNull()
         }
         val result = processedPair?.second
@@ -269,7 +279,11 @@ fun VyroxDashboard() {
                 else null
             }
             VyroxDrawingSession.setPlan(strokePlan, mode)
-            withContext(Dispatchers.IO) { VyroxDrawingSession.savePlan(context) }
+            withContext(Dispatchers.IO) {
+                VyroxDrawingSession.savePlan(context)
+                generatedPlan?.let { VyroxDrawingHistory.record(context, mode, performanceProfile, it) }
+            }
+            historyEntries = VyroxDrawingHistory.recent(context)
             completedStrokes = 0
             processing = false
             if (result != null) {
@@ -324,6 +338,15 @@ fun VyroxDashboard() {
                         SmallButton("ROTATE 90°") { rotationDegrees = (rotationDegrees + 90) % 360 }
                         SmallButton("FLIP H") { flipHorizontal = !flipHorizontal }
                         SmallButton(if (cropEdges) "UNCROP" else "CROP") { cropEdges = !cropEdges }
+                    }
+                    Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.SpaceBetween) {
+                        Column(Modifier.weight(1f)) {
+                            Text("OFFLINE IMAGE ENHANCEMENT", color = Neon, fontSize = 9.sp, fontWeight = FontWeight.Bold)
+                            Text("Local edge-aware sharpening · no upload or internet", color = Muted, fontSize = 8.sp)
+                        }
+                        SmallButton(if (localEnhancement) "ENHANCE ON" else "ENHANCE OFF") {
+                            localEnhancement = !localEnhancement
+                        }
                     }
                 }
             }
@@ -480,6 +503,21 @@ fun VyroxDashboard() {
                         }
                     }
                     Text("Estimate only; actual time depends on target-app response and manual palette changes.", color = Muted, fontSize = 8.sp)
+                }
+            }
+            PanelCard("DRAWING HISTORY", "LAST 30 LOCALLY SAVED PREPARATION SESSIONS") {
+                if (historyEntries.isEmpty()) {
+                    Text("NO DRAWING HISTORY YET", color = Muted, fontSize = 9.sp)
+                } else {
+                    historyEntries.take(6).forEach { entry ->
+                        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                            Column(Modifier.weight(1f)) {
+                                Text("${entry.mode} · ${entry.profile}", color = Neon, fontSize = 9.sp, fontWeight = FontWeight.Bold)
+                                Text("${entry.width}×${entry.height} · ${entry.strokes} strokes", color = Muted, fontSize = 8.sp)
+                            }
+                            Text(android.text.format.DateFormat.format("dd MMM HH:mm", entry.timestamp).toString(), color = Muted, fontSize = 8.sp)
+                        }
+                    }
                 }
             }
             PanelCard("CONTROLLERS", "") {
