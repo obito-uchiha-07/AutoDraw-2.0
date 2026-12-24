@@ -68,7 +68,7 @@ object ColorPalette {
 
     fun slotLabel(index: Int): String {
         require(index in 0 until SLOT_COUNT)
-        return if (index == BLACK_FIRST_INDEX) "BLACK" else "PALETTE SLOT $index"
+        return if (index == BLACK_FIRST_INDEX) "COLOUR 1 · BLACK" else "COLOUR ${index + 1}"
     }
 
     fun swatchAt(index: Int): Int? = if (isLoaded && index in 0 until SLOT_COUNT) swatches[index] else null
