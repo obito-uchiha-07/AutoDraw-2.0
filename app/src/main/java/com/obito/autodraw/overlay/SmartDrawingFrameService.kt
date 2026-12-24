@@ -167,11 +167,6 @@ class SmartDrawingFrameService : Service() {
 
     private inner class FrameView : View(this@SmartDrawingFrameService) {
         private val density = resources.displayMetrics.density
-        private val borderPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-            color = 0xE600D9FF.toInt()
-            style = Paint.Style.STROKE
-            strokeWidth = 2f * density
-        }
         private val accentPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
             color = 0xCC00D9FF.toInt()
             style = Paint.Style.STROKE
