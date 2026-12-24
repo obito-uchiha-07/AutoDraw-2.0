@@ -55,7 +55,7 @@ fun VyroxLiveCenter(
                 Text(if (actualExecution) "Drawing gestures are being dispatched through Android Accessibility inside the saved frame." else "Local preview playback only. Enable accessibility and the frame to send gestures to WePlay.", color = LiveMuted, fontSize = 9.sp)
                 Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(7.dp)) {
                     MiniAction("START", Modifier.weight(1f), onStart)
-                    MiniAction(if (paused) "RESUME" else "PAUSE", Modifier.weight(1f), onPauseResume)
+                    MiniAction(if ((actualExecution && (VyroxDrawingSession.paused || VyroxDrawingSession.awaitingColor)) || paused) "RESUME" else "PAUSE", Modifier.weight(1f), onPauseResume)
                     MiniAction("STOP", Modifier.weight(1f), onStop)
                 }
             }
@@ -65,7 +65,7 @@ fun VyroxLiveCenter(
                 else if (drawingActive) Text("LOCAL ENGINE · ${if (paused) "PAUSED" else "RUNNING"} · $completedStrokes/$total strokes", color = LiveNeon, fontSize = 9.sp)
                 if (events.isEmpty()) Text("No engine events yet.", color = LiveMuted, fontSize = 9.sp)
                 events.takeLast(14).asReversed().forEach { Text("› $it", color = LiveMuted, fontSize = 9.sp) }
-                Text("Local stroke counts are real for this canvas plan; WePlay execution is not connected.", color = LiveMuted, fontSize = 9.sp)
+                Text(if (actualExecution) "Actual Android gesture execution is active or awaiting manual colour confirmation." else "No real gesture executor is active; use local preview playback or enable accessibility.", color = LiveMuted, fontSize = 9.sp)
             }
         }
     }
