@@ -60,13 +60,13 @@ class VyroxFloatingService : Service() {
 
     private fun panelBackground() = GradientDrawable().apply {
         colors = intArrayOf(Color.rgb(3, 14, 20), Color.rgb(0, 0, 0))
-        cornerRadius = dp(18).toFloat()
+        cornerRadius = dp(5).toFloat()
         setStroke(dp(1), neon)
     }
 
     private fun buttonBackground(pressed: Boolean = false) = GradientDrawable().apply {
         setColor(if (pressed) Color.rgb(0, 40, 50) else Color.rgb(5, 12, 18))
-        cornerRadius = dp(10).toFloat()
+        cornerRadius = dp(4).toFloat()
         setStroke(dp(if (pressed) 2 else 1), if (pressed) cyan else neon)
     }
 
