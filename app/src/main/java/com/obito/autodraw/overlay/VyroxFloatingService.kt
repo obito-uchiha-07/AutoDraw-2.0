@@ -232,7 +232,11 @@ class VyroxFloatingService : Service() {
     private fun dp(v: Int) = (v * resources.displayMetrics.density).toInt()
 
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int = START_STICKY
-    override fun onDestroy() { removeCurrent(); super.onDestroy() }
+    override fun onDestroy() {
+        VyroxDrawingSession.stop()
+        removeCurrent()
+        super.onDestroy()
+    }
     override fun onBind(intent: Intent?): IBinder? = null
 
     companion object {
