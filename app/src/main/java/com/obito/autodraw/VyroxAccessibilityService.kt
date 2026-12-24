@@ -533,7 +533,15 @@ class VyroxAccessibilityService : AccessibilityService() {
     }
 
     override fun onDestroy() {
-        if (VyroxDrawingSession.service === this) VyroxDrawingSession.service = null
+        // A disconnected accessibility service must pause at the last confirmed
+        // checkpoint, not leave the session marked as actively drawing.
+        if (VyroxDrawingSession.service === this) {
+            VyroxDrawingSession.pause()
+            VyroxDrawingSession.persistProgress(this)
+            VyroxDrawingSession.service = null
+        }
+        foregroundPackage = null
+        targetPackage = null
         super.onDestroy()
     }
 }
