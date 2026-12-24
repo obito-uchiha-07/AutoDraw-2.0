@@ -265,7 +265,7 @@ fun VyroxDashboard() {
                 HorizontalDivider(color = Neon.copy(alpha = .2f))
                 Text("AUTO ENGINE PROFILE · $mode", color = Neon, fontSize = 10.sp, fontWeight = FontWeight.Bold)
                 Text(tuning.description, color = Muted, fontSize = 9.sp)
-                Text("Resolution, detail, edge handling and refresh are selected automatically. No separate quality slider.", color = Muted, fontSize = 9.sp)
+                Text("Mode-tuned pipeline: edge-preserving noise cleanup, auto contrast, background cleanup, face-detail protection, stroke optimization and automatic resolution. No separate quality selector.", color = Muted, fontSize = 9.sp)
             }
             if (mode == "COLOR") {
                 PanelCard("COLOR WORKFLOW · FIXED 120", "Original 12×10 palette · black first · exact order.") {
