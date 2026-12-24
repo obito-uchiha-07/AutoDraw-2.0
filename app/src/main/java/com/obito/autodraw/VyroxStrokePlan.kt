@@ -94,13 +94,18 @@ fun VyroxStrokeCanvas(plan: VyroxStrokePlan?, completed: Int, modifier: Modifier
         if (plan != null) {
             Canvas(Modifier.fillMaxSize()) {
                 val count = completed.coerceIn(0, plan.strokes.size)
-                val strokeWidth = (size.width / plan.width.toFloat() * 1.8f).coerceAtLeast(1f)
+                val scale = minOf(size.width / plan.width.toFloat(), size.height / plan.height.toFloat())
+                val contentWidth = plan.width * scale
+                val contentHeight = plan.height * scale
+                val offsetX = (size.width - contentWidth) / 2f
+                val offsetY = (size.height - contentHeight) / 2f
+                val strokeWidth = (scale * 1.8f).coerceAtLeast(1f)
                 for (index in 0 until count) {
                     val stroke = plan.strokes[index]
                     drawLine(
                         color = Color(stroke.color),
-                        start = Offset(stroke.x1 * size.width, stroke.y * size.height),
-                        end = Offset(stroke.x2 * size.width, stroke.y * size.height),
+                        start = Offset(offsetX + stroke.x1 * contentWidth, offsetY + stroke.y * contentHeight),
+                        end = Offset(offsetX + stroke.x2 * contentWidth, offsetY + stroke.y * contentHeight),
                         strokeWidth = strokeWidth,
                         cap = androidx.compose.ui.graphics.StrokeCap.Round
                     )
