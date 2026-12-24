@@ -20,6 +20,8 @@ class SmartDrawingFrameService : Service() {
     private lateinit var manager: WindowManager
     private var frame: FrameView? = null
     private var params: WindowManager.LayoutParams? = null
+    private var moveHandle: View? = null
+    private var resizeHandle: View? = null
 
     override fun onCreate() {
         super.onCreate()
@@ -59,7 +61,7 @@ class SmartDrawingFrameService : Service() {
         val lp = WindowManager.LayoutParams(
             width, height,
             if (android.os.Build.VERSION.SDK_INT >= 26) WindowManager.LayoutParams.TYPE_APPLICATION_OVERLAY else WindowManager.LayoutParams.TYPE_PHONE,
-            WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE or WindowManager.LayoutParams.FLAG_LAYOUT_IN_SCREEN,
+            WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE or WindowManager.LayoutParams.FLAG_NOT_TOUCHABLE or WindowManager.LayoutParams.FLAG_LAYOUT_IN_SCREEN,
             PixelFormat.TRANSLUCENT
         ).apply { gravity = Gravity.TOP or Gravity.START; this.x = x; this.y = y }
         val view = FrameView()
@@ -67,9 +69,87 @@ class SmartDrawingFrameService : Service() {
         frame = view
         prefs.edit().putInt("x", x).putInt("y", y).putInt("width", width).putInt("height", height).putBoolean("has_bounds", true).apply()
         manager.addView(view, lp)
+        // The large transparent frame must never consume drawing touches.
+        // Only two small grips are touchable: top-left moves, bottom-right resizes.
+        addFrameGrip(isMove = true)
+        addFrameGrip(isMove = false)
+    }
+
+    private fun addFrameGrip(isMove: Boolean) {
+        val density = resources.displayMetrics.density
+        val size = (34f * density).toInt()
+        val grip = android.widget.TextView(this).apply {
+            text = if (isMove) "✥" else "↘"
+            textSize = 16f
+            gravity = Gravity.CENTER
+            setTextColor(0xFF00D9FF.toInt())
+            setBackgroundColor(0xCC05070B.toInt())
+            contentDescription = if (isMove) "Move Smart Drawing Frame" else "Resize Smart Drawing Frame"
+        }
+        val type = if (android.os.Build.VERSION.SDK_INT >= 26) WindowManager.LayoutParams.TYPE_APPLICATION_OVERLAY else WindowManager.LayoutParams.TYPE_PHONE
+        val lp = WindowManager.LayoutParams(
+            size, size, type,
+            WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE or WindowManager.LayoutParams.FLAG_LAYOUT_IN_SCREEN,
+            PixelFormat.TRANSLUCENT
+        ).apply {
+            gravity = Gravity.TOP or Gravity.START
+            val p = params
+            x = if (p == null) 0 else if (isMove) p.x else p.x + p.width - size
+            y = if (p == null) 0 else if (isMove) p.y else p.y + p.height - size
+        }
+        if (isMove) moveHandle = grip else resizeHandle = grip
+        manager.addView(grip, lp)
+        var downX = 0f
+        var downY = 0f
+        var startX = 0
+        var startY = 0
+        var startW = 0
+        var startH = 0
+        grip.setOnTouchListener { _, event ->
+            val frameLp = params ?: return@setOnTouchListener false
+            when (event.actionMasked) {
+                MotionEvent.ACTION_DOWN -> {
+                    downX = event.rawX; downY = event.rawY
+                    startX = frameLp.x; startY = frameLp.y
+                    startW = frameLp.width; startH = frameLp.height
+                    true
+                }
+                MotionEvent.ACTION_MOVE -> {
+                    val dx = (event.rawX - downX).toInt()
+                    val dy = (event.rawY - downY).toInt()
+                    val sw = resources.displayMetrics.widthPixels
+                    val sh = resources.displayMetrics.heightPixels
+                    val minSize = (140f * density).toInt()
+                    if (isMove) {
+                        frameLp.x = (startX + dx).coerceIn(0, max(0, sw - frameLp.width))
+                        frameLp.y = (startY + dy).coerceIn(0, max(0, sh - frameLp.height))
+                    } else {
+                        frameLp.width = (startW + dx).coerceIn(minSize, max(minSize, sw - startX))
+                        frameLp.height = (startH + dy).coerceIn(minSize, max(minSize, sh - startY))
+                    }
+                    runCatching { manager.updateViewLayout(frame, frameLp) }
+                    val moveLp = (moveHandle?.layoutParams as? WindowManager.LayoutParams)
+                    moveLp?.let { it.x = frameLp.x; it.y = frameLp.y; runCatching { manager.updateViewLayout(moveHandle, it) } }
+                    val resizeLp = (resizeHandle?.layoutParams as? WindowManager.LayoutParams)
+                    resizeLp?.let { it.x = frameLp.x + frameLp.width - size; it.y = frameLp.y + frameLp.height - size; runCatching { manager.updateViewLayout(resizeHandle, it) } }
+                    true
+                }
+                MotionEvent.ACTION_UP, MotionEvent.ACTION_CANCEL -> {
+                    getSharedPreferences(PREFS, MODE_PRIVATE).edit()
+                        .putInt("x", frameLp.x).putInt("y", frameLp.y)
+                        .putInt("width", frameLp.width).putInt("height", frameLp.height).apply()
+                    true
+                }
+                else -> true
+            }
+        }
     }
 
     private fun removeFrame() {
+        moveHandle?.let { runCatching { manager.removeView(it) } }
+        resizeHandle?.let { runCatching { manager.removeView(it) } }
+        moveHandle = null
+        resizeHandle = null
         frame?.let { runCatching { manager.removeView(it) } }
         frame = null
         params = null
