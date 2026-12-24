@@ -211,22 +211,25 @@ fun VyroxDashboard() {
                     else {
                         if (completedStrokes >= (strokePlan?.strokes?.size ?: 0)) completedStrokes = 0
                         drawingPaused = false
-                        drawingActive = true
                         val started = VyroxDrawingSession.start()
+                        drawingActive = !started
                         addEvent(if (started) "Accessibility stroke execution started" else "Local mirror only · " + VyroxDrawingSession.status)
-                        addEvent("Local stroke-plan render started")
+                        if (!started) addEvent("Local stroke-plan render started")
                     }
                 },
                 onPauseResume = {
-                    if (drawingActive) {
+                    if (VyroxDrawingSession.service != null && (VyroxDrawingSession.running || VyroxDrawingSession.awaitingColor)) {
+                        if (VyroxDrawingSession.paused || VyroxDrawingSession.awaitingColor) VyroxDrawingSession.resume() else VyroxDrawingSession.pause()
+                        drawingActive = false
+                        drawingPaused = VyroxDrawingSession.paused
+                    } else if (drawingActive) {
                         drawingPaused = !drawingPaused
-                        if (drawingPaused) VyroxDrawingSession.pause() else VyroxDrawingSession.resume()
                         addEvent(if (drawingPaused) "Local stroke-plan paused at stroke $completedStrokes" else "Local stroke-plan resumed")
                     } else if (strokePlan != null) {
+                        completedStrokes = 0
                         drawingActive = true
                         drawingPaused = false
-                        VyroxDrawingSession.resume()
-                        addEvent("Local stroke-plan resumed from stroke $completedStrokes")
+                        addEvent("Local stroke-plan preview playback started")
                     }
                 },
                 onStop = {
