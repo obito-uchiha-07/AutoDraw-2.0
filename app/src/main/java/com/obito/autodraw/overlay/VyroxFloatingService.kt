@@ -275,7 +275,6 @@ class VyroxFloatingService : Service() {
                 else -> true
             }
         }
-        pauseButton = pause
     }
 
     private fun progressText(): String {
