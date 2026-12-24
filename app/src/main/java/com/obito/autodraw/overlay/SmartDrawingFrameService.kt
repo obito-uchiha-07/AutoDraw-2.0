@@ -127,11 +127,11 @@ class SmartDrawingFrameService : Service() {
                         frameLp.width = (startW + dx).coerceIn(minSize, max(minSize, sw - startX))
                         frameLp.height = (startH + dy).coerceIn(minSize, max(minSize, sh - startY))
                     }
-                    runCatching { manager.updateViewLayout(frame, frameLp) }
+                    frame?.let { target -> runCatching { manager.updateViewLayout(target, frameLp) } }
                     val moveLp = (moveHandle?.layoutParams as? WindowManager.LayoutParams)
-                    moveLp?.let { it.x = frameLp.x; it.y = frameLp.y; runCatching { manager.updateViewLayout(moveHandle, it) } }
+                    moveLp?.let { moveParams -> moveParams.x = frameLp.x; moveParams.y = frameLp.y; moveHandle?.let { target -> runCatching { manager.updateViewLayout(target, moveParams) } } }
                     val resizeLp = (resizeHandle?.layoutParams as? WindowManager.LayoutParams)
-                    resizeLp?.let { it.x = frameLp.x + frameLp.width - size; it.y = frameLp.y + frameLp.height - size; runCatching { manager.updateViewLayout(resizeHandle, it) } }
+                    resizeLp?.let { resizeParams -> resizeParams.x = frameLp.x + frameLp.width - size; resizeParams.y = frameLp.y + frameLp.height - size; resizeHandle?.let { target -> runCatching { manager.updateViewLayout(target, resizeParams) } } }
                     true
                 }
                 MotionEvent.ACTION_UP, MotionEvent.ACTION_CANCEL -> {
