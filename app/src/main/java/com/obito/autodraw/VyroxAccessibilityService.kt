@@ -123,7 +123,8 @@ class VyroxAccessibilityService : AccessibilityService() {
     }
 
     internal fun showFrameOverlay() {
-        startService(Intent(this, SmartDrawingFrameService::class.java).setAction(SmartDrawingFrameService.ACTION_SHOW))
+        val enabled = getSharedPreferences("vyrox_frame_bounds", MODE_PRIVATE).getBoolean("enabled", false)
+        if (enabled) startService(Intent(this, SmartDrawingFrameService::class.java).setAction(SmartDrawingFrameService.ACTION_SHOW))
     }
 
     fun dispatchNextStroke() {
