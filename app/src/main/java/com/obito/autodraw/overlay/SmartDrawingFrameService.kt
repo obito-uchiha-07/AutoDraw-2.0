@@ -199,7 +199,7 @@ class SmartDrawingFrameService : Service() {
             val inset = 7f * density
             val right = width - inset
             val bottom = height - inset
-            canvas.drawRect(inset, inset, right, bottom, borderPaint)
+            // Keep the centre transparent and draw only the neon corner brackets.
             val tick = 24f * density
             canvas.drawLine(inset, inset, inset + tick, inset, accentPaint)
             canvas.drawLine(inset, inset, inset, inset + tick, accentPaint)
