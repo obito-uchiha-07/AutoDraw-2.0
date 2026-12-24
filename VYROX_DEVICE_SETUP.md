@@ -15,5 +15,6 @@
 - Keep WePlay foreground while drawing. Press START on the floating controller, not the dashboard. The accessibility service captures the foreground app at Start and pauses if the foreground app changes.
 - The Smart Drawing Frame is hidden during gesture execution so it does not intercept drawing touches. Its saved bounds remain active for coordinate mapping. The optional reference image overlay is touch-through and uses the same frame bounds.
 - The executor uses the brush colour currently selected in WePlay. COLOR mode pauses at each exact palette swatch and asks the user to select it manually.
+- Stroke plans and progress checkpoints are saved locally and can be recovered paused after a process restart; after an abrupt kill, up to 19 most recent strokes may need repeating.
 - Android accessibility and overlay behaviour varies by device/vendor. Test a small image and a safe empty board first.
 - This source has not yet been physically tested on the user's device. The final APK must be installed and verified there.
