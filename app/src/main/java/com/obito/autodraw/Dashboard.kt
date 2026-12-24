@@ -4,6 +4,7 @@ import android.graphics.Bitmap
 import android.app.ActivityManager
 import android.graphics.BitmapFactory
 import android.graphics.Matrix
+import androidx.exifinterface.media.ExifInterface
 import android.content.Intent
 import android.provider.Settings
 import com.obito.autodraw.overlay.VyroxReferenceOverlayService
@@ -74,6 +75,42 @@ private fun tuningFor(mode: String, profile: String = "BALANCED", context: andro
     // Never upscale beyond the device's safe working-resolution tier.
     return base.copy(maxDimension = minOf(base.maxDimension, deviceLimit))
 }
+
+private fun applyExifOrientation(context: android.content.Context, uri: Uri, bitmap: Bitmap): Bitmap {
+    val orientation = runCatching {
+        context.contentResolver.openInputStream(uri)?.use { input ->
+            ExifInterface(input).getAttributeInt(
+                ExifInterface.TAG_ORIENTATION,
+                ExifInterface.ORIENTATION_NORMAL
+            )
+        } ?: ExifInterface.ORIENTATION_NORMAL
+    }.getOrDefault(ExifInterface.ORIENTATION_NORMAL)
+
+    val matrix = Matrix()
+    when (orientation) {
+        ExifInterface.ORIENTATION_FLIP_HORIZONTAL -> matrix.setScale(-1f, 1f)
+        ExifInterface.ORIENTATION_ROTATE_180 -> matrix.setRotate(180f)
+        ExifInterface.ORIENTATION_FLIP_VERTICAL -> {
+            matrix.setRotate(180f)
+            matrix.postScale(-1f, 1f)
+        }
+        ExifInterface.ORIENTATION_TRANSPOSE -> {
+            matrix.setRotate(90f)
+            matrix.postScale(-1f, 1f)
+        }
+        ExifInterface.ORIENTATION_ROTATE_90 -> matrix.setRotate(90f)
+        ExifInterface.ORIENTATION_TRANSVERSE -> {
+            matrix.setRotate(-90f)
+            matrix.postScale(-1f, 1f)
+        }
+        ExifInterface.ORIENTATION_ROTATE_270 -> matrix.setRotate(-90f)
+        else -> return bitmap
+    }
+    return runCatching {
+        Bitmap.createBitmap(bitmap, 0, 0, bitmap.width, bitmap.height, matrix, true)
+    }.getOrDefault(bitmap)
+}
+
 private fun defaultSubMode(mode: String) = when (mode) {
     "OUTLINE" -> "FULL"
     "COLOR" -> "120-SHADE PALETTE"
@@ -259,8 +296,10 @@ fun VyroxDashboard() {
                                 val sourceBitmap = context.contentResolver.openInputStream(uri)?.use {
                                     BitmapFactory.decodeStream(it, null, options)
                                 } ?: error("Could not decode image")
-                                decoded = sourceBitmap
-                                processed = ImageProcessor.process(sourceBitmap, mode, tuning.detail, subMode)
+                                val orientedBitmap = applyExifOrientation(context, uri, sourceBitmap)
+                                decoded = orientedBitmap
+                                if (orientedBitmap !== sourceBitmap && !sourceBitmap.isRecycled) sourceBitmap.recycle()
+                                processed = ImageProcessor.process(orientedBitmap, mode, tuning.detail, subMode)
                                 processingContext.ensureActive()
                             } catch (memory: OutOfMemoryError) {
                                 lastOutOfMemory = memory
