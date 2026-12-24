@@ -22,6 +22,7 @@ import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.IntSize
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
+import kotlin.math.abs
 import kotlin.math.max
 import kotlin.math.sqrt
 
@@ -96,6 +97,8 @@ object VyroxStrokePlanner {
         // once, never skipped or visited twice by a sweep transition.
         val visited = ByteArray(pixels.size)
         var visitedCount = 0
+        var lastVisitedX = -1
+        var lastVisitedY = -1
 
         fun appendPoint(x: Int, y: Int) {
             val nx = x.toFloat() / targetWidth
@@ -142,8 +145,15 @@ object VyroxStrokePlanner {
         fun visit(x: Int, y: Int) {
             val pixelIndex = y * targetWidth + x
             check(visited[pixelIndex].toInt() == 0) { "Drawing sweep visited a pixel twice" }
+            if (visitedCount > 0) {
+                val stepX = abs(x - lastVisitedX)
+                val stepY = abs(y - lastVisitedY)
+                check(max(stepX, stepY) == 1) { "Drawing sweep contains a disconnected jump" }
+            }
             visited[pixelIndex] = 1
             visitedCount++
+            lastVisitedX = x
+            lastVisitedY = y
             val color = pixels[pixelIndex]
             val r = (color ushr 16) and 255
             val g = (color ushr 8) and 255
