@@ -16,7 +16,8 @@ data class VyroxImageDiagnostics(
     val edgeDensity: Int,
     val detailLevel: String,
     val strokeCount: Int,
-    val estimatedSeconds: Long
+    val estimatedSeconds: Long,
+    val suggestedMode: String
 )
 
 object VyroxSmartOptimizer {
@@ -83,8 +84,14 @@ object VyroxSmartOptimizer {
         if (sample !== bitmap) sample.recycle()
         var edges = 0
         var tested = 0
+        var saturationTotal = 0L
         for (y in 0 until sampleH - 1 step 2) for (x in 0 until sampleW - 1 step 2) {
-            val l = luminance(pixels[y * sampleW + x])
+            val color = pixels[y * sampleW + x]
+            val l = luminance(color)
+            val r = (color ushr 16) and 255
+            val g = (color ushr 8) and 255
+            val b = color and 255
+            saturationTotal += (max(r, max(g, b)) - min(r, min(g, b))).toLong()
             val dx = abs(l - luminance(pixels[y * sampleW + x + 1]))
             val dy = abs(l - luminance(pixels[(y + 1) * sampleW + x]))
             if (dx + dy > 38) edges++
@@ -92,10 +99,17 @@ object VyroxSmartOptimizer {
         }
         val density = if (tested == 0) 0 else edges * 100 / tested
         val seconds = max(1L, strokeCount.toLong() * 120L / 1000L)
+        val averageSaturation = if (tested == 0) 0 else (saturationTotal / tested).toInt()
+        val suggestion = when {
+            averageSaturation >= 42 -> "COLOR"
+            density >= 25 -> "OUTLINE"
+            density >= 12 -> "SKETCH"
+            else -> "SHADING"
+        }
         return VyroxImageDiagnostics(
             w, h, density,
             when { density >= 28 -> "HIGH DETAIL"; density >= 12 -> "BALANCED DETAIL"; else -> "LOW DETAIL" },
-            strokeCount, seconds
+            strokeCount, seconds, suggestion
         )
     }
 
