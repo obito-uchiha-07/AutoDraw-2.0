@@ -99,24 +99,10 @@ object VyroxStrokePlanner {
             val ny = y.toFloat() / targetHeight
             val last = points.size
             if (last < 2 || points[last - 2] != nx || points[last - 1] != ny) {
-                if (points.size >= 1022) {
-                    val compact = ArrayList<Float>(points.size / 2 + 2)
-                    for (index in points.indices step 4) {
-                        compact.add(points[index])
-                        compact.add(points[index + 1])
-                    }
-                    val end = points.size - 2
-                    if (compact.size < 2 || compact[compact.size - 2] != points[end] || compact[compact.size - 1] != points[end + 1]) {
-                        compact.add(points[end])
-                        compact.add(points[end + 1])
-                    }
-                    points = compact
-                }
                 points.add(nx)
                 points.add(ny)
             }
         }
-
         fun flush() {
             if (count == 0) return
             appendPoint(endX, endY)
