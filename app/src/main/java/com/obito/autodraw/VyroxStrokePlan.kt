@@ -47,7 +47,7 @@ object VyroxStrokePlanner {
     private const val MIN_PIXELS_PER_STROKE = 6
     private const val MAX_PIXELS_PER_STROKE = 10
     private const val MAX_STROKES = 30_000
-    private const val COLOR_TOLERANCE_SQUARED = 28 * 28 * 3
+    private const val COLOR_TOLERANCE_SQUARED = 22 * 22 * 3
 
     fun build(bitmap: Bitmap, preserveExactColors: Boolean = false): VyroxStrokePlan {
         require(bitmap.width > 0 && bitmap.height > 0) { "Image is empty" }

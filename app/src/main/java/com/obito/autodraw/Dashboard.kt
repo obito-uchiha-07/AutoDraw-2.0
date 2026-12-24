@@ -232,18 +232,35 @@ fun VyroxDashboard() {
                 require(bounds.outWidth > 0 && bounds.outHeight > 0) { "Unsupported image" }
                 var sample = 1
                 while (bounds.outWidth / sample > tuning.maxDimension || bounds.outHeight / sample > tuning.maxDimension) sample *= 2
-                val options = BitmapFactory.Options().apply { inSampleSize = sample.coerceAtLeast(1) }
-                val bitmap = context.contentResolver.openInputStream(uri)?.use { BitmapFactory.decodeStream(it, null, options) }
-                    ?: error("Could not decode image")
-                try {
-                    if (mode == "COLOR") require(ColorPalette.isLoaded) { "Load your original 120-shade palette first" }
-                    // Every processing mode returns its own output bitmap. Release
-                    // the decoded source immediately so large-image sessions do
-                    // not keep both full-size buffers alive.
-                    ImageProcessor.process(bitmap, mode, tuning.detail, subMode)
-                } finally {
-                    if (!bitmap.isRecycled) bitmap.recycle()
+                if (mode == "COLOR") require(ColorPalette.isLoaded) { "Load your original 120-shade palette first" }
+
+                // Retry at progressively smaller decode sizes only when the
+                // device actually runs out of memory. Large originals are never
+                // decoded at their full native dimensions.
+                var processed: Bitmap? = null
+                var lastOutOfMemory: OutOfMemoryError? = null
+                repeat(5) {
+                    if (processed == null) {
+                        var decoded: Bitmap? = null
+                        try {
+                            val options = BitmapFactory.Options().apply {
+                                inSampleSize = sample.coerceAtLeast(1)
+                                inPreferredConfig = Bitmap.Config.ARGB_8888
+                            }
+                            decoded = context.contentResolver.openInputStream(uri)?.use {
+                                BitmapFactory.decodeStream(it, null, options)
+                            } ?: error("Could not decode image")
+                            processed = ImageProcessor.process(decoded, mode, tuning.detail, subMode)
+                        } catch (memory: OutOfMemoryError) {
+                            lastOutOfMemory = memory
+                            sample *= 2
+                            System.gc()
+                        } finally {
+                            decoded?.let { if (!it.isRecycled) it.recycle() }
+                        }
+                    }
                 }
+                processed ?: throw (lastOutOfMemory ?: IllegalStateException("Could not process image"))
             }.getOrNull()
             }
         }
