@@ -248,6 +248,7 @@ class VyroxFloatingService : Service() {
             visibility = View.GONE
             setPadding(0, dp(4), 0, dp(2))
         }
+        val paletteCells = ArrayList<View>(120)
         for (row in 0 until 10) {
             val swatchRow = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL }
             for (col in 0 until 12) {
@@ -261,6 +262,7 @@ class VyroxFloatingService : Service() {
                     contentDescription = "Palette slot $index"
                     setOnClickListener { paletteGrid.visibility = View.GONE }
                 }
+                paletteCells.add(cell)
                 swatchRow.addView(cell, LinearLayout.LayoutParams(0, dp(10), 1f).apply {
                     setMargins(dp(1), dp(1), dp(1), dp(1))
                 })
@@ -301,6 +303,19 @@ class VyroxFloatingService : Service() {
                         setColor(ColorPalette.swatchAt(liveIndex) ?: Color.BLACK)
                         cornerRadius = dp(2).toFloat()
                         setStroke(dp(2), Color.WHITE)
+                    }
+                    paletteCells.forEachIndexed { cellIndex, cell ->
+                        val index = cellIndex + 1
+                        cell.background = GradientDrawable().apply {
+                            setColor(ColorPalette.swatchAt(index) ?: Color.DKGRAY)
+                            cornerRadius = dp(1).toFloat()
+                            setStroke(dp(if (index == liveIndex) 3 else 1), if (index == liveIndex) Color.WHITE else 0x66000000)
+                        }
+                    }
+                    val lp = params
+                    if (lp != null && paletteGrid.visibility != View.VISIBLE) {
+                        val desired = if (VyroxDrawingSession.awaitingColor) dp(210) else dp(164)
+                        if (lp.height != desired) { lp.height = desired; runCatching { wm.updateViewLayout(panel, lp) } }
                     }
                     refresh.postDelayed(this, 400L)
                 }
