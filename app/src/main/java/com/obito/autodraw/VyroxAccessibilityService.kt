@@ -387,7 +387,13 @@ class VyroxAccessibilityService : AccessibilityService() {
     internal fun hasFrameBounds(): Boolean =
         getSharedPreferences("vyrox_frame_bounds", MODE_PRIVATE).getBoolean("has_bounds", false)
 
-    internal fun persistSessionProgress() = VyroxDrawingSession.persistProgress(this)
+    internal fun persistSessionProgress() {
+        VyroxDrawingSession.persistProgress(this)
+        val total = VyroxDrawingSession.plan?.strokes?.size ?: 0
+        VyroxDrawingHistory.updateLatestProgress(
+            this, VyroxDrawingSession.completed, total, VyroxDrawingSession.status
+        )
+    }
 
     internal fun hideFrameOverlay() {
         startService(Intent(this, SmartDrawingFrameService::class.java).setAction(SmartDrawingFrameService.ACTION_HIDE))
