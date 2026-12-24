@@ -182,7 +182,11 @@ fun VyroxDashboard() {
             runCatching {
                 val bitmap = context.contentResolver.openInputStream(uri)?.use { BitmapFactory.decodeStream(it) }
                     ?: error("Palette image could not be decoded")
-                ColorPalette.loadFromBitmap(context, bitmap)
+                try {
+                    ColorPalette.loadFromBitmap(context, bitmap)
+                } finally {
+                    if (!bitmap.isRecycled) bitmap.recycle()
+                }
             }.getOrDefault(false)
         }
         paletteMessage = if (loaded) "EXACT 120-COLOUR PALETTE READY" else "PALETTE LOAD FAILED · ORIGINAL 12×10 REQUIRED"

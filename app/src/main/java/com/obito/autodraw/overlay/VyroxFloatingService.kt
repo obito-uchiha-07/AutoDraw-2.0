@@ -365,9 +365,19 @@ class VyroxFloatingService : Service() {
                         }
                     }
                     val lp = params
-                    if (lp != null && paletteGrid.visibility != View.VISIBLE) {
-                        val desired = if (VyroxDrawingSession.awaitingColor) dp(246) else dp(164)
-                        if (lp.height != desired) { lp.height = desired; runCatching { wm.updateViewLayout(panel, lp) } }
+                    if (lp != null) {
+                        val desired = when {
+                            !VyroxDrawingSession.awaitingColor -> dp(164)
+                            paletteGrid.visibility == View.VISIBLE -> dp(326)
+                            else -> dp(246)
+                        }
+                        val screenHeight = resources.displayMetrics.heightPixels
+                        val safeHeight = desired.coerceAtMost((screenHeight - lp.y).coerceAtLeast(dp(164)))
+                        if (lp.height != safeHeight) {
+                            lp.height = safeHeight
+                            lp.y = lp.y.coerceAtMost((screenHeight - safeHeight).coerceAtLeast(0))
+                            runCatching { wm.updateViewLayout(panel, lp) }
+                        }
                     }
                     refresh.postDelayed(this, 400L)
                 }
