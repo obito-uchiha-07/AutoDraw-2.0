@@ -195,6 +195,7 @@ object VyroxDrawingSession {
                 status = "DRAWING PAUSED · $completed COMPLETED"
                 service?.showFrameOverlay()
             }
+            service?.persistSessionProgress()
         }
     }
 
@@ -231,6 +232,7 @@ object VyroxDrawingSession {
             paused = true
             running = true
             status = "RETRY · " + colorPrompt(requiredColorIndex)
+            service?.persistSessionProgress()
         }
     }
 
@@ -247,8 +249,10 @@ object VyroxDrawingSession {
             awaitingColor = false
             status = "COLOUR WORKFLOW COMPLETE"
             service?.showFrameOverlay()
+            service?.persistSessionProgress()
         } else {
             requestColorForCurrentStroke()
+            service?.persistSessionProgress()
             service?.hideFrameOverlay()
         }
     }
@@ -259,6 +263,7 @@ object VyroxDrawingSession {
         awaitingColor = false
         status = "DRAWING STOPPED · $completed COMPLETED"
         service?.showFrameOverlay()
+        service?.persistSessionProgress()
     }
 
     internal fun strokeCompleted() {
