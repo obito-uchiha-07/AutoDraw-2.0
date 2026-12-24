@@ -269,17 +269,27 @@ fun VyroxDashboard() {
                     Text(paletteMessage, color = if (ColorPalette.isLoaded) Neon else Muted, fontSize = 10.sp)
                     NeonButton("LOAD ORIGINAL 12×10 PALETTE IMAGE") { palettePicker.launch("image/*") }
                     Text("Use a tightly cropped 12-column × 10-row image, black in the first cell. The sampled RGB values are saved locally without generating replacements.", color = Muted, fontSize = 9.sp)
-                    if (ColorPalette.isLoaded && currentColorIndex in 0..119) {
-                        Text("${ColorPalette.slotLabel(currentColorIndex)} · STEP ${currentColorIndex + 1}/120", color = Neon, fontSize = 12.sp, fontWeight = FontWeight.Bold)
-                        Text("Acknowledged steps: $completedColors / 120", color = Muted, fontSize = 10.sp)
-                        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                            SmallButton(if (paused) "RESUME" else "PAUSE") { paused = !paused; addEvent(if (paused) "Colour workflow paused" else "Colour workflow resumed") }
-                            SmallButton("CONTINUE") {
-                                if (!paused) {
-                                    completedColors = (completedColors + 1).coerceAtMost(120)
-                                    currentColorIndex = (currentColorIndex + 1).coerceAtMost(120)
-                                    addEvent("User acknowledged palette step $completedColors")
+                    if (ColorPalette.isLoaded) {
+                        Text("120 EXACT SWATCHES · ORIGINAL ORDER PRESERVED", color = Neon, fontSize = 10.sp, fontWeight = FontWeight.Bold)
+                        Text("DRAW EXECUTOR · ${VyroxDrawingSession.status}", color = Muted, fontSize = 9.sp)
+                        if (VyroxDrawingSession.awaitingColor && VyroxDrawingSession.requiredColorIndex in 0..119) {
+                            val required = VyroxDrawingSession.requiredColorIndex
+                            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                                Box(Modifier.size(34.dp).background(Color(ColorPalette.swatchAt(required) ?: android.graphics.Color.BLACK), RoundedCornerShape(6.dp)).border(1.dp, Color.White, RoundedCornerShape(6.dp)))
+                                Column(Modifier.weight(1f)) {
+                                    Text("SELECT ${ColorPalette.slotLabel(required)}", color = Neon, fontSize = 10.sp, fontWeight = FontWeight.Bold)
+                                    Text("${ColorPalette.hexAt(required)} · Select this brush in WePlay, then continue.", color = Muted, fontSize = 9.sp)
                                 }
+                            }
+                            Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                                SmallButton("CONTINUE") { VyroxDrawingSession.resume() }
+                                SmallButton("RETRY") { VyroxDrawingSession.retryCurrentColor() }
+                                SmallButton("SKIP") { VyroxDrawingSession.skipCurrentColor() }
+                            }
+                        } else {
+                            SmallButton("START COLOUR DRAWING") {
+                                val started = VyroxDrawingSession.start()
+                                addEvent(if (started) "Colour workflow started · manual swatch selection required" else VyroxDrawingSession.status)
                             }
                         }
                     }
