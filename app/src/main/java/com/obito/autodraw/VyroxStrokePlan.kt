@@ -113,6 +113,12 @@ object VyroxStrokePlanner {
                     .thenBy { it.y }
                     .thenBy { if (it.y.toInt() % 2 == 0) it.x1 else -it.x1 }
             )
+        } else {
+            val ordered = VyroxSmartOptimizer.order(
+                result, pixels, targetWidth, targetHeight, preserveExactColors
+            )
+            result.clear()
+            result.addAll(ordered)
         }
         return VyroxStrokePlan(targetWidth, targetHeight, result)
     }
