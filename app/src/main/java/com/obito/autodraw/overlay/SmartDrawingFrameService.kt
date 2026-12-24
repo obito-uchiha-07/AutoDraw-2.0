@@ -80,7 +80,7 @@ class SmartDrawingFrameService : Service() {
             strokeWidth = 2f * density
         }
         private val accentPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-            color = 0x8800D9FF
+            color = 0x8800D9FF.toInt()
             style = Paint.Style.STROKE
             strokeWidth = 1f * density
         }
