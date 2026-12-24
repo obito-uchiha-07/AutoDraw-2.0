@@ -218,7 +218,7 @@ fun VyroxStrokeCanvas(plan: VyroxStrokePlan?, completed: Int, modifier: Modifier
                             )
                             point += 2
                         }
-                        drawPath(Color(stroke.color), path, style = androidx.compose.ui.graphics.drawscope.Stroke(
+                        drawPath(path, Color(stroke.color), style = androidx.compose.ui.graphics.drawscope.Stroke(
                             width = strokeWidth,
                             cap = androidx.compose.ui.graphics.StrokeCap.Round
                         ))
