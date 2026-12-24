@@ -39,14 +39,14 @@ fun SmartDrawingFrameControl(modifier: Modifier = Modifier) {
     val interaction = remember { MutableInteractionSource() }
     val pressed by interaction.collectIsPressedAsState()
     Column(
-        modifier.fillMaxWidth().background(Color(0xDD07100B), RoundedCornerShape(10.dp))
-            .border(1.dp, Color(0xFF00FF66).copy(alpha = .3f), RoundedCornerShape(10.dp)).padding(10.dp),
+        modifier.fillMaxWidth().background(Color(0xEE111827), RoundedCornerShape(10.dp))
+            .border(1.dp, Color(0xFFA56BFF).copy(alpha = .3f), RoundedCornerShape(10.dp)).padding(10.dp),
         verticalArrangement = Arrangement.spacedBy(8.dp)
     ) {
         Text("SMART FRAME", color = Color(0xFF00FF66), fontSize = 10.sp, fontWeight = FontWeight.Bold)
         Box(
             Modifier.fillMaxWidth().shadow(if (pressed) 14.dp else 0.dp, RoundedCornerShape(8.dp), ambientColor = Color(0xFF00FF66), spotColor = Color(0xFF00FF66))
-                .background(if (pressed) Color(0xFF183D27) else Color(0xFF102419), RoundedCornerShape(8.dp))
+                .background(if (pressed) Color(0xFF30204A) else Color(0xFF171D2D), RoundedCornerShape(8.dp))
                 .border(if (pressed) 2.dp else 1.dp, Color(0xFF00FF66), RoundedCornerShape(8.dp))
                 .clickable(interactionSource = interaction, indication = null) {
                     if (!allowed) {
