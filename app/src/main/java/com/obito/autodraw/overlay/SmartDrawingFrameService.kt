@@ -75,21 +75,21 @@ class SmartDrawingFrameService : Service() {
     private inner class FrameView : View(this@SmartDrawingFrameService) {
         private val density = resources.displayMetrics.density
         private val borderPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-            color = 0xB800FF66.toInt()
+            color = 0xD0A56BFF.toInt()
             style = Paint.Style.STROKE
             strokeWidth = 2f * density
         }
         private val accentPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-            color = 0x6600FF66
+            color = 0x8800D9FF
             style = Paint.Style.STROKE
             strokeWidth = 1f * density
         }
         private val handlePaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-            color = 0xEE00FF66.toInt()
+            color = 0xEE00D9FF.toInt()
             style = Paint.Style.FILL
         }
         private val namePaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-            color = 0xDD00FF66.toInt()
+            color = 0xD0A56BFF.toInt()
             textSize = 11f * density
             typeface = Typeface.create(Typeface.MONOSPACE, Typeface.BOLD)
         }
@@ -118,6 +118,7 @@ class SmartDrawingFrameService : Service() {
             canvas.drawLine(right, bottom - tick, right, bottom, accentPaint)
             canvas.drawText("OBITO", right - namePaint.measureText("OBITO") - 13f * density, bottom - 12f * density, namePaint)
             canvas.drawCircle(right, bottom, 7f * density, handlePaint)
+            canvas.drawCircle(inset + 12f * density, inset + 12f * density, 4f * density, handlePaint)
         }
 
         override fun onTouchEvent(event: MotionEvent): Boolean {
