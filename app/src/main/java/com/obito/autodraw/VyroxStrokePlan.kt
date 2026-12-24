@@ -53,43 +53,48 @@ object VyroxStrokePlanner {
         if (scaled !== bitmap) scaled.recycle()
 
         val result = ArrayList<VyroxStroke>()
-        fun addLine(points: List<Pair<Int, Int>>, reverse: Boolean) {
-            if (points.isEmpty()) return
-            val ordered = if (reverse) points.asReversed() else points
-            var start = ordered.first()
-            var end = start
-            var key = colorKey(pixels[start.second * targetWidth + start.first])
+        // Walk each diagonal directly instead of allocating hundreds of
+        // thousands of Pair objects and temporary lists for every source pixel.
+        fun addLine(diagonal: Int, reverse: Boolean) {
+            val yStart = maxOf(0, -diagonal)
+            val yEnd = minOf(targetHeight - 1, targetWidth - 1 - diagonal)
+            if (yStart > yEnd) return
+            var startX = 0
+            var startY = 0
+            var endX = 0
+            var endY = 0
+            var key = 0
             var red = 0; var green = 0; var blue = 0; var count = 0
-            fun addPixel(p: Pair<Int, Int>) {
-                val c = pixels[p.second * targetWidth + p.first]
-                red += (c ushr 16) and 255
-                green += (c ushr 8) and 255
-                blue += c and 255
-                count++
-                end = p
-            }
             fun flush() {
                 if (count == 0) return
                 val average = android.graphics.Color.rgb(red / count, green / count, blue / count)
                 val outColor = if (preserveExactColors && ColorPalette.isLoaded) ColorPalette.nearestColor(average) else average
                 result.add(VyroxStroke(
-                    start.first.toFloat() / targetWidth,
-                    start.second.toFloat() / targetHeight,
-                    end.first.toFloat() / targetWidth,
+                    startX.toFloat() / targetWidth,
+                    startY.toFloat() / targetHeight,
+                    endX.toFloat() / targetWidth,
                     outColor,
-                    end.second.toFloat() / targetHeight
+                    endY.toFloat() / targetHeight
                 ))
             }
-            for (p in ordered) {
-                val c = pixels[p.second * targetWidth + p.first]
+            val length = yEnd - yStart + 1
+            for (step in 0 until length) {
+                val y = if (reverse) yEnd - step else yStart + step
+                val x = y + diagonal
+                val c = pixels[y * targetWidth + x]
                 val nextKey = colorKey(c)
                 if (nextKey != key && count > 0) {
                     flush()
-                    start = p
                     red = 0; green = 0; blue = 0; count = 0
-                    key = nextKey
                 }
-                addPixel(p)
+                if (count == 0) {
+                    startX = x; startY = y; key = nextKey
+                }
+                red += (c ushr 16) and 255
+                green += (c ushr 8) and 255
+                blue += c and 255
+                count++
+                endX = x; endY = y
             }
             flush()
         }
@@ -100,13 +105,7 @@ object VyroxStrokePlanner {
         // A global diagonal sweep has no tile seams and alternates travel direction.
         var diagonalIndex = 0
         for (diagonal in -(targetHeight - 1)..(targetWidth - 1)) {
-            val points = ArrayList<Pair<Int, Int>>()
-            val yStart = maxOf(0, -diagonal)
-            val yEnd = minOf(targetHeight - 1, targetWidth - 1 - diagonal)
-            for (py in yStart..yEnd) {
-                points.add((py + diagonal) to py)
-            }
-            addLine(points, diagonalIndex++ % 2 == 1)
+            addLine(diagonal, diagonalIndex++ % 2 == 1)
         }
         if (preserveExactColors && ColorPalette.isLoaded) {
             // Keep the manual target-app palette workflow grouped by swatch.
