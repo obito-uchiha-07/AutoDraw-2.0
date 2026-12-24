@@ -44,7 +44,10 @@ class SmartDrawingFrameService : Service() {
     private fun showFrame() {
         val existing = frame
         if (existing != null) {
-            existing.visibility = View.VISIBLE
+            // Restore the frame and both touchable grips together after drawing
+            // temporarily hides the overlay; otherwise the frame can reappear
+            // without its move/resize handles.
+            setFrameVisible(true)
             existing.invalidate()
             getSharedPreferences(PREFS, MODE_PRIVATE).edit().putBoolean("enabled", true).apply()
             return
