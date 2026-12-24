@@ -2,6 +2,8 @@ package com.obito.autodraw
 
 import android.graphics.Bitmap
 import android.graphics.BitmapFactory
+import android.content.Intent
+import android.provider.Settings
 import android.net.Uri
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
@@ -63,6 +65,7 @@ fun VyroxDashboard() {
         imageUri = null
         processedPreview = null
         strokePlan = null
+        VyroxDrawingSession.setPlan(null, mode)
         completedStrokes = 0
         drawingActive = false
         drawingPaused = false
@@ -80,6 +83,7 @@ fun VyroxDashboard() {
             imageUri = uri
             processedPreview = null
             strokePlan = null
+            VyroxDrawingSession.setPlan(null, mode)
             completedStrokes = 0
             drawingActive = false
             drawingPaused = false
@@ -98,6 +102,7 @@ fun VyroxDashboard() {
         processing = true
         processedPreview = null
         strokePlan = null
+        VyroxDrawingSession.setPlan(null, mode)
         completedStrokes = 0
         drawingActive = false
         drawingPaused = false
@@ -119,6 +124,7 @@ fun VyroxDashboard() {
         if (imageUri == uri) {
             processedPreview = result
             strokePlan = result?.let { VyroxStrokePlanner.build(it) }
+            VyroxDrawingSession.setPlan(strokePlan, mode)
             completedStrokes = 0
             processing = false
             if (result != null) {
@@ -177,6 +183,7 @@ fun VyroxDashboard() {
                                 if (mode != item) {
                                     mode = item
                                     strokePlan = null
+                                    VyroxDrawingSession.setPlan(null, item)
                                     completedStrokes = 0
                                     drawingActive = false
                                     drawingPaused = false
@@ -220,7 +227,10 @@ fun VyroxDashboard() {
                     FloatingLauncherControls(Modifier.weight(1f))
                     SmartDrawingFrameControl(Modifier.weight(1f))
                 }
-                Text("Frame bounds are saved on-device. The current frame is a visual overlay; stroke-to-frame touch mapping is the next engine integration step.", color = Muted, fontSize = 9.sp)
+                SmallButton("ENABLE DRAWING ACCESSIBILITY") { context.startActivity(Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS)) }
+                Text("DRAW EXECUTOR · ${VyroxDrawingSession.status}", color = Neon, fontSize = 9.sp, fontWeight = FontWeight.Bold)
+                Text("ACTUAL GESTURES COMPLETED · ${VyroxDrawingSession.completed}", color = Muted, fontSize = 9.sp)
+                Text("Accessibility permission is required for touch automation. COLOR mode remains manual until the exact palette workflow is connected.", color = Muted, fontSize = 9.sp)
             }
             Text("VYROX · MADE BY OBITO", color = Muted, fontSize = 9.sp, modifier = Modifier.align(Alignment.CenterHorizontally))
         }
