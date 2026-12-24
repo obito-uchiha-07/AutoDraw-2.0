@@ -263,7 +263,7 @@ fun VyroxDashboard() {
                 SmallButton("ENABLE DRAWING ACCESSIBILITY") { context.startActivity(Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS)) }
                 Text("DRAW EXECUTOR · ${VyroxDrawingSession.status}", color = Neon, fontSize = 9.sp, fontWeight = FontWeight.Bold)
                 Text("ACTUAL GESTURES COMPLETED · ${VyroxDrawingSession.completed}", color = Muted, fontSize = 9.sp)
-                Text("Accessibility permission is required for touch automation. COLOR mode remains manual until the exact palette workflow is connected.", color = Muted, fontSize = 9.sp)
+                Text("Accessibility permission is required. WePlay uses its currently selected brush; automatic brush-colour switching and the exact 120-colour workflow are still pending.", color = Muted, fontSize = 9.sp)
             }
             Text("VYROX · MADE BY OBITO", color = Muted, fontSize = 9.sp, modifier = Modifier.align(Alignment.CenterHorizontally))
         }
