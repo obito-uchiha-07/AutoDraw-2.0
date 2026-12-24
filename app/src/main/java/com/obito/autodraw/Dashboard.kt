@@ -262,8 +262,8 @@ fun VyroxDashboard() {
         val total = strokePlan?.strokes?.size ?: 0
         if (drawingActive && !drawingPaused && total > 0) {
             while (completedStrokes < total && drawingActive && !drawingPaused) {
-                delay(16)
-                completedStrokes = (completedStrokes + 4).coerceAtMost(total)
+                delay(50)
+                completedStrokes = (completedStrokes + maxOf(1, total / 100)).coerceAtMost(total)
             }
             if (completedStrokes >= total) {
                 drawingActive = false
@@ -273,6 +273,8 @@ fun VyroxDashboard() {
         }
     }
 
+    // Cache the Compose bitmap wrapper so progress updates do not recreate it.
+    val previewImage = remember(processedPreview) { processedPreview?.asImageBitmap() }
     var activeTab by remember { mutableStateOf("HOME") }
     MaterialTheme(colorScheme = darkColorScheme(primary = Neon, secondary = Cyan, background = Background, surface = Panel)) {
         Box(Modifier.fillMaxSize().background(Background)) {
@@ -297,8 +299,8 @@ fun VyroxDashboard() {
                     when (activeTab) {
                         "HOME" -> {
                             PanelCard("DRAWING WORKSPACE", "SELECT IMAGE · CHOOSE HOW IT SHOULD BE DRAWN") {
-                                if (processedPreview != null) {
-                                    Image(processedPreview!!.asImageBitmap(), null,
+                                if (previewImage != null) {
+                                    Image(previewImage, null,
                                         Modifier.fillMaxWidth().height(170.dp).background(Color(0xFF080B13), RoundedCornerShape(10.dp)),
                                         contentScale = ContentScale.Fit)
                                 } else {
