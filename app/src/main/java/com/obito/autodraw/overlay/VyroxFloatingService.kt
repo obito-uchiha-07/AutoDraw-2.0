@@ -46,7 +46,7 @@ class VyroxFloatingService : Service() {
         )
         val notification = if (Build.VERSION.SDK_INT >= 26) {
             Notification.Builder(this, channelId).setContentTitle("OBITO drawing controls")
-                .setContentText("START and PAUSE controller active")
+                .setContentText("Single START / PAUSE controller active")
                 .setSmallIcon(android.R.drawable.ic_menu_view).setOngoing(true).build()
         } else {
             @Suppress("DEPRECATION")
@@ -252,7 +252,7 @@ class VyroxFloatingService : Service() {
         }
 
         val w = prefs.getInt("panel_width", dp(210))
-        val h = prefs.getInt("panel_height", dp(112))
+        val h = prefs.getInt("panel_height", dp(164)).coerceAtLeast(dp(150))
         addOverlay(panel, w, h, header)
         header.setOnTouchListener { _, event ->
             val lp = params ?: return@setOnTouchListener false
