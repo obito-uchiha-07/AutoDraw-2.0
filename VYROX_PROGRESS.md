@@ -14,10 +14,10 @@ Target branch: `vyrox-integrated-dashboard`
 
 ## Pending implementation
 - [ ] Verify latest source commit builds and test the local stroke-plan renderer on-device.
-- [ ] Connect local stroke-plan executor to an Android AccessibilityService and dispatch real gestures.
-- [ ] Implement the transparent, draggable and resizable Smart Drawing Frame overlay.
-- [ ] Persist frame bounds and map stroke coordinates into the frame.
-- [ ] Expand floating controller to control the real shared drawing session and frame.
+- [x] Add Android AccessibilityService and frame-mapped gesture executor (device permission and target-app validation still required).
+- [x] Implement transparent draggable/resizable Smart Drawing Frame overlay with saved bounds.
+- [x] Persist frame bounds and map stroke-plan coordinates into the frame.
+- [x] Connect floating controller START/PAUSE/STOP and SHOW/HIDE FRAME actions to the shared session.
 - [ ] Add background/recovery handling and truthful engine status.
 - [ ] Integrate the user's exact 120-colour palette (12x10, original RGB/order). This requires the original palette image; do not generate substitute colours.
 - [ ] Implement colour-by-colour prompts, retry, skip and continue using the exact palette.
@@ -25,6 +25,8 @@ Target branch: `vyrox-integrated-dashboard`
 - [ ] Produce and verify final APK.
 
 ## Important limitations until connected
+- Accessibility gesture execution is implemented in source but must be enabled in Android Accessibility settings and verified against WePlay on the user's device.
+- Current gesture executor draws using the brush colour currently selected in WePlay; automatic brush colour switching and the exact 120-colour manual sequence remain pending.
 - The local LIVE MIRROR renders the shared local stroke plan only; it does not yet draw inside WePlay.
 - A real target-app drawing executor requires the user to enable the app's Android accessibility service and grant overlay permission.
 - The exact palette cannot be populated until the original palette image is supplied.
