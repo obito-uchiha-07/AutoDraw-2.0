@@ -14,6 +14,7 @@ import java.io.FileOutputStream
 import android.graphics.Path
 import android.graphics.Bitmap
 import android.os.Build
+import android.os.PowerManager
 import android.os.SystemClock
 import kotlin.math.min
 import android.widget.Toast
@@ -457,10 +458,18 @@ class VyroxAccessibilityService : AccessibilityService() {
         val contentH = plan.height * scale
         val offsetX = frameX + (frameW - contentW) / 2f
         val offsetY = frameY + (frameH - contentH) / 2f
-        // Restore the original fast legal Android batch: up to 20 independent strokes.
-        // COLOR remains one-at-a-time because its manual palette workflow changes swatches.
+        // Keep the original 20-stroke fast path on cool, normal-power devices.
+        // Automatically reduce only while Android reports heat stress or battery saver;
+        // COLOR stays single-stroke for its manual palette-selection workflow.
         val remaining = plan.strokes.size - VyroxDrawingSession.completed
-        val batchSize = if (VyroxDrawingSession.mode == "COLOR") 1 else minOf(20, remaining)
+        val powerManager = getSystemService(POWER_SERVICE) as PowerManager
+        val thermalStatus = runCatching { powerManager.currentThermalStatus }.getOrDefault(PowerManager.THERMAL_STATUS_NONE)
+        val safeBatchLimit = when {
+            thermalStatus >= PowerManager.THERMAL_STATUS_SEVERE -> 4
+            thermalStatus >= PowerManager.THERMAL_STATUS_MODERATE || powerManager.isPowerSaveMode -> 10
+            else -> 20
+        }
+        val batchSize = if (VyroxDrawingSession.mode == "COLOR") 1 else minOf(safeBatchLimit, remaining)
         val gestureDuration = 15L
         val builder = GestureDescription.Builder()
         for (index in 0 until batchSize) {
