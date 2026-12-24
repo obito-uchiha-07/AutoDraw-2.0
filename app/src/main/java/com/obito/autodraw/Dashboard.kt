@@ -347,6 +347,23 @@ fun VyroxDashboard() {
                                     if (!ColorPalette.isLoaded) NeonButton("LOAD ORIGINAL PALETTE") { palettePicker.launch("image/*") }
                                 }
                             }
+                            PanelCard("LIVE MIRROR", "PREVIEW AND LIVE STROKE POSITION") {
+                                VyroxLiveCenter(
+                                    plan = strokePlan, completedStrokes = completedStrokes, drawingActive = drawingActive,
+                                    paused = drawingPaused, events = emptyList(), sessionActive = imageUri != null || strokePlan != null,
+                                    currentMode = mode, currentSubMode = subMode, processing = processing, sessionMessage = sessionMessage,
+                                    onStart = { if (strokePlan != null) { drawingActive = true; drawingPaused = false } },
+                                    onPauseResume = { drawingPaused = !drawingPaused },
+                                    onStop = { drawingActive = false; drawingPaused = false }
+                                )
+                            }
+                            PanelCard("QUICK CONTROLS", "FLOATING CONTROLLER · SMART FRAME · ACCESSIBILITY") {
+                                FloatingLauncherControls(Modifier.fillMaxWidth())
+                                SmartDrawingFrameControl(Modifier.fillMaxWidth())
+                                if (!accessibilityEnabled) NeonButton("ENABLE DRAWING ACCESSIBILITY") {
+                                    context.startActivity(Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS))
+                                }
+                            }
                         }
                 }
             }
