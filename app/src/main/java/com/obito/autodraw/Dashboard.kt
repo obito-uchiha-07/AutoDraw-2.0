@@ -173,7 +173,40 @@ fun VyroxDashboard() {
                 }
                 NeonButton("＋  SELECT IMAGE") { picker.launch("image/*") }
             }
-            VyroxLiveCenter(plan = strokePlan, completedStrokes = completedStrokes, drawingActive = drawingActive, paused = drawingPaused, events = events, sessionActive = imageUri != null, currentMode = mode, processing = processing, sessionMessage = sessionMessage, onStart = { if (strokePlan == null) addEvent("Cannot start · generate a preview first") else { if (completedStrokes >= (strokePlan?.strokes?.size ?: 0)) completedStrokes = 0; drawingPaused = false; drawingActive = true; addEvent("Local stroke-plan render started") } }, onPauseResume = { if (drawingActive) { drawingPaused = !drawingPaused; addEvent(if (drawingPaused) "Local stroke-plan paused at stroke $completedStrokes" else "Local stroke-plan resumed") } else if (strokePlan != null) { drawingActive = true; drawingPaused = false; addEvent("Local stroke-plan resumed from stroke $completedStrokes") } }, onStop = { drawingActive = false; drawingPaused = false; addEvent("Local stroke-plan stopped at stroke $completedStrokes") })
+            VyroxLiveCenter(
+                plan = strokePlan, completedStrokes = completedStrokes, drawingActive = drawingActive,
+                paused = drawingPaused, events = events, sessionActive = imageUri != null, currentMode = mode,
+                processing = processing, sessionMessage = sessionMessage,
+                onStart = {
+                    if (strokePlan == null) addEvent("Cannot start · generate a preview first")
+                    else {
+                        if (completedStrokes >= (strokePlan?.strokes?.size ?: 0)) completedStrokes = 0
+                        drawingPaused = false
+                        drawingActive = true
+                        val started = VyroxDrawingSession.start()
+                        addEvent(if (started) "Accessibility stroke execution started" else "Local mirror only · " + VyroxDrawingSession.status)
+                        addEvent("Local stroke-plan render started")
+                    }
+                },
+                onPauseResume = {
+                    if (drawingActive) {
+                        drawingPaused = !drawingPaused
+                        if (drawingPaused) VyroxDrawingSession.pause() else VyroxDrawingSession.resume()
+                        addEvent(if (drawingPaused) "Local stroke-plan paused at stroke $completedStrokes" else "Local stroke-plan resumed")
+                    } else if (strokePlan != null) {
+                        drawingActive = true
+                        drawingPaused = false
+                        VyroxDrawingSession.resume()
+                        addEvent("Local stroke-plan resumed from stroke $completedStrokes")
+                    }
+                },
+                onStop = {
+                    drawingActive = false
+                    drawingPaused = false
+                    VyroxDrawingSession.stop()
+                    addEvent("Local stroke-plan stopped at stroke $completedStrokes")
+                }
+            )
             PanelCard("DRAWING MODE", "Each mode automatically selects its own processing profile.") {
                 val modes = listOf("OUTLINE", "COLOR", "SHADING", "BLACK & WHITE", "SKETCH", "COMIC", "PIXEL ART")
                 modes.chunked(2).forEach { rowModes ->
