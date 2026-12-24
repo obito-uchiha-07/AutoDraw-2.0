@@ -15,6 +15,7 @@ object ColorPalette {
     private const val KEY_SWATCHES = "rgb_values"
 
     @Volatile private var swatches: IntArray = intArrayOf()
+    @Volatile private var lookup: IntArray? = null
     val isLoaded: Boolean get() = swatches.size == SLOT_COUNT
 
     fun restore(context: Context): Boolean {
@@ -22,6 +23,7 @@ object ColorPalette {
         val parsed = raw.split(",").mapNotNull { it.toIntOrNull() }.toIntArray()
         if (parsed.size != SLOT_COUNT || parsed[0] != Color.BLACK) return false
         swatches = parsed
+        lookup = null
         return true
     }
 
@@ -54,6 +56,7 @@ object ColorPalette {
         require(colors.size == SLOT_COUNT) { "Palette must contain exactly 120 colours" }
         require(colors[BLACK_FIRST_INDEX] == Color.BLACK) { "Palette slot 1 must be black" }
         swatches = colors.copyOf()
+        lookup = null
     }
 
     fun slotLabel(index: Int): String {
@@ -65,16 +68,12 @@ object ColorPalette {
     fun indexOfColor(color: Int): Int = if (isLoaded) swatches.indexOf(color or (0xFF shl 24)) else -1
     fun hexAt(index: Int): String? = swatchAt(index)?.let { "#%06X".format(it and 0xFFFFFF) }
 
-    fun applyIfLoaded(source: Bitmap): Bitmap {
-        if (!isLoaded) return source.copy(Bitmap.Config.ARGB_8888, false)
-        val palette = swatches
-        val pixels = IntArray(source.width * source.height)
-        source.getPixels(pixels, 0, source.width, 0, 0, source.width, source.height)
-        for (i in pixels.indices) {
-            val p = pixels[i]
-            val r = (p ushr 16) and 255
-            val g = (p ushr 8) and 255
-            val b = p and 255
+    private fun buildLookup(palette: IntArray): IntArray {
+        val table = IntArray(32 * 32 * 32)
+        for (ri in 0 until 32) for (gi in 0 until 32) for (bi in 0 until 32) {
+            val r = ri * 8 + 4
+            val g = gi * 8 + 4
+            val b = bi * 8 + 4
             var best = palette[0]
             var bestDistance = Int.MAX_VALUE
             for (candidate in palette) {
@@ -87,7 +86,24 @@ object ColorPalette {
                     best = candidate
                 }
             }
-            pixels[i] = (p and -0x1000000) or (best and 0x00FFFFFF)
+            table[(ri shl 10) or (gi shl 5) or bi] = best and 0x00FFFFFF
+        }
+        return table
+    }
+
+    fun applyIfLoaded(source: Bitmap): Bitmap {
+        if (!isLoaded) return source.copy(Bitmap.Config.ARGB_8888, false)
+        val palette = swatches
+        val table = lookup ?: buildLookup(palette).also { lookup = it }
+        val pixels = IntArray(source.width * source.height)
+        source.getPixels(pixels, 0, source.width, 0, 0, source.width, source.height)
+        for (i in pixels.indices) {
+            val p = pixels[i]
+            val r = (p ushr 16) and 255
+            val g = (p ushr 8) and 255
+            val b = p and 255
+            val key = ((r ushr 3) shl 10) or ((g ushr 3) shl 5) or (b ushr 3)
+            pixels[i] = (p and -0x1000000) or table[key]
         }
         return Bitmap.createBitmap(source.width, source.height, Bitmap.Config.ARGB_8888).apply {
             setPixels(pixels, 0, source.width, 0, 0, source.width, source.height)
