@@ -38,8 +38,15 @@ object VyroxStrokePlanner {
 
     fun build(bitmap: Bitmap, preserveExactColors: Boolean = false): VyroxStrokePlan {
         require(bitmap.width > 0 && bitmap.height > 0) { "Image is empty" }
-        val targetWidth = minOf(MAX_PLAN_WIDTH, bitmap.width.coerceAtLeast(1))
-        val targetHeight = max(1, (bitmap.height.toFloat() * targetWidth / bitmap.width).toInt().coerceAtMost(MAX_PLAN_HEIGHT))
+        // Fit both bounds with one scale factor so portrait images are never
+        // squashed to the 512x768 planning rectangle.
+        val scale = minOf(
+            1f,
+            MAX_PLAN_WIDTH.toFloat() / bitmap.width.coerceAtLeast(1),
+            MAX_PLAN_HEIGHT.toFloat() / bitmap.height.coerceAtLeast(1)
+        )
+        val targetWidth = max(1, (bitmap.width * scale).toInt())
+        val targetHeight = max(1, (bitmap.height * scale).toInt())
         val scaled = Bitmap.createScaledBitmap(bitmap, targetWidth, targetHeight, true)
         val pixels = IntArray(targetWidth * targetHeight)
         scaled.getPixels(pixels, 0, targetWidth, 0, 0, targetWidth, targetHeight)
