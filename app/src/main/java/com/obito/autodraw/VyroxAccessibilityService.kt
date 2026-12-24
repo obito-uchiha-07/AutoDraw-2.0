@@ -3,6 +3,14 @@ package com.obito.autodraw
 import android.accessibilityservice.AccessibilityService
 import android.accessibilityservice.GestureDescription
 import android.content.Intent
+import android.content.Context
+import java.io.BufferedInputStream
+import java.io.BufferedOutputStream
+import java.io.DataInputStream
+import java.io.DataOutputStream
+import java.io.File
+import java.io.FileInputStream
+import java.io.FileOutputStream
 import android.graphics.Path
 import android.graphics.Bitmap
 import android.os.Build
@@ -48,6 +56,76 @@ object VyroxDrawingSession {
         selectedColorIndex = -1
         inFlight = false
         status = if (value == null) "NO STROKE PLAN" else "PLAN READY · ${value.strokes.size} STROKES"
+    }
+
+    @Synchronized
+    fun savePlan(context: Context) {
+        val current = plan ?: return
+        val target = File(context.filesDir, "vyrox-stroke-plan.bin")
+        val temp = File(context.filesDir, "vyrox-stroke-plan.tmp")
+        runCatching {
+            DataOutputStream(BufferedOutputStream(FileOutputStream(temp))).use { out ->
+                out.writeInt(current.width)
+                out.writeInt(current.height)
+                out.writeUTF(mode)
+                out.writeInt(current.strokes.size)
+                current.strokes.forEach { stroke ->
+                    out.writeFloat(stroke.x1)
+                    out.writeFloat(stroke.y)
+                    out.writeFloat(stroke.x2)
+                    out.writeInt(stroke.color)
+                }
+            }
+            if (!temp.renameTo(target)) {
+                target.delete()
+                temp.renameTo(target)
+            }
+            context.getSharedPreferences("vyrox_session", Context.MODE_PRIVATE).edit()
+                .putInt("completed", completed).putString("mode", mode).apply()
+        }
+    }
+
+    @Synchronized
+    fun restorePlan(context: Context): Boolean {
+        if (plan != null) return true
+        val file = File(context.filesDir, "vyrox-stroke-plan.bin")
+        if (!file.exists()) return false
+        return runCatching {
+            DataInputStream(BufferedInputStream(FileInputStream(file))).use { input ->
+                val width = input.readInt()
+                val height = input.readInt()
+                val savedMode = input.readUTF()
+                val count = input.readInt()
+                require(width in 1..4096 && height in 1..4096 && count in 1..250000)
+                val strokes = ArrayList<VyroxStroke>(count)
+                repeat(count) {
+                    strokes.add(VyroxStroke(input.readFloat(), input.readFloat(), input.readFloat(), input.readInt()))
+                }
+                plan = VyroxStrokePlan(width, height, strokes)
+                mode = savedMode
+                val prefs = context.getSharedPreferences("vyrox_session", Context.MODE_PRIVATE)
+                completed = prefs.getInt("completed", 0).coerceIn(0, count)
+                running = false
+                paused = false
+                awaitingColor = false
+                requiredColorIndex = -1
+                selectedColorIndex = -1
+                inFlight = false
+                status = "RECOVERED · READY TO RESUME · $completed/$count"
+                true
+            }
+        }.getOrDefault(false)
+    }
+
+    fun clearSavedPlan(context: Context) {
+        File(context.filesDir, "vyrox-stroke-plan.bin").delete()
+        File(context.filesDir, "vyrox-stroke-plan.tmp").delete()
+        context.getSharedPreferences("vyrox_session", Context.MODE_PRIVATE).edit().clear().apply()
+    }
+
+    fun persistProgress(context: Context) {
+        context.getSharedPreferences("vyrox_session", Context.MODE_PRIVATE).edit()
+            .putInt("completed", completed).putString("mode", mode).apply()
     }
 
     fun start(): Boolean {
@@ -193,6 +271,9 @@ object VyroxDrawingSession {
             awaitingColor = false
             status = "DRAWING COMPLETE · $total STROKES"
             service?.showFrameOverlay()
+            service?.persistSessionProgress()
+        } else if (completed % 20 == 0) {
+            service?.persistSessionProgress()
         }
     }
 
@@ -225,7 +306,11 @@ class VyroxAccessibilityService : AccessibilityService() {
     override fun onServiceConnected() {
         super.onServiceConnected()
         VyroxDrawingSession.service = this
-        VyroxDrawingSession.status = "ACCESSIBILITY SERVICE CONNECTED"
+        if (VyroxDrawingSession.restorePlan(this)) {
+            VyroxDrawingSession.status = "PLAN RECOVERED · READY TO RESUME"
+        } else {
+            VyroxDrawingSession.status = "ACCESSIBILITY SERVICE CONNECTED"
+        }
     }
 
     override fun onAccessibilityEvent(event: AccessibilityEvent?) {
@@ -245,6 +330,8 @@ class VyroxAccessibilityService : AccessibilityService() {
 
     internal fun hasFrameBounds(): Boolean =
         getSharedPreferences("vyrox_frame_bounds", MODE_PRIVATE).getBoolean("has_bounds", false)
+
+    internal fun persistSessionProgress() = VyroxDrawingSession.persistProgress(this)
 
     internal fun hideFrameOverlay() {
         startService(Intent(this, SmartDrawingFrameService::class.java).setAction(SmartDrawingFrameService.ACTION_HIDE))
