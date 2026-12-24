@@ -156,8 +156,8 @@ object VyroxDrawingSession {
     }
 
     fun start(): Boolean {
-        if (Build.VERSION.SDK_INT < 24) {
-            status = "ANDROID 7.0 OR NEWER REQUIRED FOR GESTURES"
+        if (Build.VERSION.SDK_INT < 30) {
+            status = "ANDROID 11 OR NEWER REQUIRED"
             return false
         }
         val currentPlan = plan
