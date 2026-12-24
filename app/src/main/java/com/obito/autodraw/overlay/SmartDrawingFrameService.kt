@@ -31,7 +31,7 @@ class SmartDrawingFrameService : Service() {
                 if (frame == null) showFrame()
                 else frame?.visibility = if (frame?.visibility == View.VISIBLE) View.GONE else View.VISIBLE
             }
-            ACTION_STOP -> { removeFrame(); stopSelf() }
+            ACTION_STOP -> { getSharedPreferences(PREFS, MODE_PRIVATE).edit().putBoolean("enabled", false).apply(); removeFrame(); stopSelf() }
         }
         return START_NOT_STICKY
     }
@@ -43,6 +43,7 @@ class SmartDrawingFrameService : Service() {
             return
         }
         val prefs = getSharedPreferences(PREFS, MODE_PRIVATE)
+        prefs.edit().putBoolean("enabled", true).apply()
         val density = resources.displayMetrics.density
         val screenW = resources.displayMetrics.widthPixels
         val screenH = resources.displayMetrics.heightPixels
