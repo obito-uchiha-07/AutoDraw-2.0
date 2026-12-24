@@ -43,5 +43,9 @@ dependencies {
 
     implementation("androidx.lifecycle:lifecycle-runtime-ktx:2.8.7")
 
+    // Bundled on-device face detection for detail protection (no cloud image upload).
+    implementation("com.google.mlkit:face-detection:16.1.7")
+    implementation("com.google.android.gms:play-services-tasks:18.2.0")
+
     debugImplementation("androidx.compose.ui:ui-tooling")
 }
