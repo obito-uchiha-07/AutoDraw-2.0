@@ -383,6 +383,12 @@ fun VyroxDashboard() {
                         }
                 }
             }
+            Text(
+                "OBITO UCHIHA",
+                Modifier.align(Alignment.BottomEnd).padding(end = 8.dp, bottom = 5.dp),
+                color = Cyan.copy(alpha = .72f), fontSize = 8.sp, fontWeight = FontWeight.Bold,
+                letterSpacing = 1.2.sp
+            )
         }
     }
 }
