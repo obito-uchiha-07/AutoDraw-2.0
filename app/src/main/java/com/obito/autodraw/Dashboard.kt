@@ -91,6 +91,7 @@ fun VyroxDashboard() {
     var mode by remember { mutableStateOf("OUTLINE") }
     var subMode by remember { mutableStateOf(defaultSubMode("OUTLINE")) }
     var performanceProfile by remember { mutableStateOf("BALANCED") }
+    var drawingSpeed by remember { mutableIntStateOf(55) }
     var accessibilityEnabled by remember { mutableStateOf(isVyroxAccessibilityEnabled(context)) }
     var paletteUri by remember { mutableStateOf<Uri?>(null) }
     var paletteMessage by remember { mutableStateOf("PALETTE NOT LOADED · SELECT ORIGINAL 12×10 IMAGE") }
@@ -155,9 +156,15 @@ fun VyroxDashboard() {
         while (true) { accessibilityEnabled = isVyroxAccessibilityEnabled(context); delay(1500) }
     }
 
-    LaunchedEffect(performanceProfile) {
+    LaunchedEffect(performanceProfile, drawingSpeed) {
         context.getSharedPreferences("vyrox_engine", android.content.Context.MODE_PRIVATE)
-            .edit().putString("performance_profile", performanceProfile).apply()
+            .edit().putString("performance_profile", performanceProfile)
+            .putInt("drawing_speed_percent", drawingSpeed).apply()
+    }
+
+    LaunchedEffect(Unit) {
+        drawingSpeed = context.getSharedPreferences("vyrox_engine", android.content.Context.MODE_PRIVATE)
+            .getInt("drawing_speed_percent", 55).coerceIn(10, 100)
     }
 
     LaunchedEffect(Unit) {
@@ -349,6 +356,25 @@ fun VyroxDashboard() {
                                         color = Muted, fontSize = 9.sp)
                                     if (!ColorPalette.isLoaded) NeonButton("LOAD ORIGINAL PALETTE") { palettePicker.launch("image/*") }
                                 }
+                            }
+                            PanelCard("ENGINE SETTINGS", "REAL GESTURE SPEED · IMAGE DETAIL PRESERVED") {
+                                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
+                                    Text("DRAWING SPEED", color = Color.White, fontSize = 10.sp, fontWeight = FontWeight.Bold)
+                                    Text("$"+"{drawingSpeed}%", color = Neon, fontSize = 18.sp, fontWeight = FontWeight.Black)
+                                }
+                                Slider(
+                                    value = drawingSpeed.toFloat(),
+                                    onValueChange = { drawingSpeed = it.toInt().coerceIn(10, 100) },
+                                    valueRange = 10f..100f,
+                                    steps = 17,
+                                    colors = SliderDefaults.colors(thumbColor = Neon, activeTrackColor = Neon, inactiveTrackColor = Muted.copy(alpha = .35f))
+                                )
+                                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+                                    Text("10% · SLOW", color = Muted, fontSize = 8.sp)
+                                    Text("55% · BALANCED", color = Neon, fontSize = 8.sp)
+                                    Text("100% · FAST", color = Muted, fontSize = 8.sp)
+                                }
+                                Text("Speed changes cursor gesture pacing, not image sampling resolution.", color = Muted, fontSize = 9.sp)
                             }
                             PanelCard("LIVE MIRROR", "DRAWING PREVIEW AND LIVE PROGRESS") {
                                 VyroxLiveCenter(
