@@ -256,18 +256,14 @@ fun VyroxDashboard() {
         }
     }
 
-    LaunchedEffect(drawingActive, drawingPaused, strokePlan) {
-        val total = strokePlan?.strokes?.size ?: 0
-        if (drawingActive && !drawingPaused && total > 0) {
-            while (completedStrokes < total && drawingActive && !drawingPaused) {
-                delay(50)
-                completedStrokes = (completedStrokes + maxOf(1, total / 100)).coerceAtMost(total)
-            }
-            if (completedStrokes >= total) {
-                drawingActive = false
-                drawingPaused = false
-                addEvent("Local stroke-plan render completed · $total strokes")
-            }
+    // Mirror the real Accessibility service checkpoint. Never simulate drawing
+    // progress locally: the UI must only advance after Android confirms a gesture.
+    LaunchedEffect(strokePlan) {
+        while (true) {
+            completedStrokes = VyroxDrawingSession.completed
+            drawingActive = VyroxDrawingSession.running
+            drawingPaused = VyroxDrawingSession.paused || VyroxDrawingSession.awaitingColor
+            delay(120)
         }
     }
 
