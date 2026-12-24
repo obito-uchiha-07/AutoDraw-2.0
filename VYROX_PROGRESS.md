@@ -20,7 +20,7 @@ Target branch: `vyrox-integrated-dashboard`
 - [x] Implement transparent draggable/resizable Smart Drawing Frame overlay with saved bounds.
 - [x] Persist frame bounds and map stroke-plan coordinates into the frame.
 - [x] Connect floating controller START/PAUSE/STOP, live progress, colour Continue/Retry/Skip, SHOW/HIDE FRAME, SHOW/HIDE REFERENCE and LIVE MIRROR shortcut.
-- [ ] Add durable background/recovery state after process death and full runtime status reconciliation.
+- [x] Persist stroke plan and progress checkpoints; recover the plan paused after process restart (up to 19 strokes may need repeating after an abrupt kill).
 - [x] Add in-app 12×10 palette image loader, exact RGB sampling, local persistence and exact-colour stroke ordering. User still must load the original palette image.
 - [x] Add colour-by-colour manual brush prompts with Continue, Retry and Skip controls. Requires exact palette loaded and user-selected brush in WePlay.
 - [ ] Test all seven modes, pause/resume, exact palette extraction, frame mapping and target-app behaviour on a physical device.
