@@ -20,6 +20,7 @@ import android.widget.LinearLayout
 import android.widget.TextView
 import android.widget.Toast
 import com.obito.autodraw.VyroxDrawingSession
+import com.obito.autodraw.ColorPalette
 import com.obito.autodraw.MainActivity
 
 class VyroxFloatingService : Service() {
@@ -31,6 +32,7 @@ class VyroxFloatingService : Service() {
     private val handler = Handler(Looper.getMainLooper())
     private var statusText: TextView? = null
     private var progressText: TextView? = null
+    private var colorText: TextView? = null
     private val refreshPanel = object : Runnable {
         override fun run() {
             statusText?.text = "STATUS: " + VyroxDrawingSession.status
@@ -38,6 +40,10 @@ class VyroxFloatingService : Service() {
             val done = VyroxDrawingSession.completed
             val percent = if (total == 0) 0 else done * 100 / total
             progressText?.text = "STROKES: $done/$total · $percent%"
+            val colorIndex = VyroxDrawingSession.requiredColorIndex
+            colorText?.text = if (VyroxDrawingSession.mode == "COLOR" && colorIndex in 0 until ColorPalette.SLOT_COUNT) {
+                "COLOUR: " + ColorPalette.slotLabel(colorIndex) + " · " + (ColorPalette.SLOT_COUNT - colorIndex) + " LEFT"
+            } else "COLOUR: MODE-DEPENDENT"
             if (expanded) handler.postDelayed(this, 500)
         }
     }
@@ -155,6 +161,9 @@ class VyroxFloatingService : Service() {
         val progress = label("STROKES: " + VyroxDrawingSession.completed, 8f)
         progressText = progress
         panel.addView(progress, LinearLayout.LayoutParams(-1, dp(24)))
+        val color = label("COLOUR: MODE-DEPENDENT", 8f)
+        colorText = color
+        panel.addView(color, LinearLayout.LayoutParams(-1, dp(22)))
 
         val mainRow = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL }
         val start = label("START", 9f)
@@ -206,7 +215,7 @@ class VyroxFloatingService : Service() {
         colorRow.addView(skipColor, LinearLayout.LayoutParams(0, dp(34), 1f))
         panel.addView(colorRow)
 
-        addView(panel, dp(232), dp(210))
+        addView(panel, dp(232), dp(232))
         handler.removeCallbacks(refreshPanel)
         handler.post(refreshPanel)
     }
@@ -215,6 +224,7 @@ class VyroxFloatingService : Service() {
         handler.removeCallbacks(refreshPanel)
         statusText = null
         progressText = null
+        colorText = null
         root?.let { runCatching { wm.removeView(it) } }
         root = null
     }
