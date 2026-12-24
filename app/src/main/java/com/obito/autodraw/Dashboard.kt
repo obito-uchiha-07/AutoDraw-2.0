@@ -41,14 +41,22 @@ private val Panel = Color(0xFF0B1510)
 private val Muted = Color(0xFF8AA394)
 
 private data class ModeTuning(val maxDimension: Int, val detail: Float, val description: String)
-private fun tuningFor(mode: String) = when (mode) {
-    "OUTLINE" -> ModeTuning(2560, 82f, "Fine edge tracing · preserved contours · balanced refresh")
-    "COLOR" -> ModeTuning(2048, 72f, "Palette mapping · colour-region grouping · exact swatches required")
-    "SHADING" -> ModeTuning(2048, 68f, "Smooth tonal transitions · controlled contrast · dense fill regions")
-    "BLACK & WHITE" -> ModeTuning(2560, 76f, "Clean threshold separation · crisp dark/light regions")
-    "SKETCH" -> ModeTuning(1920, 64f, "Pencil-like line extraction · lighter processing load")
-    "COMIC" -> ModeTuning(1920, 78f, "Bold contours · simplified tones · strong separation")
-    else -> ModeTuning(1536, 70f, "Pixel art")
+private fun tuningFor(mode: String, profile: String = "BALANCED"): ModeTuning {
+    val base = when (mode) {
+        "OUTLINE" -> ModeTuning(2560, 82f, "Fine edge tracing · preserved contours")
+        "COLOR" -> ModeTuning(2048, 72f, "Exact 120-swatch palette mapping")
+        "SHADING" -> ModeTuning(2048, 68f, "Smooth tonal transitions")
+        "BLACK & WHITE" -> ModeTuning(2560, 76f, "Clean threshold separation")
+        "SKETCH" -> ModeTuning(1920, 64f, "Pencil-like line extraction")
+        "COMIC" -> ModeTuning(1920, 78f, "Bold contours · simplified tones")
+        else -> ModeTuning(1536, 70f, "Pixel art")
+    }
+    val resolutionFactor = when (profile) { "FAST" -> .65f; "DETAIL" -> 1.2f; else -> 1f }
+    val detailFactor = when (profile) { "FAST" -> .82f; "DETAIL" -> 1.08f; else -> 1f }
+    return base.copy(
+        maxDimension = (base.maxDimension * resolutionFactor).toInt().coerceIn(768, 3072),
+        detail = (base.detail * detailFactor).coerceIn(35f, 100f)
+    )
 }
 private fun defaultSubMode(mode: String) = when (mode) {
     "OUTLINE" -> "FULL"
@@ -79,6 +87,7 @@ fun VyroxDashboard() {
     var imageUri by remember { mutableStateOf<Uri?>(null) }
     var mode by remember { mutableStateOf("OUTLINE") }
     var subMode by remember { mutableStateOf(defaultSubMode("OUTLINE")) }
+    var performanceProfile by remember { mutableStateOf("BALANCED") }
     var accessibilityEnabled by remember { mutableStateOf(isVyroxAccessibilityEnabled(context)) }
     var paletteUri by remember { mutableStateOf<Uri?>(null) }
     var paletteMessage by remember { mutableStateOf("PALETTE NOT LOADED · SELECT ORIGINAL 12×10 IMAGE") }
@@ -194,7 +203,7 @@ fun VyroxDashboard() {
         }
     }
 
-    LaunchedEffect(imageUri, mode, subMode, paletteMessage, rotationDegrees, flipHorizontal, cropEdges) {
+    LaunchedEffect(imageUri, mode, subMode, paletteMessage, rotationDegrees, flipHorizontal, cropEdges, performanceProfile) {
         val uri = imageUri ?: return@LaunchedEffect
         if (mode == "COLOR" && !ColorPalette.isLoaded) {
             processing = false
@@ -204,7 +213,7 @@ fun VyroxDashboard() {
             sessionMessage = "LOAD ORIGINAL 120-SHADE PALETTE"
             return@LaunchedEffect
         }
-        val tuning = tuningFor(mode)
+        val tuning = tuningFor(mode, performanceProfile)
         delay(180)
         context.startService(Intent(context, VyroxReferenceOverlayService::class.java).setAction(VyroxReferenceOverlayService.ACTION_HIDE))
         VyroxDrawingSession.referenceBitmap = null
@@ -399,6 +408,14 @@ fun VyroxDashboard() {
                 Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                     subModesFor(mode).forEach { style ->
                         ModeChip(style, subMode == style, Modifier.weight(1f)) { subMode = style }
+                    }
+                }
+                Text("PERFORMANCE PROFILE", color = Neon, fontSize = 9.sp, fontWeight = FontWeight.Bold)
+                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                    listOf("FAST", "BALANCED", "DETAIL").forEach { profile ->
+                        ModeChip(profile, performanceProfile == profile, Modifier.weight(1f)) {
+                            performanceProfile = profile
+                        }
                     }
                 }
             }
