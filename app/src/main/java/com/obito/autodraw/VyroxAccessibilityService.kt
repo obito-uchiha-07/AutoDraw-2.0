@@ -23,7 +23,7 @@ object VyroxDrawingSession {
     var paused by mutableStateOf(false)
         private set
     var status by mutableStateOf("ENGINE IDLE")
-        private set
+        internal set
     @Volatile internal var service: VyroxAccessibilityService? = null
     @Volatile internal var inFlight = false
 
