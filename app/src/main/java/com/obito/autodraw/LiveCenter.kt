@@ -51,6 +51,7 @@ fun VyroxLiveCenter(
                     if (plan != null) VyroxStrokeCanvas(plan, visibleCompleted, Modifier.fillMaxSize()) else Text("WAITING FOR A STROKE PLAN", color = LiveMuted, fontSize = 9.sp)
                 }
                 Text((if (actualExecution) "ACTUAL GESTURES" else "LOCAL STROKE CANVAS") + " · $visibleCompleted / $total", color = LiveNeon, fontSize = 10.sp, fontWeight = FontWeight.Bold)
+                Text("REMAINING STROKES · ${(total - visibleCompleted).coerceAtLeast(0)}", color = LiveMuted, fontSize = 9.sp)
                 if (total > 0) LinearProgressIndicator(progress = { visibleCompleted.toFloat() / total.toFloat() }, modifier = Modifier.fillMaxWidth(), color = LiveNeon, trackColor = LiveMuted.copy(alpha = .2f))
                 Text(if (actualExecution) "Drawing gestures are being dispatched through Android Accessibility inside the saved frame." else "Local preview playback only. Enable accessibility and the frame to send gestures to WePlay.", color = LiveMuted, fontSize = 9.sp)
                 Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(7.dp)) {
