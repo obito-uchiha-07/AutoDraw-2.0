@@ -26,6 +26,8 @@ fun VyroxLiveCenter(
 ) {
     var tab by remember { mutableStateOf("PREVIEW") }
     val total = plan?.strokes?.size ?: 0
+    val actualExecution = VyroxDrawingSession.service != null && (VyroxDrawingSession.running || VyroxDrawingSession.completed > 0)
+    val visibleCompleted = if (actualExecution) VyroxDrawingSession.completed else completedStrokes
     Column(Modifier.fillMaxWidth().background(Color(0xFF0B1510), RoundedCornerShape(14.dp)).border(1.dp, LiveNeon.copy(alpha = .3f), RoundedCornerShape(14.dp)).padding(13.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
         Text("LIVE CENTER", color = LiveNeon, fontSize = 13.sp, fontWeight = FontWeight.Black, letterSpacing = 1.4.sp)
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
@@ -46,11 +48,11 @@ fun VyroxLiveCenter(
             }
             "LIVE MIRROR" -> {
                 Box(Modifier.fillMaxWidth().height(230.dp).border(1.dp, LiveMuted.copy(alpha = .18f), RoundedCornerShape(9.dp)), contentAlignment = Alignment.Center) {
-                    if (plan != null) VyroxStrokeCanvas(plan, completedStrokes, Modifier.fillMaxSize()) else Text("WAITING FOR A STROKE PLAN", color = LiveMuted, fontSize = 9.sp)
+                    if (plan != null) VyroxStrokeCanvas(plan, visibleCompleted, Modifier.fillMaxSize()) else Text("WAITING FOR A STROKE PLAN", color = LiveMuted, fontSize = 9.sp)
                 }
-                Text("LOCAL STROKE CANVAS · $completedStrokes / $total", color = LiveNeon, fontSize = 10.sp, fontWeight = FontWeight.Bold)
-                if (total > 0) LinearProgressIndicator(progress = { completedStrokes.toFloat() / total.toFloat() }, modifier = Modifier.fillMaxWidth(), color = LiveNeon, trackColor = LiveMuted.copy(alpha = .2f))
-                Text("This is the local stroke-plan mirror. It does not yet send touch gestures to WePlay.", color = LiveMuted, fontSize = 9.sp)
+                Text((if (actualExecution) "ACTUAL GESTURES" else "LOCAL STROKE CANVAS") + " · $visibleCompleted / $total", color = LiveNeon, fontSize = 10.sp, fontWeight = FontWeight.Bold)
+                if (total > 0) LinearProgressIndicator(progress = { visibleCompleted.toFloat() / total.toFloat() }, modifier = Modifier.fillMaxWidth(), color = LiveNeon, trackColor = LiveMuted.copy(alpha = .2f))
+                Text(if (actualExecution) "Drawing gestures are being dispatched through Android Accessibility inside the saved frame." else "Local preview playback only. Enable accessibility and the frame to send gestures to WePlay.", color = LiveMuted, fontSize = 9.sp)
                 Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(7.dp)) {
                     MiniAction("START", Modifier.weight(1f), onStart)
                     MiniAction(if (paused) "RESUME" else "PAUSE", Modifier.weight(1f), onPauseResume)
@@ -59,7 +61,8 @@ fun VyroxLiveCenter(
             }
             else -> {
                 Text(if (sessionActive) sessionMessage else "SESSION: IDLE", color = LiveNeon, fontSize = 10.sp, fontWeight = FontWeight.Bold)
-                if (drawingActive) Text("LOCAL ENGINE · ${if (paused) "PAUSED" else "RUNNING"} · $completedStrokes/$total strokes", color = LiveNeon, fontSize = 9.sp)
+                if (actualExecution) Text("ACCESSIBILITY ENGINE · ${VyroxDrawingSession.status} · $visibleCompleted/$total", color = LiveNeon, fontSize = 9.sp)
+                else if (drawingActive) Text("LOCAL ENGINE · ${if (paused) "PAUSED" else "RUNNING"} · $completedStrokes/$total strokes", color = LiveNeon, fontSize = 9.sp)
                 if (events.isEmpty()) Text("No engine events yet.", color = LiveMuted, fontSize = 9.sp)
                 events.takeLast(14).asReversed().forEach { Text("› $it", color = LiveMuted, fontSize = 9.sp) }
                 Text("Local stroke counts are real for this canvas plan; WePlay execution is not connected.", color = LiveMuted, fontSize = 9.sp)
