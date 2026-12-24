@@ -27,6 +27,10 @@ class SmartDrawingFrameService : Service() {
         when (intent?.action ?: ACTION_SHOW) {
             ACTION_SHOW -> showFrame()
             ACTION_HIDE -> frame?.visibility = View.GONE
+            ACTION_TOGGLE -> {
+                if (frame == null) showFrame()
+                else frame?.visibility = if (frame?.visibility == View.VISIBLE) View.GONE else View.VISIBLE
+            }
             ACTION_STOP -> { removeFrame(); stopSelf() }
         }
         return START_NOT_STICKY
@@ -147,6 +151,7 @@ class SmartDrawingFrameService : Service() {
     companion object {
         const val ACTION_SHOW = "com.obito.autodraw.FRAME_SHOW"
         const val ACTION_HIDE = "com.obito.autodraw.FRAME_HIDE"
+        const val ACTION_TOGGLE = "com.obito.autodraw.FRAME_TOGGLE"
         const val ACTION_STOP = "com.obito.autodraw.FRAME_STOP"
         private const val PREFS = "vyrox_frame_bounds"
     }
