@@ -9,8 +9,6 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.drawscope.Stroke
-import androidx.compose.ui.unit.IntSize
 import kotlin.math.max
 
 data class VyroxStroke(
@@ -27,65 +25,130 @@ data class VyroxStrokePlan(
 )
 
 /**
- * Converts the processed bitmap into a deterministic, ordered horizontal stroke plan.
- * Both final preview and progressive mirror render this exact same plan.
+ * Dense raster-to-gesture planner.
+ *
+ * Every output row is visited (not every second row), and every horizontal
+ * sample is visited (not every second pixel). Adjacent colour runs meet at
+ * their boundaries. Rows use alternating directions to avoid the old
+ * top-to-bottom, full-width reset pattern and reduce dead travel.
+ *
+ * Android/target-app brush width still controls physical coverage, so the
+ * planner deliberately overlaps the preview raster slightly and keeps
+ * neighbouring gesture paths one source pixel apart.
  */
 object VyroxStrokePlanner {
+    private const val MAX_PLAN_WIDTH = 512
+    private const val MAX_PLAN_HEIGHT = 768
+
     fun build(bitmap: Bitmap, preserveExactColors: Boolean = false): VyroxStrokePlan {
-        val targetWidth = 240
-        val targetHeight = max(1, (bitmap.height.toFloat() * targetWidth / bitmap.width).toInt().coerceAtMost(360))
+        require(bitmap.width > 0 && bitmap.height > 0) { "Image is empty" }
+        val targetWidth = minOf(MAX_PLAN_WIDTH, bitmap.width.coerceAtLeast(1))
+        val targetHeight = max(
+            1,
+            (bitmap.height.toFloat() * targetWidth / bitmap.width)
+                .toInt().coerceAtMost(MAX_PLAN_HEIGHT)
+        )
         val scaled = Bitmap.createScaledBitmap(bitmap, targetWidth, targetHeight, true)
         val pixels = IntArray(targetWidth * targetHeight)
         scaled.getPixels(pixels, 0, targetWidth, 0, 0, targetWidth, targetHeight)
         if (scaled !== bitmap) scaled.recycle()
 
         val result = ArrayList<VyroxStroke>()
-        val rowStep = 2
-        val xStep = 2
-        for (y in 0 until targetHeight step rowStep) {
-            var start = 0
-            var lastKey = colorKey(pixels[y * targetWidth], preserveExactColors)
-            var colorSumR = 0
-            var colorSumG = 0
-            var colorSumB = 0
+        for (y in 0 until targetHeight) {
+            val reverse = y % 2 == 1
+            var runStart = if (reverse) targetWidth - 1 else 0
+            var previousX = runStart
+            var firstColor = pixels[y * targetWidth + runStart]
+            var runKey = colorKey(firstColor, preserveExactColors)
+            var red = 0
+            var green = 0
+            var blue = 0
             var count = 0
-            var x = 0
-            while (x < targetWidth) {
+
+            fun addSample(color: Int) {
+                red += (color ushr 16) and 255
+                green += (color ushr 8) and 255
+                blue += color and 255
+                count++
+            }
+
+            fun flushRun(endX: Int) {
+                if (count == 0) return
+                result.add(
+                    makeStroke(
+                        runStart, endX, y, red, green, blue, count,
+                        targetWidth, targetHeight, preserveExactColors
+                    )
+                )
+            }
+
+            for (step in 0 until targetWidth) {
+                val x = if (reverse) targetWidth - 1 - step else step
                 val color = pixels[y * targetWidth + x]
                 val key = colorKey(color, preserveExactColors)
-                if (key != lastKey && count > 0) {
-                    result.add(makeStroke(start, x - xStep, y, colorSumR, colorSumG, colorSumB, count, targetWidth, targetHeight, preserveExactColors))
-                    start = x
-                    colorSumR = 0; colorSumG = 0; colorSumB = 0; count = 0
+                if (key != runKey && count > 0) {
+                    flushRun(previousX)
+                    runStart = x
+                    red = 0
+                    green = 0
+                    blue = 0
+                    count = 0
+                    runKey = key
                 }
-                lastKey = key
-                colorSumR += (color ushr 16) and 255
-                colorSumG += (color ushr 8) and 255
-                colorSumB += color and 255
-                count++
-                x += xStep
+                firstColor = color
+                addSample(color)
+                previousX = x
             }
-            if (count > 0) result.add(makeStroke(start, targetWidth - 1, y, colorSumR, colorSumG, colorSumB, count, targetWidth, targetHeight, preserveExactColors))
+            flushRun(previousX)
         }
+
+        // COLOR mode must group exact palette swatches so the existing manual
+        // brush-selection workflow remains valid. Other modes retain the
+        // serpentine path order generated above.
         if (preserveExactColors && ColorPalette.isLoaded) {
-            val rank = (0 until ColorPalette.SLOT_COUNT).associate { ColorPalette.swatchAt(it)!! to it }
-            result.sortWith(compareBy<VyroxStroke> { rank[it.color] ?: Int.MAX_VALUE }.thenBy { it.y }.thenBy { it.x1 })
+            val rank = (0 until ColorPalette.SLOT_COUNT)
+                .associate { ColorPalette.swatchAt(it)!! to it }
+            result.sortWith(
+                compareBy<VyroxStroke> { rank[it.color] ?: Int.MAX_VALUE }
+                    .thenBy { it.y }
+                    .thenBy { if (it.y.toInt() % 2 == 0) it.x1 else -it.x1 }
+            )
         }
         return VyroxStrokePlan(targetWidth, targetHeight, result)
     }
 
-    private fun colorKey(c: Int, preserveExactColors: Boolean): Int {
-        if (preserveExactColors) return c and 0x00FFFFFF
-        val r = ((c ushr 16) and 255) shr 4
-        val g = ((c ushr 8) and 255) shr 4
-        val b = (c and 255) shr 4
-        return (r shl 8) or (g shl 4) or b
+    private fun colorKey(color: Int, preserveExactColors: Boolean): Int {
+        if (preserveExactColors) return color and 0x00FFFFFF
+        val red = ((color ushr 16) and 255) shr 4
+        val green = ((color ushr 8) and 255) shr 4
+        val blue = (color and 255) shr 4
+        return (red shl 8) or (green shl 4) or blue
     }
 
-    private fun makeStroke(start: Int, end: Int, y: Int, r: Int, g: Int, b: Int, count: Int, w: Int, h: Int, preserveExactColors: Boolean): VyroxStroke {
-        val average = android.graphics.Color.rgb(r / count, g / count, b / count)
-        val color = if (preserveExactColors && ColorPalette.isLoaded) ColorPalette.nearestColor(average) else average
-        return VyroxStroke(start.toFloat() / w, y.toFloat() / h, max(start, end).toFloat() / w, color)
+    private fun makeStroke(
+        start: Int,
+        end: Int,
+        y: Int,
+        red: Int,
+        green: Int,
+        blue: Int,
+        count: Int,
+        width: Int,
+        height: Int,
+        preserveExactColors: Boolean
+    ): VyroxStroke {
+        val average = android.graphics.Color.rgb(red / count, green / count, blue / count)
+        val color = if (preserveExactColors && ColorPalette.isLoaded) {
+            ColorPalette.nearestColor(average)
+        } else {
+            average
+        }
+        return VyroxStroke(
+            start.toFloat() / width,
+            y.toFloat() / height,
+            end.toFloat() / width,
+            color
+        )
     }
 }
 
@@ -100,7 +163,9 @@ fun VyroxStrokeCanvas(plan: VyroxStrokePlan?, completed: Int, modifier: Modifier
                 val contentHeight = plan.height * scale
                 val offsetX = (size.width - contentWidth) / 2f
                 val offsetY = (size.height - contentHeight) / 2f
-                val strokeWidth = (scale * 1.8f).coerceAtLeast(1f)
+                // A slight overlap closes raster seams in preview. Actual
+                // physical coverage also depends on the selected target brush.
+                val strokeWidth = (scale * 1.35f).coerceAtLeast(1.25f)
                 for (index in 0 until count) {
                     val stroke = plan.strokes[index]
                     drawLine(

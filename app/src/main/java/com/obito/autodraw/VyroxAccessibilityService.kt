@@ -99,7 +99,7 @@ object VyroxDrawingSession {
                 val height = input.readInt()
                 val savedMode = input.readUTF()
                 val count = input.readInt()
-                require(width in 1..4096 && height in 1..4096 && count in 1..250000)
+                require(width in 1..4096 && height in 1..4096 && count in 1..450000)
                 val strokes = ArrayList<VyroxStroke>(count)
                 repeat(count) {
                     strokes.add(VyroxStroke(input.readFloat(), input.readFloat(), input.readFloat(), input.readInt()))

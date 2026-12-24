@@ -52,3 +52,15 @@ Target branch: `vyrox-integrated-dashboard`
 - [ ] Run GitHub Actions build and verify the new APK.
 - [ ] Device-test mode styles, frame gestures, floating position/resize, accessibility state and Matrix Rain performance.
 - [ ] Load and verify the user's own original 120-colour image on-device.
+
+
+## Dense drawing-engine upgrade
+- [x] Increase stroke-plan raster density from 240px wide / alternate rows and pixels to up to 512px wide × 768px high with every row and every pixel sampled.
+- [x] Generate touching adjacent colour runs and alternating serpentine row direction instead of always restarting each row from the same side.
+- [x] Preserve exact 120-palette grouping for COLOR mode while keeping serpentine ordering for other modes.
+- [x] Slightly overlap local preview strokes to reduce visible raster seams.
+- [x] Increase recoverable saved-plan limit to support denser stroke plans.
+- [ ] Validate stroke coverage and brush-size calibration on the actual WePlay board; physical zero-gap coverage depends on target brush width and board scaling.
+- [ ] Add image-region analysis, uncovered-area verification/repass, variable brush-width calibration, curved/contour paths, and nearest-neighbour region ordering.
+- [ ] Add smart diagnostics, remaining-time estimate, drawing history, crop/rotate/flip, before/after comparison, auto-mode suggestion and local performance profiles.
+- [ ] Add a real local enhancement pipeline and quality/performance benchmarks before enabling any AI-labelled feature.
