@@ -148,6 +148,7 @@ fun VyroxDashboard() {
         processedPreview = null
         strokePlan = null
         VyroxDrawingSession.setPlan(null, mode)
+        VyroxDrawingSession.clearSavedPlan(context)
         completedStrokes = 0
         drawingActive = false
         drawingPaused = false
