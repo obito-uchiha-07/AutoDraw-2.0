@@ -31,7 +31,10 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.currentCoroutineContext
+import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.withContext
 import kotlinx.coroutines.sync.Mutex
@@ -226,56 +229,63 @@ fun VyroxDashboard() {
         sessionMessage = "PROCESSING PREVIEW · $mode"
         val processedPair = withContext(Dispatchers.IO) {
             imagePipelineMutex.withLock {
-            runCatching {
-                val bounds = BitmapFactory.Options().apply { inJustDecodeBounds = true }
-                context.contentResolver.openInputStream(uri)?.use { BitmapFactory.decodeStream(it, null, bounds) }
-                require(bounds.outWidth > 0 && bounds.outHeight > 0) { "Unsupported image" }
-                var sample = 1
-                while (bounds.outWidth / sample > tuning.maxDimension || bounds.outHeight / sample > tuning.maxDimension) sample *= 2
-                if (mode == "COLOR") require(ColorPalette.isLoaded) { "Load your original 120-shade palette first" }
+                try {
+                    currentCoroutineContext().ensureActive()
+                    val bounds = BitmapFactory.Options().apply { inJustDecodeBounds = true }
+                    context.contentResolver.openInputStream(uri)?.use { BitmapFactory.decodeStream(it, null, bounds) }
+                    require(bounds.outWidth > 0 && bounds.outHeight > 0) { "Unsupported image" }
+                    var sample = 1
+                    while (bounds.outWidth / sample > tuning.maxDimension || bounds.outHeight / sample > tuning.maxDimension) sample *= 2
+                    if (mode == "COLOR") require(ColorPalette.isLoaded) { "Load your original 120-shade palette first" }
 
-                // Retry at progressively smaller decode sizes only when the
-                // device actually runs out of memory. Large originals are never
-                // decoded at their full native dimensions.
-                var processed: Bitmap? = null
-                var lastOutOfMemory: OutOfMemoryError? = null
-                repeat(5) {
-                    if (processed == null) {
-                        var decoded: Bitmap? = null
-                        try {
-                            val options = BitmapFactory.Options().apply {
-                                inSampleSize = sample.coerceAtLeast(1)
-                                inPreferredConfig = Bitmap.Config.ARGB_8888
+                    // Retry at progressively smaller decode sizes only when the
+                    // device actually runs out of memory. Large originals are never
+                    // decoded at their full native dimensions.
+                    var processed: Bitmap? = null
+                    var lastOutOfMemory: OutOfMemoryError? = null
+                    for (attempt in 0 until 5) {
+                        currentCoroutineContext().ensureActive()
+                        if (processed == null) {
+                            var decoded: Bitmap? = null
+                            try {
+                                val options = BitmapFactory.Options().apply {
+                                    inSampleSize = sample.coerceAtLeast(1)
+                                    inPreferredConfig = Bitmap.Config.ARGB_8888
+                                }
+                                val sourceBitmap = context.contentResolver.openInputStream(uri)?.use {
+                                    BitmapFactory.decodeStream(it, null, options)
+                                } ?: error("Could not decode image")
+                                decoded = sourceBitmap
+                                processed = ImageProcessor.process(sourceBitmap, mode, tuning.detail, subMode)
+                                currentCoroutineContext().ensureActive()
+                            } catch (memory: OutOfMemoryError) {
+                                lastOutOfMemory = memory
+                                sample *= 2
+                                System.gc()
+                            } finally {
+                                decoded?.let { if (!it.isRecycled) it.recycle() }
                             }
-                            val sourceBitmap = context.contentResolver.openInputStream(uri)?.use {
-                                BitmapFactory.decodeStream(it, null, options)
-                            } ?: error("Could not decode image")
-                            decoded = sourceBitmap
-                            processed = ImageProcessor.process(sourceBitmap, mode, tuning.detail, subMode)
-                        } catch (memory: OutOfMemoryError) {
-                            lastOutOfMemory = memory
-                            sample *= 2
-                            System.gc()
-                        } finally {
-                            decoded?.let { if (!it.isRecycled) it.recycle() }
                         }
                     }
+                    currentCoroutineContext().ensureActive()
+                    processed ?: throw (lastOutOfMemory ?: IllegalStateException("Could not process image"))
+                } catch (cancelled: CancellationException) {
+                    throw cancelled
+                } catch (_: OutOfMemoryError) {
+                    null
+                } catch (_: Exception) {
+                    null
                 }
-                processed ?: throw (lastOutOfMemory ?: IllegalStateException("Could not process image"))
-            }.getOrNull()
             }
         }
         val result = processedPair
         if (imageUri == uri) {
             processedPreview = result
             VyroxDrawingSession.referenceBitmap = result
-            imagePipelineMutex.lock()
-            val generatedPlan = try {
+            val generatedPlan = imagePipelineMutex.withLock {
                 withContext(Dispatchers.Default) {
                     result?.let { VyroxStrokePlanner.build(it, preserveExactColors = mode == "COLOR") }
                 }
-            } finally {
-                imagePipelineMutex.unlock()
             }
             strokePlan = generatedPlan
             VyroxDrawingSession.setPlan(strokePlan, mode)
