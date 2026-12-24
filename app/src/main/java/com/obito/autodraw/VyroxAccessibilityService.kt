@@ -287,11 +287,6 @@ object VyroxDrawingSession {
         }
     }
 
-    internal fun needsColorSelection
-            service?.persistSessionProgress()
-        }
-    }
-
     internal fun needsColorSelection(stroke: VyroxStroke): Boolean {
         if (mode != "COLOR") return false
         val index = ColorPalette.indexOfColor(stroke.color)
