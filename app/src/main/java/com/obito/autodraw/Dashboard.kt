@@ -9,6 +9,7 @@ import com.obito.autodraw.overlay.VyroxReferenceOverlayService
 import android.net.Uri
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -24,6 +25,8 @@ import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.asImageBitmap
+import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
@@ -80,6 +83,7 @@ fun VyroxDashboard() {
     var paletteUri by remember { mutableStateOf<Uri?>(null) }
     var paletteMessage by remember { mutableStateOf("PALETTE NOT LOADED · SELECT ORIGINAL 12×10 IMAGE") }
     var processedPreview by remember { mutableStateOf<Bitmap?>(null) }
+    var sourcePreview by remember { mutableStateOf<Bitmap?>(null)}
     var strokePlan by remember { mutableStateOf<VyroxStrokePlan?>(null) }
     var imageDiagnostics by remember { mutableStateOf<VyroxImageDiagnostics?>(null) }
     var rotationDegrees by remember { mutableIntStateOf(0) }
@@ -104,6 +108,7 @@ fun VyroxDashboard() {
         flipHorizontal = false
         cropEdges = false
         processedPreview = null
+        sourcePreview = null
         strokePlan = null
         imageDiagnostics = null
         VyroxDrawingSession.setPlan(null, mode)
@@ -126,6 +131,7 @@ fun VyroxDashboard() {
             VyroxDrawingSession.referenceBitmap = null
             imageUri = uri
             processedPreview = null
+            sourcePreview = null
             strokePlan = null
             imageDiagnostics = null
             VyroxDrawingSession.setPlan(null, mode)
@@ -212,7 +218,7 @@ fun VyroxDashboard() {
         drawingPaused = false
         addEvent("Processing started · $mode · ${tuning.maxDimension}px profile")
         sessionMessage = "PROCESSING PREVIEW · $mode"
-        val result = withContext(Dispatchers.IO) {
+        val processedPair = withContext(Dispatchers.IO) {
             runCatching {
                 val bounds = BitmapFactory.Options().apply { inJustDecodeBounds = true }
                 context.contentResolver.openInputStream(uri)?.use { BitmapFactory.decodeStream(it, null, bounds) }
@@ -236,10 +242,13 @@ fun VyroxDashboard() {
                     )
                 }
                 if (mode == "COLOR") require(ColorPalette.isLoaded) { "Load your original 120-shade palette first" }
-                ImageProcessor.process(transformed, mode, tuning.detail, subMode)
+                val before = transformed.copy(Bitmap.Config.ARGB_8888, false)
+                before to ImageProcessor.process(transformed, mode, tuning.detail, subMode)
             }.getOrNull()
         }
+        val result = processedPair?.second
         if (imageUri == uri) {
+            sourcePreview = processedPair?.first
             processedPreview = result
             VyroxDrawingSession.referenceBitmap = result
             strokePlan = result?.let { VyroxStrokePlanner.build(it, preserveExactColors = mode == "COLOR") }
@@ -305,6 +314,20 @@ fun VyroxDashboard() {
                         SmallButton("ROTATE 90°") { rotationDegrees = (rotationDegrees + 90) % 360 }
                         SmallButton("FLIP H") { flipHorizontal = !flipHorizontal }
                         SmallButton(if (cropEdges) "UNCROP" else "CROP") { cropEdges = !cropEdges }
+                    }
+                }
+            }
+            if (sourcePreview != null && processedPreview != null) {
+                PanelCard("BEFORE / AFTER", "SOURCE IMAGE  ·  PROCESSED RESULT") {
+                    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        Column(Modifier.weight(1f)) {
+                            Text("SOURCE", color = Muted, fontSize = 8.sp)
+                            Image(sourcePreview!!.asImageBitmap(), null, Modifier.fillMaxWidth().height(112.dp), contentScale = ContentScale.Fit)
+                        }
+                        Column(Modifier.weight(1f)) {
+                            Text("RESULT", color = Neon, fontSize = 8.sp)
+                            Image(processedPreview!!.asImageBitmap(), null, Modifier.fillMaxWidth().height(112.dp), contentScale = ContentScale.Fit)
+                        }
                     }
                 }
             }
