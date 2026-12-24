@@ -4,6 +4,7 @@ import android.accessibilityservice.AccessibilityService
 import android.accessibilityservice.GestureDescription
 import android.content.Intent
 import android.graphics.Path
+import android.os.Build
 import android.view.accessibility.AccessibilityEvent
 import android.graphics.PixelFormat
 import android.view.WindowManager
@@ -38,6 +39,10 @@ object VyroxDrawingSession {
     }
 
     fun start(): Boolean {
+        if (Build.VERSION.SDK_INT < 24) {
+            status = "ANDROID 7.0 OR NEWER REQUIRED FOR GESTURES"
+            return false
+        }
         if (mode == "COLOR") {
             status = "COLOR MODE · MANUAL SWATCH WORKFLOW REQUIRED"
             return false
