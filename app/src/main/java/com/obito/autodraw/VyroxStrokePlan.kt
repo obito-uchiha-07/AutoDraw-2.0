@@ -56,7 +56,6 @@ object VyroxStrokePlanner {
     private const val MAX_PLAN_WIDTH = 512
     private const val MAX_PLAN_HEIGHT = 768
     private const val MAX_PLAN_PIXELS = 160_000
-    private const val MIN_PIXELS_PER_STROKE = 6
     private const val MAX_PIXELS_PER_STROKE = 10
     private const val COLOR_TOLERANCE_SQUARED = 22 * 22 * 3
 
@@ -144,7 +143,7 @@ object VyroxStrokePlanner {
             // smooth tiny pixel variations into short, bounded runs.
             if (preserveExactColors) {
                 if (count > 0 && (color != firstColor || count >= MAX_PIXELS_PER_STROKE)) flush()
-            } else if (count >= MIN_PIXELS_PER_STROKE) {
+            } else if (count > 0) {
                 val avgR = red / count
                 val avgG = green / count
                 val avgB = blue / count
@@ -152,6 +151,9 @@ object VyroxStrokePlanner {
                 val dg = g - avgG
                 val db = b - avgB
                 val distance = dr * dr + dg * dg + db * db
+                // Split immediately at a strong edge, even if the current run
+                // is only one pixel long. This prevents small eyes, thin lines,
+                // and sharp corners from being averaged into their neighbours.
                 if (distance > COLOR_TOLERANCE_SQUARED || count >= MAX_PIXELS_PER_STROKE) flush()
             }
 
