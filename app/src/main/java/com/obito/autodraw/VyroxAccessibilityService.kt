@@ -469,8 +469,14 @@ class VyroxAccessibilityService : AccessibilityService() {
             thermalStatus >= PowerManager.THERMAL_STATUS_MODERATE || powerManager.isPowerSaveMode -> 10
             else -> 20
         }
-        val batchSize = if (VyroxDrawingSession.mode == "COLOR") 1 else minOf(safeBatchLimit, remaining)
+        // Android delivers strokes in one GestureDescription as separate pointers.
+        // Start each path only after the previous finger has lifted: many drawing
+        // apps interpret simultaneous pointers as pinch/zoom instead of drawing.
+        val batchSize = if (VyroxDrawingSession.mode == "COLOR") 1 else minOf(
+            safeBatchLimit, remaining, GestureDescription.getMaxStrokeCount()
+        )
         val gestureDuration = 15L
+        val interStrokeGap = 3L
         val builder = GestureDescription.Builder()
         for (index in 0 until batchSize) {
             val item = plan.strokes[VyroxDrawingSession.completed + index]
@@ -493,7 +499,10 @@ class VyroxAccessibilityService : AccessibilityService() {
                     lineTo(offsetX + item.x2 * contentW, offsetY + item.y2 * contentH)
                 }
             }
-            builder.addStroke(GestureDescription.StrokeDescription(path, 0, gestureDuration))
+            val strokeStartTime = index.toLong() * (gestureDuration + interStrokeGap)
+            builder.addStroke(
+                GestureDescription.StrokeDescription(path, strokeStartTime, gestureDuration)
+            )
         }
         val gesture = builder.build()
         val planGeneration = VyroxDrawingSession.generation
