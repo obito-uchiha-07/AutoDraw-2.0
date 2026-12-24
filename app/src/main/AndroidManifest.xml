@@ -22,6 +22,10 @@
         </activity>
 
         <service
+            android:name=".overlay.SmartDrawingFrameService"
+            android:exported="false" />
+
+        <service
             android:name=".overlay.VyroxFloatingService"
             android:exported="false"
             android:foregroundServiceType="specialUse">
