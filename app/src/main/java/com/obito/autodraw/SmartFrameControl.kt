@@ -43,11 +43,11 @@ fun SmartDrawingFrameControl(modifier: Modifier = Modifier) {
             .border(1.dp, Color(0xFFA56BFF).copy(alpha = .3f), RoundedCornerShape(10.dp)).padding(10.dp),
         verticalArrangement = Arrangement.spacedBy(8.dp)
     ) {
-        Text("SMART FRAME", color = Color(0xFF00FF66), fontSize = 10.sp, fontWeight = FontWeight.Bold)
+        Text("SMART FRAME", color = Color(0xFFA56BFF), fontSize = 10.sp, fontWeight = FontWeight.Bold)
         Box(
-            Modifier.fillMaxWidth().shadow(if (pressed) 14.dp else 0.dp, RoundedCornerShape(8.dp), ambientColor = Color(0xFF00FF66), spotColor = Color(0xFF00FF66))
+            Modifier.fillMaxWidth().shadow(if (pressed) 14.dp else 0.dp, RoundedCornerShape(8.dp), ambientColor = Color(0xFFA56BFF), spotColor = Color(0xFFA56BFF))
                 .background(if (pressed) Color(0xFF30204A) else Color(0xFF171D2D), RoundedCornerShape(8.dp))
-                .border(if (pressed) 2.dp else 1.dp, Color(0xFF00FF66), RoundedCornerShape(8.dp))
+                .border(if (pressed) 2.dp else 1.dp, Color(0xFFA56BFF), RoundedCornerShape(8.dp))
                 .clickable(interactionSource = interaction, indication = null) {
                     if (!allowed) {
                         context.startActivity(Intent(Settings.ACTION_MANAGE_OVERLAY_PERMISSION, Uri.parse("package:" + context.packageName)))
@@ -61,7 +61,7 @@ fun SmartDrawingFrameControl(modifier: Modifier = Modifier) {
                 }.padding(vertical = 14.dp),
             contentAlignment = Alignment.Center
         ) {
-            Text(if (enabled) "FRAME  ·  ON" else "FRAME  ·  OFF", color = Color(0xFF00FF66), fontSize = 10.sp, fontWeight = FontWeight.Bold)
+            Text(if (enabled) "FRAME  ·  ON" else "FRAME  ·  OFF", color = Color(0xFFA56BFF), fontSize = 10.sp, fontWeight = FontWeight.Bold)
         }
     }
 }
