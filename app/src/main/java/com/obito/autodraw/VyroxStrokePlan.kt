@@ -54,7 +54,7 @@ object VyroxStrokePlanner {
                 val color = pixels[y * targetWidth + x]
                 val key = colorKey(color, preserveExactColors)
                 if (key != lastKey && count > 0) {
-                    result.add(makeStroke(start, x - xStep, y, colorSumR, colorSumG, colorSumB, count, targetWidth, targetHeight))
+                    result.add(makeStroke(start, x - xStep, y, colorSumR, colorSumG, colorSumB, count, targetWidth, targetHeight, preserveExactColors))
                     start = x
                     colorSumR = 0; colorSumG = 0; colorSumB = 0; count = 0
                 }
@@ -65,7 +65,7 @@ object VyroxStrokePlanner {
                 count++
                 x += xStep
             }
-            if (count > 0) result.add(makeStroke(start, targetWidth - 1, y, colorSumR, colorSumG, colorSumB, count, targetWidth, targetHeight))
+            if (count > 0) result.add(makeStroke(start, targetWidth - 1, y, colorSumR, colorSumG, colorSumB, count, targetWidth, targetHeight, preserveExactColors))
         }
         if (preserveExactColors && ColorPalette.isLoaded) {
             val rank = (0 until ColorPalette.SLOT_COUNT).associate { ColorPalette.swatchAt(it)!! to it }
@@ -82,8 +82,9 @@ object VyroxStrokePlanner {
         return (r shl 8) or (g shl 4) or b
     }
 
-    private fun makeStroke(start: Int, end: Int, y: Int, r: Int, g: Int, b: Int, count: Int, w: Int, h: Int): VyroxStroke {
-        val color = android.graphics.Color.rgb(r / count, g / count, b / count)
+    private fun makeStroke(start: Int, end: Int, y: Int, r: Int, g: Int, b: Int, count: Int, w: Int, h: Int, preserveExactColors: Boolean): VyroxStroke {
+        val average = android.graphics.Color.rgb(r / count, g / count, b / count)
+        val color = if (preserveExactColors && ColorPalette.isLoaded) ColorPalette.nearestColor(average) else average
         return VyroxStroke(start.toFloat() / w, y.toFloat() / h, max(start, end).toFloat() / w, color)
     }
 }

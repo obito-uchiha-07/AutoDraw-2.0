@@ -12,6 +12,9 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.interaction.collectIsPressedAsState
+import androidx.compose.ui.draw.shadow
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -41,7 +44,29 @@ private fun tuningFor(mode: String) = when (mode) {
     "BLACK & WHITE" -> ModeTuning(2560, 76f, "Clean threshold separation · crisp dark/light regions")
     "SKETCH" -> ModeTuning(1920, 64f, "Pencil-like line extraction · lighter processing load")
     "COMIC" -> ModeTuning(1920, 78f, "Bold contours · simplified tones · strong separation")
-    else -> ModeTuning(1536, 70f, "Grid-aligned blocks · simplified regions · pixel-friendly output")
+    else -> ModeTuning(1536, 70f, "Pixel art")
+}
+private fun defaultSubMode(mode: String) = when (mode) {
+    "OUTLINE" -> "FULL"
+    "COLOR" -> "120-SHADE PALETTE"
+    "SHADING" -> "SOFT"
+    "BLACK & WHITE" -> "PURE B&W"
+    "SKETCH" -> "CLEAN"
+    "COMIC" -> "CLASSIC"
+    else -> "16-BIT"
+}
+private fun subModesFor(mode: String) = when (mode) {
+    "OUTLINE" -> listOf("FULL", "OUTER", "INNER")
+    "COLOR" -> listOf("120-SHADE PALETTE")
+    "SHADING" -> listOf("SOFT", "DETAILED")
+    "BLACK & WHITE" -> listOf("PURE B&W", "GRAYSCALE")
+    "SKETCH" -> listOf("CLEAN", "ROUGH")
+    "COMIC" -> listOf("CLASSIC", "MANGA")
+    else -> listOf("16-BIT", "8-BIT")
+}
+private fun isVyroxAccessibilityEnabled(context: android.content.Context): Boolean {
+    val enabled = Settings.Secure.getString(context.contentResolver, Settings.Secure.ENABLED_ACCESSIBILITY_SERVICES) ?: return false
+    return enabled.split(':').any { it.contains(context.packageName, ignoreCase = true) }
 }
 
 @Composable
@@ -49,6 +74,8 @@ fun VyroxDashboard() {
     val context = LocalContext.current
     var imageUri by remember { mutableStateOf<Uri?>(null) }
     var mode by remember { mutableStateOf("OUTLINE") }
+    var subMode by remember { mutableStateOf(defaultSubMode("OUTLINE")) }
+    var accessibilityEnabled by remember { mutableStateOf(isVyroxAccessibilityEnabled(context)) }
     var paletteUri by remember { mutableStateOf<Uri?>(null) }
     var paletteMessage by remember { mutableStateOf("PALETTE NOT LOADED · SELECT ORIGINAL 12×10 IMAGE") }
     var processedPreview by remember { mutableStateOf<Bitmap?>(null) }
@@ -109,6 +136,10 @@ fun VyroxDashboard() {
     }
 
     LaunchedEffect(Unit) {
+        while (true) { accessibilityEnabled = isVyroxAccessibilityEnabled(context); delay(500) }
+    }
+
+    LaunchedEffect(Unit) {
         paletteMessage = if (ColorPalette.restore(context)) "EXACT 120-COLOUR PALETTE RESTORED" else "PALETTE NOT LOADED · SELECT ORIGINAL 12×10 IMAGE"
         if (VyroxDrawingSession.restorePlan(context)) {
             strokePlan = VyroxDrawingSession.plan
@@ -147,8 +178,16 @@ fun VyroxDashboard() {
         }
     }
 
-    LaunchedEffect(imageUri, mode, paletteMessage) {
+    LaunchedEffect(imageUri, mode, subMode, paletteMessage) {
         val uri = imageUri ?: return@LaunchedEffect
+        if (mode == "COLOR" && !ColorPalette.isLoaded) {
+            processing = false
+            processedPreview = null
+            strokePlan = null
+            VyroxDrawingSession.setPlan(null, mode)
+            sessionMessage = "LOAD ORIGINAL 120-SHADE PALETTE"
+            return@LaunchedEffect
+        }
         val tuning = tuningFor(mode)
         delay(180)
         context.startService(Intent(context, VyroxReferenceOverlayService::class.java).setAction(VyroxReferenceOverlayService.ACTION_HIDE))
@@ -173,13 +212,14 @@ fun VyroxDashboard() {
                 val options = BitmapFactory.Options().apply { inSampleSize = sample.coerceAtLeast(1) }
                 val bitmap = context.contentResolver.openInputStream(uri)?.use { BitmapFactory.decodeStream(it, null, options) }
                     ?: error("Could not decode image")
-                ImageProcessor.process(bitmap, mode, tuning.detail)
+                if (mode == "COLOR") require(ColorPalette.isLoaded) { "Load your original 120-shade palette first" }
+                ImageProcessor.process(bitmap, mode, tuning.detail, subMode)
             }.getOrNull()
         }
         if (imageUri == uri) {
             processedPreview = result
             VyroxDrawingSession.referenceBitmap = result
-            strokePlan = result?.let { VyroxStrokePlanner.build(it, preserveExactColors = mode == "COLOR" && ColorPalette.isLoaded) }
+            strokePlan = result?.let { VyroxStrokePlanner.build(it, preserveExactColors = mode == "COLOR") }
             VyroxDrawingSession.setPlan(strokePlan, mode)
             withContext(Dispatchers.IO) { VyroxDrawingSession.savePlan(context) }
             completedStrokes = 0
@@ -214,7 +254,9 @@ fun VyroxDashboard() {
     }
 
     MaterialTheme(colorScheme = darkColorScheme(primary = Neon, background = Background, surface = Panel)) {
-        Column(Modifier.fillMaxSize().background(Background).verticalScroll(rememberScrollState()).padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+        Box(Modifier.fillMaxSize().background(Background)) {
+            MatrixRain()
+            Column(Modifier.fillMaxSize().background(Background.copy(alpha = .76f)).verticalScroll(rememberScrollState()).padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
             Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
                 Column(Modifier.weight(1f)) {
                     Text("VYROX", color = Neon, fontSize = 30.sp, fontWeight = FontWeight.Black, letterSpacing = 4.sp)
@@ -223,7 +265,7 @@ fun VyroxDashboard() {
                 Text("LOCAL ENGINE", color = Neon, fontSize = 9.sp, fontWeight = FontWeight.Bold)
             }
             HorizontalDivider(color = Neon.copy(alpha = .35f))
-            PanelCard("IMAGE SELECT", "Choose an image. Processing starts automatically.") {
+            PanelCard("IMAGE SELECT", "") {
                 Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     Text(when { imageUri != null -> "REFERENCE IMAGE LOADED"; strokePlan != null -> "RECOVERED DRAWING PLAN"; else -> "NO IMAGE SELECTED" }, color = Color.White, fontSize = 10.sp, modifier = Modifier.weight(1f))
                     if (imageUri != null || strokePlan != null) SmallButton("REMOVE IMAGE / PLAN") { resetSession("READY · SELECT AN IMAGE") }
@@ -232,7 +274,7 @@ fun VyroxDashboard() {
             }
             VyroxLiveCenter(
                 plan = strokePlan, completedStrokes = completedStrokes, drawingActive = drawingActive,
-                paused = drawingPaused, events = events, sessionActive = imageUri != null || strokePlan != null, currentMode = mode,
+                paused = drawingPaused, events = events, sessionActive = imageUri != null || strokePlan != null, currentMode = mode, currentSubMode = subMode,
                 processing = processing, sessionMessage = sessionMessage,
                 onStart = {
                     if (strokePlan == null) addEvent("Cannot start · generate a preview first")
@@ -269,7 +311,7 @@ fun VyroxDashboard() {
                     addEvent("Local stroke-plan stopped at stroke $completedStrokes")
                 }
             )
-            PanelCard("DRAWING MODE", "Each mode automatically selects its own processing profile.") {
+            PanelCard("DRAWING MODE", "") {
                 val modes = listOf("OUTLINE", "COLOR", "SHADING", "BLACK & WHITE", "SKETCH", "COMIC", "PIXEL ART")
                 modes.chunked(2).forEach { rowModes ->
                     Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -277,6 +319,7 @@ fun VyroxDashboard() {
                             ModeChip(item, mode == item, Modifier.weight(1f)) {
                                 if (mode != item) {
                                     mode = item
+                                    subMode = defaultSubMode(item)
                                     strokePlan = null
                                     VyroxDrawingSession.setPlan(null, item)
                                     VyroxDrawingSession.clearSavedPlan(context)
@@ -292,17 +335,18 @@ fun VyroxDashboard() {
                         if (rowModes.size == 1) Spacer(Modifier.weight(1f))
                     }
                 }
-                val tuning = tuningFor(mode)
                 HorizontalDivider(color = Neon.copy(alpha = .2f))
-                Text("AUTO ENGINE PROFILE · $mode", color = Neon, fontSize = 10.sp, fontWeight = FontWeight.Bold)
-                Text(tuning.description, color = Muted, fontSize = 9.sp)
-                Text("Mode-tuned pipeline: edge-preserving noise cleanup, auto contrast, background cleanup, face-detail protection, stroke optimization and automatic resolution. No separate quality selector.", color = Muted, fontSize = 9.sp)
+                Text("STYLE", color = Neon, fontSize = 10.sp, fontWeight = FontWeight.Bold)
+                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                    subModesFor(mode).forEach { style ->
+                        ModeChip(style, subMode == style, Modifier.weight(1f)) { subMode = style }
+                    }
+                }
             }
             if (mode == "COLOR") {
-                PanelCard("COLOR WORKFLOW · FIXED 120", "Original 12×10 palette · black first · exact order.") {
+                PanelCard("COLOR · 120 SHADES", "") {
                     Text(paletteMessage, color = if (ColorPalette.isLoaded) Neon else Muted, fontSize = 10.sp)
                     NeonButton("LOAD ORIGINAL 12×10 PALETTE IMAGE") { palettePicker.launch("image/*") }
-                    Text("Use a tightly cropped 12-column × 10-row image, black in the first cell. The sampled RGB values are saved locally without generating replacements.", color = Muted, fontSize = 9.sp)
                     if (ColorPalette.isLoaded) {
                         Text("120 EXACT SWATCHES · ORIGINAL ORDER PRESERVED", color = Neon, fontSize = 10.sp, fontWeight = FontWeight.Bold)
                         Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
@@ -323,27 +367,24 @@ fun VyroxDashboard() {
                                 Box(Modifier.size(34.dp).background(Color(ColorPalette.swatchAt(required) ?: android.graphics.Color.BLACK), RoundedCornerShape(6.dp)).border(1.dp, Color.White, RoundedCornerShape(6.dp)))
                                 Column(Modifier.weight(1f)) {
                                     Text("SELECT ${ColorPalette.slotLabel(required)}", color = Neon, fontSize = 10.sp, fontWeight = FontWeight.Bold)
-                                    Text("${ColorPalette.hexAt(required)} · Select this brush in WePlay, then continue.", color = Muted, fontSize = 9.sp)
+                                    Text(ColorPalette.hexAt(required) ?: "", color = Muted, fontSize = 9.sp)
                                 }
                             }
-                            Text("Keep WePlay open and use CONTINUE / RETRY / SKIP on the floating controller so gestures go to the correct app.", color = Muted, fontSize = 9.sp)
-                        } else {
-                            Text("To draw in WePlay, open WePlay and press START on the floating controller. Colour prompts will appear there.", color = Muted, fontSize = 9.sp)
                         }
                     }
                 }
             }
-            PanelCard("CONTROLLERS", "Floating overlay and smart frame controls.") {
+            PanelCard("CONTROLLERS", "") {
                 Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.Top) {
                     FloatingLauncherControls(Modifier.weight(1f))
                     SmartDrawingFrameControl(Modifier.weight(1f))
                 }
-                SmallButton("ENABLE DRAWING ACCESSIBILITY") { context.startActivity(Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS)) }
-                Text("DRAW EXECUTOR · ${VyroxDrawingSession.status}", color = Neon, fontSize = 9.sp, fontWeight = FontWeight.Bold)
-                Text("ACTUAL GESTURES COMPLETED · ${VyroxDrawingSession.completed}", color = Muted, fontSize = 9.sp)
-                Text("Accessibility permission is required. WePlay uses its currently selected brush; automatic brush-colour switching and the exact 120-colour workflow are still pending.", color = Muted, fontSize = 9.sp)
+                if (!accessibilityEnabled) NeonButton("ENABLE DRAWING ACCESSIBILITY") {
+                    context.startActivity(Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS))
+                }
             }
             Text("VYROX · MADE BY OBITO", color = Muted, fontSize = 9.sp, modifier = Modifier.align(Alignment.CenterHorizontally))
+            }
         }
     }
 }
@@ -352,25 +393,51 @@ fun VyroxDashboard() {
 private fun PanelCard(title: String, subtitle: String, content: @Composable ColumnScope.() -> Unit) {
     Column(Modifier.fillMaxWidth().background(Panel, RoundedCornerShape(14.dp)).border(1.dp, Neon.copy(alpha = .28f), RoundedCornerShape(14.dp)).padding(13.dp), verticalArrangement = Arrangement.spacedBy(9.dp)) {
         Text(title, color = Neon, fontSize = 11.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.1.sp)
-        Text(subtitle, color = Muted, fontSize = 9.sp)
+        if (subtitle.isNotBlank()) Text(subtitle, color = Muted, fontSize = 9.sp)
         content()
     }
 }
 @Composable
 private fun NeonButton(text: String, onClick: () -> Unit) {
-    Box(Modifier.fillMaxWidth().height(46.dp).border(1.4.dp, Neon, RoundedCornerShape(10.dp)).background(Color(0xFF08110B), RoundedCornerShape(10.dp)).clickable(onClick = onClick), contentAlignment = Alignment.Center) {
+    val interaction = remember { MutableInteractionSource() }
+    val pressed by interaction.collectIsPressedAsState()
+    Box(
+        Modifier.fillMaxWidth().height(46.dp)
+            .shadow(if (pressed) 15.dp else 0.dp, RoundedCornerShape(10.dp), ambientColor = Neon, spotColor = Neon)
+            .border(if (pressed) 2.dp else 1.4.dp, Neon, RoundedCornerShape(10.dp))
+            .background(if (pressed) Color(0xFF143B24) else Color(0xFF08110B), RoundedCornerShape(10.dp))
+            .clickable(interactionSource = interaction, indication = null, onClick = onClick),
+        contentAlignment = Alignment.Center
+    ) {
         Text(text, color = Neon, fontSize = 11.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.sp)
     }
 }
 @Composable
 private fun ModeChip(text: String, selected: Boolean, modifier: Modifier = Modifier, onClick: () -> Unit) {
-    Box(modifier.border(1.dp, if (selected) Neon else Muted.copy(alpha = .4f), RoundedCornerShape(8.dp)).background(if (selected) Neon.copy(alpha = .12f) else Color(0xFF07100B), RoundedCornerShape(8.dp)).clickable(onClick = onClick).padding(vertical = 12.dp), contentAlignment = Alignment.Center) {
-        Text(text, color = if (selected) Neon else Muted, fontSize = 9.sp, fontWeight = FontWeight.Bold)
+    val interaction = remember { MutableInteractionSource() }
+    val pressed by interaction.collectIsPressedAsState()
+    Box(
+        modifier.shadow(if (pressed) 12.dp else 0.dp, RoundedCornerShape(8.dp), ambientColor = Neon, spotColor = Neon)
+            .border(if (selected || pressed) 1.7.dp else 1.dp, if (selected || pressed) Neon else Muted.copy(alpha = .4f), RoundedCornerShape(8.dp))
+            .background(if (selected || pressed) Neon.copy(alpha = .16f) else Color(0xFF07100B), RoundedCornerShape(8.dp))
+            .clickable(interactionSource = interaction, indication = null, onClick = onClick)
+            .padding(vertical = 12.dp),
+        contentAlignment = Alignment.Center
+    ) {
+        Text(text, color = if (selected || pressed) Neon else Muted, fontSize = 9.sp, fontWeight = FontWeight.Bold)
     }
 }
 @Composable
 private fun SmallButton(text: String, onClick: () -> Unit) {
-    Box(Modifier.border(1.dp, Neon.copy(alpha = .65f), RoundedCornerShape(8.dp)).clickable(onClick = onClick).padding(horizontal = 11.dp, vertical = 9.dp)) {
+    val interaction = remember { MutableInteractionSource() }
+    val pressed by interaction.collectIsPressedAsState()
+    Box(
+        Modifier.shadow(if (pressed) 11.dp else 0.dp, RoundedCornerShape(8.dp), ambientColor = Neon, spotColor = Neon)
+            .border(if (pressed) 2.dp else 1.dp, Neon.copy(alpha = .85f), RoundedCornerShape(8.dp))
+            .background(if (pressed) Neon.copy(alpha = .14f) else Color.Transparent, RoundedCornerShape(8.dp))
+            .clickable(interactionSource = interaction, indication = null, onClick = onClick)
+            .padding(horizontal = 11.dp, vertical = 9.dp)
+    ) {
         Text(text, color = Neon, fontSize = 9.sp, fontWeight = FontWeight.Bold)
     }
 }

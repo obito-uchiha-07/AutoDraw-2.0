@@ -34,3 +34,21 @@ Target branch: `vyrox-integrated-dashboard`
 - LIVE MIRROR renders the shared stroke plan and follows actual accessibility gesture completion when the executor is connected; without accessibility it can run local preview playback.
 - A real target-app drawing executor requires the user to enable the app's Android accessibility service and grant overlay permission.
 - The exact palette cannot be populated until the original 12×10 palette image is selected in the app.
+
+
+## Latest VYROX UI pass
+- [x] Removed the Engine Log tab from Live Center.
+- [x] Live Center now has only PREVIEW and LIVE MIRROR; no START/PAUSE/STOP controls are shown there.
+- [x] Added concise mode-specific style selectors and passed the selected style into image processing.
+- [x] COLOR mode is gated until the user's original 12×10 palette is loaded; generated colours are not used.
+- [x] Preserved exact palette RGB values through stroke-plan creation by snapping each generated stroke colour back to one of the 120 loaded swatches.
+- [x] Floating controller now exposes only visible START and PAUSE/RESUME controls; removed STOP, frame, mirror, Continue, Retry and Skip controls.
+- [x] Floating controller position is persisted; its panel has one resize grip and keeps the saved top-left anchor while resizing.
+- [x] Smart Frame has one app-side ON/OFF control, a single bottom-right resize handle, transparent drawing area and OBITO label in the lower corner.
+- [x] Smart Frame show requests are idempotent; opening/closing other app screens no longer toggles it.
+- [x] Accessibility enable button is shown only while the VYROX accessibility service is disabled.
+- [x] Added pressed neon glow feedback to the main app buttons and controls.
+- [x] Added lightweight Japanese Matrix Rain with vertical OBITO UCHIHA streams.
+- [ ] Run GitHub Actions build and verify the new APK.
+- [ ] Device-test mode styles, frame gestures, floating position/resize, accessibility state and Matrix Rain performance.
+- [ ] Load and verify the user's own original 120-colour image on-device.

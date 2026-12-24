@@ -15,8 +15,11 @@ import kotlin.math.sqrt
  * that is later converted into the shared stroke plan.
  */
 object ImageProcessor {
-    fun process(source: Bitmap, mode: String, detail: Float): Bitmap {
-        if (mode == "COLOR") return ColorPalette.applyIfLoaded(source)
+    fun process(source: Bitmap, mode: String, detail: Float, subMode: String = "FULL"): Bitmap {
+        if (mode == "COLOR") {
+            require(ColorPalette.isLoaded) { "Load the original 120-colour palette before COLOR mode" }
+            return ColorPalette.applyIfLoaded(source)
+        }
 
         val width = source.width
         val height = source.height
@@ -29,7 +32,17 @@ object ImageProcessor {
             val b = c and 255
             (0.299 * r + 0.587 * g + 0.114 * b).toInt()
         }
-        val strength = detail.coerceIn(0f, 100f) / 100f
+        val styleFactor = when (subMode) {
+            "OUTER" -> 0.88f
+            "INNER" -> 1.12f
+            "SOFT" -> 0.68f
+            "DETAILED" -> 1.12f
+            "ROUGH" -> 0.82f
+            "8-BIT" -> 0.42f
+            "MANGA" -> 1.05f
+            else -> 1f
+        }
+        val strength = (detail * styleFactor).coerceIn(0f, 100f) / 100f
         val faceMask = if (mode in listOf("OUTLINE", "BLACK & WHITE", "SKETCH", "COMIC")) detectFaceMask(source) else BooleanArray(0)
         var working = gray
 
@@ -49,12 +62,21 @@ object ImageProcessor {
         when (mode) {
             "OUTLINE" -> {
                 val edges = edgeMap(working, width, height)
-                val threshold = (210f - strength * 165f).coerceIn(35f, 210f)
+                val baseThreshold = (210f - strength * 165f).coerceIn(35f, 210f)
+                val threshold = when (subMode) {
+                    "OUTER" -> (baseThreshold + 24f).coerceAtMost(235f)
+                    "INNER" -> (baseThreshold - 18f).coerceAtLeast(18f)
+                    else -> baseThreshold
+                }
                 for (i in output.indices) output[i] = opaqueGray(if (edges[i] > threshold) 0 else 255)
             }
             "BLACK & WHITE" -> {
-                val threshold = (190f - strength * 100f).coerceIn(45f, 210f)
-                for (i in working.indices) output[i] = opaqueGray(if (working[i] < threshold) 0 else 255)
+                if (subMode == "GRAYSCALE") {
+                    for (i in working.indices) output[i] = opaqueGray(working[i])
+                } else {
+                    val threshold = (190f - strength * 100f).coerceIn(45f, 210f)
+                    for (i in working.indices) output[i] = opaqueGray(if (working[i] < threshold) 0 else 255)
+                }
             }
             "SHADING" -> {
                 val contrasted = autoContrast(working)
@@ -76,7 +98,7 @@ object ImageProcessor {
             }
             "COMIC" -> {
                 val edges = edgeMap(working, width, height)
-                val levels = 3 + (strength * 2f).toInt()
+                val levels = if (subMode == "MANGA") 2 else 3 + (strength * 2f).toInt()
                 val step = 256 / levels
                 val threshold = 62f - strength * 22f
                 for (i in working.indices) {
@@ -85,7 +107,7 @@ object ImageProcessor {
                 }
             }
             "PIXEL ART" -> {
-                val block = (3 + ((1f - strength) * 9f).toInt()).coerceIn(3, 12)
+                val block = if (subMode == "8-BIT") 12 else (3 + ((1f - strength) * 9f).toInt()).coerceIn(3, 12)
                 val levels = 5
                 for (by in 0 until height step block) for (bx in 0 until width step block) {
                     var sum = 0

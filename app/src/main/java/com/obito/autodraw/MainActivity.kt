@@ -61,38 +61,32 @@ class MainActivity : ComponentActivity() {
 
 @Composable
 fun MatrixRain() {
-    val columns = 22
+    val columns = 15
     val progress = remember { List(columns) { Animatable(Random.nextFloat()) } }
-
     LaunchedEffect(Unit) {
-        progress.forEachIndexed { index, anim ->
-            launch { launchRain(anim, index) }
-        }
+        progress.forEachIndexed { index, anim -> launch { launchRain(anim, index) } }
     }
-
     Canvas(modifier = Modifier.fillMaxSize()) {
-        val paint = android.graphics.Paint().apply {
-            color = android.graphics.Color.rgb(0, 105, 45)
-            textSize = 27f
-            alpha = 110
+        val paint = android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG).apply {
+            color = android.graphics.Color.rgb(0, 210, 82)
+            textSize = 25f
+            alpha = 105
             typeface = android.graphics.Typeface.MONOSPACE
         }
-
+        val japanese = "アイウエオカキクケコサシスセソタチツテトナニヌネノうちはオビト"
+        val name = "OBITO UCHIHA"
         drawIntoCanvas { canvas ->
             val native = canvas.nativeCanvas
             val spacing = size.width / columns
             progress.forEachIndexed { index, anim ->
-                val x = index * spacing + 5f
+                val x = index * spacing + 4f
                 val startY = anim.value * size.height
-                for (i in 0..9) {
-                    val chars = "01アイウエオカキクケコ"
-                    val char = chars[Random(index * 31 + i * 7).nextInt(chars.length)]
-                    native.drawText(
-                        char.toString(),
-                        x,
-                        startY - i * 28f,
-                        paint
-                    )
+                val nameStream = index % 5 == 0
+                for (i in 0..12) {
+                    val char = if (nameStream && i < name.length) name[i].toString()
+                        else japanese[Random(index * 31 + i * 7).nextInt(japanese.length)].toString()
+                    paint.alpha = if (i == 0) 165 else (105 - i * 5).coerceAtLeast(30)
+                    native.drawText(char, x, startY - i * 27f, paint)
                 }
             }
         }
@@ -105,7 +99,7 @@ private suspend fun launchRain(anim: Animatable<Float, AnimationVector1D>, index
         anim.animateTo(
             1.3f,
             animationSpec = tween(
-                durationMillis = Random.nextInt(6500, 14000),
+                durationMillis = Random.nextInt(8000, 16000),
                 easing = LinearEasing
             )
         )

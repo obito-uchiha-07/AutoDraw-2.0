@@ -66,6 +66,26 @@ object ColorPalette {
 
     fun swatchAt(index: Int): Int? = if (isLoaded && index in 0 until SLOT_COUNT) swatches[index] else null
     fun indexOfColor(color: Int): Int = if (isLoaded) swatches.indexOf(color or (0xFF shl 24)) else -1
+
+    fun nearestColor(color: Int): Int {
+        check(isLoaded) { "Original 120-colour palette is not loaded" }
+        val r = Color.red(color)
+        val g = Color.green(color)
+        val b = Color.blue(color)
+        var best = swatches[0]
+        var bestDistance = Int.MAX_VALUE
+        for (candidate in swatches) {
+            val dr = r - Color.red(candidate)
+            val dg = g - Color.green(candidate)
+            val db = b - Color.blue(candidate)
+            val distance = dr * dr + dg * dg + db * db
+            if (distance < bestDistance) {
+                bestDistance = distance
+                best = candidate
+            }
+        }
+        return best
+    }
     fun hexAt(index: Int): String? = swatchAt(index)?.let { "#%06X".format(it and 0xFFFFFF) }
 
     private fun buildLookup(palette: IntArray): IntArray {

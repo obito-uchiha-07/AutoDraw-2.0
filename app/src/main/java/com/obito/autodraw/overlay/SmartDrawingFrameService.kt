@@ -5,6 +5,7 @@ import android.content.Intent
 import android.graphics.Canvas
 import android.graphics.Paint
 import android.graphics.PixelFormat
+import android.graphics.Typeface
 import android.os.IBinder
 import android.view.Gravity
 import android.view.MotionEvent
@@ -25,13 +26,13 @@ class SmartDrawingFrameService : Service() {
 
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
         when (intent?.action ?: ACTION_SHOW) {
-            ACTION_SHOW -> showFrame()
+            ACTION_SHOW, ACTION_TOGGLE -> showFrame()
             ACTION_HIDE -> frame?.visibility = View.GONE
-            ACTION_TOGGLE -> {
-                if (frame == null) showFrame()
-                else frame?.visibility = if (frame?.visibility == View.VISIBLE) View.GONE else View.VISIBLE
+            ACTION_STOP -> {
+                getSharedPreferences(PREFS, MODE_PRIVATE).edit().putBoolean("enabled", false).apply()
+                removeFrame()
+                stopSelf()
             }
-            ACTION_STOP -> { getSharedPreferences(PREFS, MODE_PRIVATE).edit().putBoolean("enabled", false).apply(); removeFrame(); stopSelf() }
         }
         return START_NOT_STICKY
     }
@@ -40,6 +41,7 @@ class SmartDrawingFrameService : Service() {
         val existing = frame
         if (existing != null) {
             existing.visibility = View.VISIBLE
+            getSharedPreferences(PREFS, MODE_PRIVATE).edit().putBoolean("enabled", true).apply()
             return
         }
         val prefs = getSharedPreferences(PREFS, MODE_PRIVATE)
@@ -73,10 +75,23 @@ class SmartDrawingFrameService : Service() {
     private inner class FrameView : View(this@SmartDrawingFrameService) {
         private val density = resources.displayMetrics.density
         private val borderPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-            color = 0xFF00FF66.toInt(); style = Paint.Style.STROKE; strokeWidth = 2.2f * density
+            color = 0xB800FF66.toInt()
+            style = Paint.Style.STROKE
+            strokeWidth = 2f * density
+        }
+        private val accentPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+            color = 0x6600FF66
+            style = Paint.Style.STROKE
+            strokeWidth = 1f * density
         }
         private val handlePaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-            color = 0xFF00FF66.toInt(); style = Paint.Style.FILL
+            color = 0xEE00FF66.toInt()
+            style = Paint.Style.FILL
+        }
+        private val namePaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+            color = 0xDD00FF66.toInt()
+            textSize = 11f * density
+            typeface = Typeface.create(Typeface.MONOSPACE, Typeface.BOLD)
         }
         private var downRawX = 0f
         private var downRawY = 0f
@@ -84,61 +99,61 @@ class SmartDrawingFrameService : Service() {
         private var startY = 0
         private var startW = 0
         private var startH = 0
-        private var leftEdge = false
-        private var topEdge = false
-        private var rightEdge = false
-        private var bottomEdge = false
+        private var resizing = false
 
         override fun onDraw(canvas: Canvas) {
             super.onDraw(canvas)
             val inset = 7f * density
-            canvas.drawRect(inset, inset, width - inset, height - inset, borderPaint)
-            val radius = 5f * density
-            val pts = arrayOf(
-                0f to 0f, width.toFloat() to 0f, 0f to height.toFloat(), width.toFloat() to height.toFloat(),
-                width / 2f to 0f, width / 2f to height.toFloat(), 0f to height / 2f, width.toFloat() to height / 2f
-            )
-            pts.forEach { canvas.drawCircle(it.first.coerceIn(inset, width - inset), it.second.coerceIn(inset, height - inset), radius, handlePaint) }
+            val right = width - inset
+            val bottom = height - inset
+            canvas.drawRect(inset, inset, right, bottom, borderPaint)
+            val tick = 18f * density
+            canvas.drawLine(inset, inset, inset + tick, inset, accentPaint)
+            canvas.drawLine(inset, inset, inset, inset + tick, accentPaint)
+            canvas.drawLine(right - tick, inset, right, inset, accentPaint)
+            canvas.drawLine(right, inset, right, inset + tick, accentPaint)
+            canvas.drawLine(inset, bottom - tick, inset, bottom, accentPaint)
+            canvas.drawLine(inset, bottom, inset + tick, bottom, accentPaint)
+            canvas.drawLine(right - tick, bottom, right, bottom, accentPaint)
+            canvas.drawLine(right, bottom - tick, right, bottom, accentPaint)
+            canvas.drawText("OBITO", right - namePaint.measureText("OBITO") - 13f * density, bottom - 12f * density, namePaint)
+            canvas.drawCircle(right, bottom, 7f * density, handlePaint)
         }
 
         override fun onTouchEvent(event: MotionEvent): Boolean {
             val lp = params ?: return false
-            val edge = 28f * density
+            val handle = 30f * density
             when (event.actionMasked) {
                 MotionEvent.ACTION_DOWN -> {
-                    downRawX = event.rawX; downRawY = event.rawY
-                    startX = lp.x; startY = lp.y; startW = lp.width; startH = lp.height
-                    leftEdge = event.x <= edge
-                    rightEdge = event.x >= width - edge
-                    topEdge = event.y <= edge
-                    bottomEdge = event.y >= height - edge
-                    if (!leftEdge && !rightEdge && !topEdge && !bottomEdge) {
-                        // Interior drag moves the entire frame.
-                    }
+                    downRawX = event.rawX
+                    downRawY = event.rawY
+                    startX = lp.x
+                    startY = lp.y
+                    startW = lp.width
+                    startH = lp.height
+                    resizing = event.x >= width - handle && event.y >= height - handle
                     return true
                 }
                 MotionEvent.ACTION_MOVE -> {
                     val dx = (event.rawX - downRawX).toInt()
                     val dy = (event.rawY - downRawY).toInt()
-                    val minSize = (120 * density).toInt()
-                    if (leftEdge) { lp.x = startX + dx; lp.width = max(minSize, startW - dx); if (lp.width == minSize) lp.x = startX + startW - minSize }
-                    else if (rightEdge) lp.width = max(minSize, startW + dx)
-                    else lp.x = startX + dx
-                    if (topEdge) { lp.y = startY + dy; lp.height = max(minSize, startH - dy); if (lp.height == minSize) lp.y = startY + startH - minSize }
-                    else if (bottomEdge) lp.height = max(minSize, startH + dy)
-                    else if (!leftEdge && !rightEdge) lp.y = startY + dy
                     val sw = resources.displayMetrics.widthPixels
                     val sh = resources.displayMetrics.heightPixels
-                    lp.width = min(lp.width, sw)
-                    lp.height = min(lp.height, sh)
-                    lp.x = lp.x.coerceIn(0, max(0, sw - lp.width))
-                    lp.y = lp.y.coerceIn(0, max(0, sh - lp.height))
+                    val minSize = (140 * density).toInt()
+                    if (resizing) {
+                        lp.width = (startW + dx).coerceIn(minSize, max(minSize, sw - startX))
+                        lp.height = (startH + dy).coerceIn(minSize, max(minSize, sh - startY))
+                    } else {
+                        lp.x = (startX + dx).coerceIn(0, max(0, sw - lp.width))
+                        lp.y = (startY + dy).coerceIn(0, max(0, sh - lp.height))
+                    }
                     runCatching { manager.updateViewLayout(this, lp) }
                     return true
                 }
                 MotionEvent.ACTION_UP, MotionEvent.ACTION_CANCEL -> {
                     getSharedPreferences(PREFS, MODE_PRIVATE).edit()
-                        .putInt("x", lp.x).putInt("y", lp.y).putInt("width", lp.width).putInt("height", lp.height).apply()
+                        .putInt("x", lp.x).putInt("y", lp.y)
+                        .putInt("width", lp.width).putInt("height", lp.height).apply()
                     return true
                 }
             }
@@ -146,7 +161,11 @@ class SmartDrawingFrameService : Service() {
         }
     }
 
-    override fun onDestroy() { removeFrame(); super.onDestroy() }
+    override fun onDestroy() {
+        removeFrame()
+        super.onDestroy()
+    }
+
     override fun onBind(intent: Intent?): IBinder? = null
 
     companion object {
@@ -154,6 +173,6 @@ class SmartDrawingFrameService : Service() {
         const val ACTION_HIDE = "com.obito.autodraw.FRAME_HIDE"
         const val ACTION_TOGGLE = "com.obito.autodraw.FRAME_TOGGLE"
         const val ACTION_STOP = "com.obito.autodraw.FRAME_STOP"
-        private const val PREFS = "vyrox_frame_bounds"
+        const val PREFS = "vyrox_frame_bounds"
     }
 }
