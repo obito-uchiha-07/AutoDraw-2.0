@@ -19,8 +19,8 @@ Target branch: `vyrox-integrated-dashboard`
 - [x] Persist frame bounds and map stroke-plan coordinates into the frame.
 - [x] Connect floating controller START/PAUSE/STOP and SHOW/HIDE FRAME actions to the shared session.
 - [ ] Add durable background/recovery state after process death and full runtime status reconciliation.
-- [ ] Integrate the user's exact 120-colour palette (12x10, original RGB/order). This requires the original palette image; do not generate substitute colours.
-- [ ] Implement colour-by-colour prompts, retry, skip and continue using the exact palette.
+- [x] Add in-app 12×10 palette image loader, exact RGB sampling, local persistence and exact-colour stroke ordering. User still must load the original palette image.
+- [x] Add colour-by-colour manual brush prompts with Continue, Retry and Skip controls. Requires exact palette loaded and user-selected brush in WePlay.
 - [ ] Test all seven modes, pause/resume, frame mapping and target-app behaviour on a physical device.
 - [ ] Produce and verify final APK.
 
