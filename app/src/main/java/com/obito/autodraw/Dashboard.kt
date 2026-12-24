@@ -34,12 +34,17 @@ import androidx.compose.ui.unit.sp
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.withContext
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
 
 private val Neon = Color(0xFF00D9FF)
 private val Cyan = Color(0xFF00D9FF)
 private val Background = Color(0xFF080B13)
 private val Panel = Color(0xEE05070B)
 private val Muted = Color(0xFF9AA6BA)
+
+// Prevent overlapping decode/process/plan jobs when the user changes image or style quickly.
+private val imagePipelineMutex = Mutex()
 
 private data class ModeTuning(val maxDimension: Int, val detail: Float, val description: String)
 private fun tuningFor(mode: String, profile: String = "BALANCED"): ModeTuning {
@@ -220,6 +225,7 @@ fun VyroxDashboard() {
         addEvent("Processing started · $mode · ${tuning.maxDimension}px profile")
         sessionMessage = "PROCESSING PREVIEW · $mode"
         val processedPair = withContext(Dispatchers.IO) {
+            imagePipelineMutex.withLock {
             runCatching {
                 val bounds = BitmapFactory.Options().apply { inJustDecodeBounds = true }
                 context.contentResolver.openInputStream(uri)?.use { BitmapFactory.decodeStream(it, null, bounds) }
@@ -239,13 +245,19 @@ fun VyroxDashboard() {
                     if (!bitmap.isRecycled) bitmap.recycle()
                 }
             }.getOrNull()
+            }
         }
         val result = processedPair
         if (imageUri == uri) {
             processedPreview = result
             VyroxDrawingSession.referenceBitmap = result
-            val generatedPlan = withContext(Dispatchers.Default) {
-                result?.let { VyroxStrokePlanner.build(it, preserveExactColors = mode == "COLOR") }
+            imagePipelineMutex.lock()
+            val generatedPlan = try {
+                withContext(Dispatchers.Default) {
+                    result?.let { VyroxStrokePlanner.build(it, preserveExactColors = mode == "COLOR") }
+                }
+            } finally {
+                imagePipelineMutex.unlock()
             }
             strokePlan = generatedPlan
             VyroxDrawingSession.setPlan(strokePlan, mode)
