@@ -43,6 +43,13 @@ private val CardBackground = Color(0xDD0B1510)
 private val MutedGreen = Color(0xFF75B88C)
 
 class MainActivity : ComponentActivity() {
+    override fun onResume() {
+        super.onResume()
+        // Prevent an active accessibility executor from drawing on the VYROX dashboard
+        // when the user returns from WePlay. Resume from the floating controller in WePlay.
+        if (VyroxDrawingSession.running && !VyroxDrawingSession.paused) VyroxDrawingSession.pause()
+    }
+
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         window.statusBarColor = android.graphics.Color.rgb(5, 8, 7)
