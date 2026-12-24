@@ -92,6 +92,7 @@ object VyroxStrokePlanner {
         var green = 0
         var blue = 0
         var count = 0
+        var firstColor = 0
         var points = ArrayList<Float>(12)
 
         fun appendPoint(x: Int, y: Int) {
@@ -106,7 +107,11 @@ object VyroxStrokePlanner {
         fun flush() {
             if (count == 0) return
             appendPoint(endX, endY)
-            val average = android.graphics.Color.rgb(red / count, green / count, blue / count)
+            // COLOR plans are already quantized to the user's loaded palette.
+            // Keep each run anchored to an actual source swatch instead of
+            // averaging neighbouring swatches into a third, unintended colour.
+            val average = if (preserveExactColors) firstColor else
+                android.graphics.Color.rgb(red / count, green / count, blue / count)
             val outColor = if (preserveExactColors && ColorPalette.isLoaded) {
                 ColorPalette.nearestColor(average)
             } else average
@@ -153,6 +158,7 @@ object VyroxStrokePlanner {
             }
 
             if (count == 0) {
+                firstColor = color
                 startX = x
                 startY = y
                 endX = x
