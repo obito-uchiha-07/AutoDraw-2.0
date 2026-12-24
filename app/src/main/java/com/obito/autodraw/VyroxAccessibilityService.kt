@@ -447,7 +447,7 @@ class VyroxAccessibilityService : AccessibilityService() {
         // COLOR remains one-at-a-time because its manual palette workflow changes swatches.
         val remaining = plan.strokes.size - VyroxDrawingSession.completed
         val batchSize = if (VyroxDrawingSession.mode == "COLOR") 1 else minOf(20, remaining)
-        val gestureDuration = 40L
+        val gestureDuration = 15L
         val builder = GestureDescription.Builder()
         for (index in 0 until batchSize) {
             val item = plan.strokes[VyroxDrawingSession.completed + index]
