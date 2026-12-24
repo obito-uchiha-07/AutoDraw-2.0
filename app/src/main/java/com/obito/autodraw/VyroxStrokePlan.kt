@@ -87,24 +87,55 @@ object VyroxStrokePlanner {
             flush()
         }
 
+        val tileSize = 32
         var lineIndex = 0
-        // x-y diagonals (down-right); only even offsets belong to this family.
-        for (d in -(targetHeight - 1)..(targetWidth - 1)) {
-            if (d % 2 != 0) continue
-            val points = ArrayList<Pair<Int, Int>>()
-            val yStart = maxOf(0, -d)
-            val yEnd = minOf(targetHeight - 1, targetWidth - 1 - d)
-            for (y in yStart..yEnd) points.add((y + d) to y)
-            addLine(points, lineIndex++ % 2 == 1)
-        }
-        // x+y diagonals (down-left); only odd offsets fill the remaining pixels.
-        for (sum in 0..(targetWidth + targetHeight - 2)) {
-            if (sum % 2 == 0) continue
-            val points = ArrayList<Pair<Int, Int>>()
-            val yStart = maxOf(0, sum - (targetWidth - 1))
-            val yEnd = minOf(targetHeight - 1, sum)
-            for (y in yStart..yEnd) points.add((sum - y) to y)
-            addLine(points, lineIndex++ % 2 == 1)
+        val tilesX = (targetWidth + tileSize - 1) / tileSize
+        val tilesY = (targetHeight + tileSize - 1) / tileSize
+        // Each tile is fully covered once, with its own traversal direction.
+        // Adjacent tiles rotate through horizontal, vertical, down-right and
+        // down-left paths, avoiding a single global top-to-bottom scan.
+        for (ty in 0 until tilesY) {
+            val tileXs = if (ty % 2 == 0) 0 until tilesX else (tilesX - 1 downTo 0)
+            for (tx in tileXs) {
+                val x0 = tx * tileSize
+                val xEnd = minOf(targetWidth, x0 + tileSize)
+                val y0 = ty * tileSize
+                val yEnd = minOf(targetHeight, y0 + tileSize)
+                val tileW = xEnd - x0
+                val tileH = yEnd - y0
+                when ((tx + ty) % 4) {
+                    0 -> { // left-right / right-left horizontal passes
+                        for (y in y0 until yEnd) {
+                            val points = (x0 until xEnd).map { it to y }
+                            addLine(points, lineIndex++ % 2 == 1)
+                        }
+                    }
+                    1 -> { // top-bottom / bottom-top vertical passes
+                        for (x in x0 until xEnd) {
+                            val points = (y0 until yEnd).map { x to it }
+                            addLine(points, lineIndex++ % 2 == 1)
+                        }
+                    }
+                    2 -> { // diagonal down-right passes
+                        for (d in -(tileH - 1)..(tileW - 1)) {
+                            val points = ArrayList<Pair<Int, Int>>()
+                            val localYStart = maxOf(0, -d)
+                            val localYEnd = minOf(tileH - 1, tileW - 1 - d)
+                            for (ly in localYStart..localYEnd) points.add((x0 + ly + d) to (y0 + ly))
+                            addLine(points, lineIndex++ % 2 == 1)
+                        }
+                    }
+                    else -> { // diagonal down-left passes
+                        for (sum in 0..(tileW + tileH - 2)) {
+                            val points = ArrayList<Pair<Int, Int>>()
+                            val localYStart = maxOf(0, sum - (tileW - 1))
+                            val localYEnd = minOf(tileH - 1, sum)
+                            for (ly in localYStart..localYEnd) points.add((x0 + sum - ly) to (y0 + ly))
+                            addLine(points, lineIndex++ % 2 == 1)
+                        }
+                    }
+                }
+            }
         }
         return VyroxStrokePlan(targetWidth, targetHeight, result)
     }
