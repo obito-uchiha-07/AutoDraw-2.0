@@ -206,12 +206,87 @@ class VyroxFloatingService : Service() {
                 VyroxDrawingSession.paused -> VyroxDrawingSession.resume()
                 else -> VyroxDrawingSession.start()
             }
-            toggle.text = if (VyroxDrawingSession.running && !VyroxDrawingSession.paused) "PAUSE" else if (VyroxDrawingSession.completed > 0) "RESUME" else "START"
+            toggle.text = if (VyroxDrawingSession.awaitingColor) "SELECT COLOUR" else if (VyroxDrawingSession.running && !VyroxDrawingSession.paused) "PAUSE" else if (VyroxDrawingSession.completed > 0) "RESUME" else "START"
             stats.text = progressText()
         }
         controls.addView(toggle, LinearLayout.LayoutParams(-1, dp(46)))
         panel.addView(controls, LinearLayout.LayoutParams(-1, dp(52)))
         panel.addView(stats, LinearLayout.LayoutParams(-1, dp(24)))
+
+        // Colour-only manual palette prompt. The target app's own swatch must
+        // still be tapped by the user; this popup identifies the matching cell.
+        val colourPrompt = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            visibility = if (VyroxDrawingSession.awaitingColor) View.VISIBLE else View.GONE
+            setPadding(dp(4), dp(3), dp(4), dp(3))
+        }
+        val colourHeader = LinearLayout(this).apply {
+            orientation = LinearLayout.HORIZONTAL
+            gravity = Gravity.CENTER_VERTICAL
+        }
+        val colourIndex = VyroxDrawingSession.requiredColorIndex
+        val swatch = TextView(this).apply {
+            text = "   "
+            background = GradientDrawable().apply {
+                setColor(ColorPalette.swatchAt(colourIndex) ?: Color.BLACK)
+                cornerRadius = dp(2).toFloat()
+                setStroke(dp(2), Color.WHITE)
+            }
+        }
+        colourHeader.addView(swatch, LinearLayout.LayoutParams(dp(32), dp(28)))
+        val colourName = label(
+            if (colourIndex >= 0) "${ColorPalette.slotLabel(colourIndex)}  ${ColorPalette.hexAt(colourIndex) ?: ""}"
+            else "WAITING FOR COLOUR", 9f
+        )
+        colourHeader.addView(colourName, LinearLayout.LayoutParams(0, dp(30), 1f))
+        val showPalette = controlButton("SHOW COLOUR")
+        colourHeader.addView(showPalette, LinearLayout.LayoutParams(dp(104), dp(32)))
+        colourPrompt.addView(colourHeader)
+        val paletteGrid = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            visibility = View.GONE
+            setPadding(0, dp(4), 0, dp(2))
+        }
+        for (row in 0 until 10) {
+            val swatchRow = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL }
+            for (col in 0 until 12) {
+                val index = 1 + row * 12 + col
+                val cell = View(this).apply {
+                    background = GradientDrawable().apply {
+                        setColor(ColorPalette.swatchAt(index) ?: Color.DKGRAY)
+                        cornerRadius = dp(1).toFloat()
+                        setStroke(dp(if (index == colourIndex) 3 else 1), if (index == colourIndex) Color.WHITE else 0x66000000)
+                    }
+                    contentDescription = "Palette slot $index"
+                    setOnClickListener { paletteGrid.visibility = View.GONE }
+                }
+                swatchRow.addView(cell, LinearLayout.LayoutParams(0, dp(10), 1f).apply {
+                    setMargins(dp(1), dp(1), dp(1), dp(1))
+                })
+            }
+            paletteGrid.addView(swatchRow, LinearLayout.LayoutParams(-1, dp(12)))
+        }
+        colourPrompt.addView(paletteGrid)
+        showPalette.setOnClickListener {
+            paletteGrid.visibility = if (paletteGrid.visibility == View.VISIBLE) View.GONE else View.VISIBLE
+            val lp = params
+            if (lp != null) {
+                lp.height = if (paletteGrid.visibility == View.VISIBLE) dp(286) else dp(164)
+                runCatching { wm.updateViewLayout(panel, lp) }
+            }
+        }
+        val continueColour = controlButton("CONTINUE DRAWING")
+        continueColour.setOnClickListener {
+            VyroxDrawingSession.resume()
+            paletteGrid.visibility = View.GONE
+            val lp = params
+            if (lp != null) { lp.height = dp(164); runCatching { wm.updateViewLayout(panel, lp) } }
+            toggle.text = if (VyroxDrawingSession.running && !VyroxDrawingSession.paused) "PAUSE" else "RESUME"
+            stats.text = progressText()
+        }
+        colourPrompt.addView(continueColour, LinearLayout.LayoutParams(-1, dp(34)))
+        panel.addView(colourPrompt, LinearLayout.LayoutParams(-1, -2))
+
         val refresh = android.os.Handler(android.os.Looper.getMainLooper())
         val refreshTask = object : Runnable {
             override fun run() {
@@ -252,7 +327,7 @@ class VyroxFloatingService : Service() {
         }
 
         val w = prefs.getInt("panel_width", dp(210))
-        val h = prefs.getInt("panel_height", dp(164)).coerceAtLeast(dp(150))
+        val h = prefs.getInt("panel_height", dp(164)).coerceAtLeast(dp(164))
         addOverlay(panel, w, h, header)
         header.setOnTouchListener { _, event ->
             val lp = params ?: return@setOnTouchListener false
