@@ -438,25 +438,20 @@ class VyroxAccessibilityService : AccessibilityService() {
         val contentH = plan.height * scale
         val offsetX = frameX + (frameW - contentW) / 2f
         val offsetY = frameY + (frameH - contentH) / 2f
-        // Batch monochrome strokes into one Accessibility gesture. Each contour
-        // starts with moveTo so the target does not receive artificial connector
-        // lines between separate image strokes. COLOR stays one-at-a-time because
-        // its manual palette workflow requires a brush change between swatches.
-        val remaining = plan.strokes.size - VyroxDrawingSession.completed
-        // Android limits one accessibility gesture to 20 independent strokes.
-        // Send a legal parallel batch instead of putting many moveTo contours
-        // into one Path (which can be rejected as a multi-contour stroke).
-        val batchSize = if (VyroxDrawingSession.mode == "COLOR") 1 else minOf(20, remaining)
-        val gestureDuration = 40L
-        val builder = GestureDescription.Builder()
-        for (index in 0 until batchSize) {
-            val item = plan.strokes[VyroxDrawingSession.completed + index]
-            val path = Path().apply {
-                moveTo(offsetX + item.x1 * contentW, offsetY + item.y * contentH)
-                lineTo(offsetX + item.x2 * contentW, offsetY + item.y2 * contentH)
-            }
-            builder.addStroke(GestureDescription.StrokeDescription(path, 0, gestureDuration))
+        // Send exactly one finger stroke per accessibility gesture.
+        // Simultaneous strokes are interpreted as multi-touch by many drawing apps
+        // (often a pinch/palm gesture), so a legal 20-stroke Android batch can still
+        // produce no ink at all. Sequential dispatch is compatible with ordinary
+        // single-pointer drawing surfaces and advances only after Android confirms it.
+        val batchSize = 1
+        val gestureDuration = 45L
+        val item = stroke
+        val path = Path().apply {
+            moveTo(offsetX + item.x1 * contentW, offsetY + item.y * contentH)
+            lineTo(offsetX + item.x2 * contentW, offsetY + item.y2 * contentH)
         }
+        val builder = GestureDescription.Builder()
+        builder.addStroke(GestureDescription.StrokeDescription(path, 0, gestureDuration))
         val gesture = builder.build()
         val planGeneration = VyroxDrawingSession.generation
         VyroxDrawingSession.inFlight = true
