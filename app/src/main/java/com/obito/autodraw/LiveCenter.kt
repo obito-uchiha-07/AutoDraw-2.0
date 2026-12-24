@@ -18,7 +18,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 
-private val LiveNeon = Color(0xFFA56BFF)
+private val LiveNeon = Color(0xFF00D9FF)
 private val LiveCyan = Color(0xFF00D9FF)
 private val LiveMuted = Color(0xFF9AA6BA)
 
@@ -34,7 +34,7 @@ fun VyroxLiveCenter(
     val visibleCompleted = if (actualExecution) VyroxDrawingSession.completed else completedStrokes
     Column(
         Modifier.fillMaxWidth()
-            .background(Color(0xEE111827), RoundedCornerShape(14.dp))
+            .background(Color(0xEE05070B), RoundedCornerShape(14.dp))
             .border(1.dp, LiveNeon.copy(alpha = .3f), RoundedCornerShape(14.dp))
             .padding(13.dp),
         verticalArrangement = Arrangement.spacedBy(10.dp)
