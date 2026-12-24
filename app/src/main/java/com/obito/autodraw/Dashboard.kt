@@ -279,11 +279,7 @@ fun VyroxDashboard() {
                                     Text("${ColorPalette.hexAt(required)} · Select this brush in WePlay, then continue.", color = Muted, fontSize = 9.sp)
                                 }
                             }
-                            Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                                SmallButton("CONTINUE") { VyroxDrawingSession.resume() }
-                                SmallButton("RETRY") { VyroxDrawingSession.retryCurrentColor() }
-                                SmallButton("SKIP") { VyroxDrawingSession.skipCurrentColor() }
-                            }
+                            Text("Keep WePlay open and use CONTINUE / RETRY / SKIP on the floating controller so gestures go to the correct app.", color = Muted, fontSize = 9.sp)
                         } else {
                             Text("To draw in WePlay, open WePlay and press START on the floating controller. Colour prompts will appear there.", color = Muted, fontSize = 9.sp)
                         }
