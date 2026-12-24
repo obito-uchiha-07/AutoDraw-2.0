@@ -59,9 +59,9 @@ class VyroxFloatingService : Service() {
     }
 
     private fun panelBackground() = GradientDrawable().apply {
-        setColor(Color.rgb(8, 11, 19))
+        colors = intArrayOf(Color.rgb(20, 17, 34), Color.rgb(8, 11, 19))
         cornerRadius = dp(18).toFloat()
-        setStroke(dp(2), neon)
+        setStroke(dp(1), neon)
     }
 
     private fun buttonBackground(pressed: Boolean = false) = GradientDrawable().apply {
@@ -84,8 +84,8 @@ class VyroxFloatingService : Service() {
         val screenH = resources.displayMetrics.heightPixels
         val w = width.coerceAtMost(screenW)
         val h = height.coerceAtMost(screenH)
-        val x = prefs.getInt("x", dp(24)).coerceAtLeast(0)
-        val y = prefs.getInt("y", dp(180)).coerceAtLeast(0)
+        val x = prefs.getInt("x", dp(24)).coerceIn(0, max(0, screenW - w))
+        val y = prefs.getInt("y", dp(180)).coerceIn(0, max(0, screenH - h))
         val lp = WindowManager.LayoutParams(
             w, h, type,
             WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE or WindowManager.LayoutParams.FLAG_LAYOUT_IN_SCREEN,
@@ -137,7 +137,7 @@ class VyroxFloatingService : Service() {
         removeCurrent()
         expanded = false
         val bubble = TextView(this).apply {
-            text = "V"
+            text = "O"
             textSize = 19f
             setTextColor(neon)
             gravity = Gravity.CENTER
