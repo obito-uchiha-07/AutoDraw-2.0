@@ -2,6 +2,7 @@ package com.obito.autodraw
 
 import android.accessibilityservice.AccessibilityService
 import android.accessibilityservice.GestureDescription
+import android.content.Intent
 import android.graphics.Path
 import android.view.accessibility.AccessibilityEvent
 import android.graphics.PixelFormat
@@ -54,6 +55,7 @@ object VyroxDrawingSession {
         running = true
         paused = false
         status = "DRAWING · STARTED"
+        connected.hideFrameOverlay()
         connected.dispatchNextStroke()
         return true
     }
@@ -62,6 +64,7 @@ object VyroxDrawingSession {
         if (running) {
             paused = true
             status = "DRAWING PAUSED · $completed COMPLETED"
+            service?.showFrameOverlay()
         }
     }
 
@@ -74,6 +77,7 @@ object VyroxDrawingSession {
         running = true
         paused = false
         status = "DRAWING RESUMED"
+        service?.hideFrameOverlay()
         service?.dispatchNextStroke()
     }
 
@@ -81,6 +85,7 @@ object VyroxDrawingSession {
         running = false
         paused = false
         status = "DRAWING STOPPED · $completed COMPLETED"
+        service?.showFrameOverlay()
     }
 
     internal fun strokeCompleted() {
@@ -90,6 +95,7 @@ object VyroxDrawingSession {
             running = false
             paused = false
             status = "DRAWING COMPLETE · $total STROKES"
+            service?.showFrameOverlay()
         }
     }
 }
@@ -105,6 +111,14 @@ class VyroxAccessibilityService : AccessibilityService() {
 
     override fun onInterrupt() {
         VyroxDrawingSession.stop()
+    }
+
+    internal fun hideFrameOverlay() {
+        startService(Intent(this, SmartDrawingFrameService::class.java).setAction(SmartDrawingFrameService.ACTION_HIDE))
+    }
+
+    internal fun showFrameOverlay() {
+        startService(Intent(this, SmartDrawingFrameService::class.java).setAction(SmartDrawingFrameService.ACTION_SHOW))
     }
 
     fun dispatchNextStroke() {
