@@ -11,6 +11,7 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Path
 import kotlin.math.max
+import kotlin.math.sqrt
 
 /**
  * A drawing stroke may be a polyline. The point list is normalized to [0,1]
@@ -40,15 +41,20 @@ data class VyroxStrokePlan(
  * Collinear points are removed: only stroke starts, turns and ends are stored.
  */
 object VyroxStrokePlanner {
-    private const val MAX_PLAN_WIDTH = 512
-    private const val MAX_PLAN_HEIGHT = 768
+    private const val MAX_PLAN_WIDTH = 384
+    private const val MAX_PLAN_HEIGHT = 576
+    private const val MAX_PLAN_PIXELS = 100_000
 
     fun build(bitmap: Bitmap, preserveExactColors: Boolean = false): VyroxStrokePlan {
         require(bitmap.width > 0 && bitmap.height > 0) { "Image is empty" }
+        val pixelScale = sqrt(
+            MAX_PLAN_PIXELS.toFloat() / (bitmap.width.toLong() * bitmap.height.toLong()).coerceAtLeast(1L)
+        )
         val scale = minOf(
             1f,
             MAX_PLAN_WIDTH.toFloat() / bitmap.width.coerceAtLeast(1),
-            MAX_PLAN_HEIGHT.toFloat() / bitmap.height.coerceAtLeast(1)
+            MAX_PLAN_HEIGHT.toFloat() / bitmap.height.coerceAtLeast(1),
+            pixelScale
         )
         val targetWidth = max(1, (bitmap.width * scale).toInt())
         val targetHeight = max(1, (bitmap.height * scale).toInt())
@@ -90,7 +96,9 @@ object VyroxStrokePlanner {
             val outColor = if (preserveExactColors && ColorPalette.isLoaded) {
                 ColorPalette.nearestColor(average)
             } else average
-            val path = points.toFloatArray()
+            // Straight and single-pixel runs use the compact x/y fields;
+            // allocate a polyline array only when the stroke contains real turns.
+            val path = if (points.size > 4) points.toFloatArray() else floatArrayOf()
             result.add(
                 VyroxStroke(
                     startX.toFloat() / targetWidth,

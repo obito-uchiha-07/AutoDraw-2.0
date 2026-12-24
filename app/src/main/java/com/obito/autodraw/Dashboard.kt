@@ -43,13 +43,15 @@ private val Muted = Color(0xFF9AA6BA)
 
 private data class ModeTuning(val maxDimension: Int, val detail: Float, val description: String)
 private fun tuningFor(mode: String, profile: String = "BALANCED"): ModeTuning {
+    // Bound decode and processing memory on mid-range phones. The source is
+    // downsampled before allocating the processor's multiple per-pixel buffers.
     val base = when (mode) {
-        "OUTLINE" -> ModeTuning(1536, 82f, "Fine edge tracing · preserved contours")
-        "COLOR" -> ModeTuning(1280, 72f, "Exact 120-swatch palette mapping")
-        "SHADING" -> ModeTuning(1280, 68f, "Smooth tonal transitions")
-        "BLACK & WHITE" -> ModeTuning(1536, 76f, "Clean threshold separation")
-        "SKETCH" -> ModeTuning(1280, 64f, "Pencil-like line extraction")
-        "COMIC" -> ModeTuning(1280, 78f, "Bold contours · simplified tones")
+        "OUTLINE" -> ModeTuning(1024, 82f, "Fine edge tracing · preserved contours")
+        "COLOR" -> ModeTuning(1024, 72f, "Exact 120-swatch palette mapping")
+        "SHADING" -> ModeTuning(1024, 68f, "Smooth tonal transitions")
+        "BLACK & WHITE" -> ModeTuning(1024, 76f, "Clean threshold separation")
+        "SKETCH" -> ModeTuning(1024, 64f, "Pencil-like line extraction")
+        "COMIC" -> ModeTuning(1024, 78f, "Bold contours · simplified tones")
         else -> ModeTuning(1024, 70f, "Pixel art")
     }
     // Profiles affect gesture pacing only; source resolution and detail stay
