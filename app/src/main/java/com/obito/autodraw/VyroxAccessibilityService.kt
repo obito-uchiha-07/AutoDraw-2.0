@@ -390,9 +390,6 @@ class VyroxAccessibilityService : AccessibilityService() {
     internal fun persistSessionProgress() {
         VyroxDrawingSession.persistProgress(this)
         val total = VyroxDrawingSession.plan?.strokes?.size ?: 0
-        VyroxDrawingHistory.updateLatestProgress(
-            this, VyroxDrawingSession.completed, total, VyroxDrawingSession.status
-        )
     }
 
     internal fun hideFrameOverlay() {
