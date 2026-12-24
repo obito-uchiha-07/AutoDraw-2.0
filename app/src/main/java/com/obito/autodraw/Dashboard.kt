@@ -91,6 +91,7 @@ fun VyroxDashboard() {
     var mode by remember { mutableStateOf("OUTLINE") }
     var subMode by remember { mutableStateOf(defaultSubMode("OUTLINE")) }
     var performanceProfile by remember { mutableStateOf("BALANCED") }
+    var drawingPoint by remember { mutableIntStateOf(context.getSharedPreferences("vyrox_session", android.content.Context.MODE_PRIVATE).getInt("drawing_point", 1).coerceIn(1, 2)) }
     var accessibilityEnabled by remember { mutableStateOf(isVyroxAccessibilityEnabled(context)) }
     var paletteUri by remember { mutableStateOf<Uri?>(null) }
     var paletteMessage by remember { mutableStateOf("PALETTE NOT LOADED · SELECT ORIGINAL 12×10 IMAGE") }
@@ -346,6 +347,19 @@ fun VyroxDashboard() {
                                         color = Muted, fontSize = 9.sp)
                                     if (!ColorPalette.isLoaded) NeonButton("LOAD ORIGINAL PALETTE") { palettePicker.launch("image/*") }
                                 }
+                            }
+                            PanelCard("DRAWING POINT", "MATCH THIS SIZE WITH THE TARGET APP BRUSH BEFORE STARTING") {
+                                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                                    ModeChip("POINT 1 · THIN", drawingPoint == 1, Modifier.weight(1f)) {
+                                        drawingPoint = 1
+                                        context.getSharedPreferences("vyrox_session", android.content.Context.MODE_PRIVATE).edit().putInt("drawing_point", 1).apply()
+                                    }
+                                    ModeChip("POINT 2 · THICK", drawingPoint == 2, Modifier.weight(1f)) {
+                                        drawingPoint = 2
+                                        context.getSharedPreferences("vyrox_session", android.content.Context.MODE_PRIVATE).edit().putInt("drawing_point", 2).apply()
+                                    }
+                                }
+                                Text("Selected point $drawingPoint. Choose the same brush point in the drawing app; VYROX cannot change the other app's brush automatically.", color = Muted, fontSize = 9.sp)
                             }
                             PanelCard("LIVE MIRROR", "PREVIEW AND LIVE STROKE POSITION") {
                                 VyroxLiveCenter(
