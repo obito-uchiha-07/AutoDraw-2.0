@@ -21,6 +21,7 @@ data class VyroxImageDiagnostics(
 )
 
 object VyroxSmartOptimizer {
+    // Small regions preserve local detail while allowing non-linear traversal.
     private const val TILE = 32
 
     fun order(
