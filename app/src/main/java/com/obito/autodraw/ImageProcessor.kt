@@ -244,8 +244,10 @@ object ImageProcessor {
     private fun detectFaceMask(source: Bitmap): BooleanArray {
         val width = source.width
         val height = source.height
-        val mask = BooleanArray(width * height)
         return try {
+            // Allocate inside the guarded block: the allocation itself can fail
+            // on memory-constrained devices before ML Kit is even started.
+            val mask = BooleanArray(width * height)
             val options = FaceDetectorOptions.Builder()
                 .setPerformanceMode(FaceDetectorOptions.PERFORMANCE_MODE_FAST)
                 .setLandmarkMode(FaceDetectorOptions.LANDMARK_MODE_NONE)
@@ -270,11 +272,9 @@ object ImageProcessor {
             }
             mask
         } catch (_: OutOfMemoryError) {
-            // Keep the already allocated empty mask; never allocate a second
-            // full-image mask while handling a memory-pressure failure.
-            mask
+            BooleanArray(0)
         } catch (_: Exception) {
-            mask
+            BooleanArray(0)
         }
     }
 

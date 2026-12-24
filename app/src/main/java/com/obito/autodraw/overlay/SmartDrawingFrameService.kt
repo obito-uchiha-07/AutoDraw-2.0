@@ -2,6 +2,7 @@ package com.obito.autodraw.overlay
 
 import android.app.Service
 import android.content.Intent
+import android.content.res.Configuration
 import android.graphics.Canvas
 import android.graphics.Paint
 import android.graphics.PixelFormat
@@ -249,6 +250,44 @@ class SmartDrawingFrameService : Service() {
             }
             return true
         }
+    }
+
+    private fun syncGripPositions() {
+        val frameParams = params ?: return
+        val size = (34f * resources.displayMetrics.density).toInt()
+        val moveParams = moveHandle?.layoutParams as? WindowManager.LayoutParams
+        moveParams?.let {
+            it.x = frameParams.x
+            it.y = frameParams.y
+            moveHandle?.let { view -> runCatching { manager.updateViewLayout(view, it) } }
+        }
+        val resizeParams = resizeHandle?.layoutParams as? WindowManager.LayoutParams
+        resizeParams?.let {
+            it.x = frameParams.x + frameParams.width - size
+            it.y = frameParams.y + frameParams.height - size
+            resizeHandle?.let { view -> runCatching { manager.updateViewLayout(view, it) } }
+        }
+    }
+
+    override fun onConfigurationChanged(newConfig: Configuration) {
+        super.onConfigurationChanged(newConfig)
+        val frameParams = params ?: return
+        val metrics = resources.displayMetrics
+        val screenW = metrics.widthPixels.coerceAtLeast(1)
+        val screenH = metrics.heightPixels.coerceAtLeast(1)
+        val requestedMin = (140f * metrics.density).toInt()
+        val minW = requestedMin.coerceAtMost(screenW).coerceAtLeast(1)
+        val minH = requestedMin.coerceAtMost(screenH).coerceAtLeast(1)
+        frameParams.width = frameParams.width.coerceIn(minW, screenW)
+        frameParams.height = frameParams.height.coerceIn(minH, screenH)
+        frameParams.x = frameParams.x.coerceIn(0, (screenW - frameParams.width).coerceAtLeast(0))
+        frameParams.y = frameParams.y.coerceIn(0, (screenH - frameParams.height).coerceAtLeast(0))
+        frame?.let { runCatching { manager.updateViewLayout(it, frameParams) } }
+        syncGripPositions()
+        getSharedPreferences(PREFS, MODE_PRIVATE).edit()
+            .putInt("x", frameParams.x).putInt("y", frameParams.y)
+            .putInt("width", frameParams.width).putInt("height", frameParams.height).apply()
+        frame?.invalidate()
     }
 
     override fun onDestroy() {

@@ -4,6 +4,7 @@ import android.graphics.Bitmap
 import android.app.ActivityManager
 import android.graphics.BitmapFactory
 import android.graphics.Matrix
+import android.graphics.ImageDecoder
 import androidx.exifinterface.media.ExifInterface
 import android.content.Intent
 import android.provider.Settings
@@ -109,6 +110,32 @@ private fun applyExifOrientation(context: android.content.Context, uri: Uri, bit
     return runCatching {
         Bitmap.createBitmap(bitmap, 0, 0, bitmap.width, bitmap.height, matrix, true)
     }.getOrDefault(bitmap)
+}
+
+private fun decodeWorkingBitmap(
+    context: android.content.Context,
+    uri: Uri,
+    sample: Int,
+    targetWidth: Int,
+    targetHeight: Int
+): Bitmap {
+    val bitmapFactoryResult = context.contentResolver.openInputStream(uri)?.use { input ->
+        BitmapFactory.decodeStream(input, null, BitmapFactory.Options().apply {
+            inSampleSize = sample.coerceAtLeast(1)
+            inPreferredConfig = Bitmap.Config.ARGB_8888
+        })
+    }
+    if (bitmapFactoryResult != null) {
+        return applyExifOrientation(context, uri, bitmapFactoryResult)
+    }
+
+    // ImageDecoder is the platform fallback for modern formats such as HEIF/HEIC.
+    // Android applies EXIF orientation during ImageDecoder decoding.
+    return ImageDecoder.decodeBitmap(ImageDecoder.createSource(context.contentResolver, uri)) { decoder, _, _ ->
+        decoder.allocator = ImageDecoder.ALLOCATOR_SOFTWARE
+        decoder.memorySizePolicy = ImageDecoder.MEMORY_POLICY_LOW_RAM
+        decoder.setTargetSize(targetWidth.coerceAtLeast(1), targetHeight.coerceAtLeast(1))
+    }
 }
 
 private fun defaultSubMode(mode: String) = when (mode) {
@@ -289,17 +316,13 @@ fun VyroxDashboard() {
                         if (processed == null) {
                             var decoded: Bitmap? = null
                             try {
-                                val options = BitmapFactory.Options().apply {
-                                    inSampleSize = sample.coerceAtLeast(1)
-                                    inPreferredConfig = Bitmap.Config.ARGB_8888
-                                }
-                                val sourceBitmap = context.contentResolver.openInputStream(uri)?.use {
-                                    BitmapFactory.decodeStream(it, null, options)
-                                } ?: error("Could not decode image")
-                                val orientedBitmap = applyExifOrientation(context, uri, sourceBitmap)
-                                decoded = orientedBitmap
-                                if (orientedBitmap !== sourceBitmap && !sourceBitmap.isRecycled) sourceBitmap.recycle()
-                                processed = ImageProcessor.process(orientedBitmap, mode, tuning.detail, subMode)
+                                val targetWidth = (bounds.outWidth / sample).coerceAtLeast(1)
+                                val targetHeight = (bounds.outHeight / sample).coerceAtLeast(1)
+                                val workingBitmap = decodeWorkingBitmap(
+                                    context, uri, sample, targetWidth, targetHeight
+                                )
+                                decoded = workingBitmap
+                                processed = ImageProcessor.process(workingBitmap, mode, tuning.detail, subMode)
                                 processingContext.ensureActive()
                             } catch (memory: OutOfMemoryError) {
                                 lastOutOfMemory = memory
