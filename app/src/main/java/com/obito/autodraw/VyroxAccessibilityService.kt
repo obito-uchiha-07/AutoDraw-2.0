@@ -294,12 +294,14 @@ object VyroxDrawingSession {
         service?.persistSessionProgress()
     }
 
-    internal fun strokeCompleted() {
+    internal fun strokeCompleted() = strokeBatchCompleted(1)
+
+    internal fun strokeBatchCompleted(batchSize: Int) {
         if (!running) {
             service?.showFrameOverlay()
             return
         }
-        completed += 1
+        completed = (completed + batchSize.coerceAtLeast(1)).coerceAtMost(plan?.strokes?.size ?: completed)
         val total = plan?.strokes?.size ?: 0
         val activeNow = activeElapsedMs + if (lastResumeAtMs > 0L) (SystemClock.elapsedRealtime() - lastResumeAtMs).coerceAtLeast(0L) else 0L
         if (completed > 0 && total >= completed) {
@@ -427,11 +429,19 @@ class VyroxAccessibilityService : AccessibilityService() {
         val contentH = plan.height * scale
         val offsetX = frameX + (frameW - contentW) / 2f
         val offsetY = frameY + (frameH - contentH) / 2f
-        val path = Path().apply {
-            moveTo(offsetX + stroke.x1 * contentW, offsetY + stroke.y * contentH)
-            lineTo(offsetX + stroke.x2 * contentW, offsetY + stroke.y * contentH)
+        // Batch monochrome strokes into one Accessibility gesture. Each contour
+        // starts with moveTo so the target does not receive artificial connector
+        // lines between separate image strokes. COLOR stays one-at-a-time because
+        // its manual palette workflow requires a brush change between swatches.
+        val remaining = plan.strokes.size - VyroxDrawingSession.completed
+        val batchSize = if (VyroxDrawingSession.mode == "COLOR") 1 else minOf(100, remaining)
+        val path = Path()
+        for (index in 0 until batchSize) {
+            val item = plan.strokes[VyroxDrawingSession.completed + index]
+            path.moveTo(offsetX + item.x1 * contentW, offsetY + item.y * contentH)
+            path.lineTo(offsetX + item.x2 * contentW, offsetY + item.y * contentH)
         }
-        val gestureDuration = 28L
+        val gestureDuration = if (batchSize == 1) 28L else 200L
         val gesture = GestureDescription.Builder()
             .addStroke(GestureDescription.StrokeDescription(path, 0, gestureDuration))
             .build()
@@ -449,7 +459,7 @@ class VyroxAccessibilityService : AccessibilityService() {
                     VyroxDrawingSession.service?.showFrameOverlay()
                     return
                 }
-                VyroxDrawingSession.strokeCompleted()
+                VyroxDrawingSession.strokeBatchCompleted(batchSize)
                 dispatchNextStroke()
             }
 
