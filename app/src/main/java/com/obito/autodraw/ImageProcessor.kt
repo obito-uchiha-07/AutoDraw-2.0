@@ -194,7 +194,7 @@ object ImageProcessor {
             val rgb565 = scaled.copy(Bitmap.Config.RGB_565, false)
             if (scaled !== source) scaled.recycle()
             val detector = FaceDetector(detectW, detectH, 8)
-            val faces = Array(8) { FaceDetector.Face() }
+            val faces = Array(8) { detector.Face() }
             val found = detector.findFaces(rgb565, faces)
             rgb565.recycle()
             val scaleX = width.toFloat() / detectW
