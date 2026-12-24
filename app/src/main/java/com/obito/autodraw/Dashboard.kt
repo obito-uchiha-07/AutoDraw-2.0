@@ -184,6 +184,10 @@ fun VyroxDashboard() {
         }
     }
 
+    LaunchedEffect(VyroxDrawingSession.completed, VyroxDrawingSession.status) {
+        historyEntries = VyroxDrawingHistory.recent(context)
+    }
+
     LaunchedEffect(VyroxDrawingSession.status) {
         if (strokePlan == null && VyroxDrawingSession.plan != null) {
             strokePlan = VyroxDrawingSession.plan
@@ -513,7 +517,8 @@ fun VyroxDashboard() {
                         Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
                             Column(Modifier.weight(1f)) {
                                 Text("${entry.mode} · ${entry.profile}", color = Neon, fontSize = 9.sp, fontWeight = FontWeight.Bold)
-                                Text("${entry.width}×${entry.height} · ${entry.strokes} strokes", color = Muted, fontSize = 8.sp)
+                                Text("${entry.completed}/${entry.strokes} strokes · ${entry.status}", color = Muted, fontSize = 8.sp)
+                                Text("${entry.width}×${entry.height} · ${entry.profile}", color = Muted, fontSize = 8.sp)
                             }
                             Text(android.text.format.DateFormat.format("dd MMM HH:mm", entry.timestamp).toString(), color = Muted, fontSize = 8.sp)
                         }
