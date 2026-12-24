@@ -311,6 +311,7 @@ class VyroxAccessibilityService : AccessibilityService() {
     override fun onServiceConnected() {
         super.onServiceConnected()
         VyroxDrawingSession.service = this
+        ColorPalette.restore(this)
         if (VyroxDrawingSession.restorePlan(this)) {
             VyroxDrawingSession.status = "PLAN RECOVERED · READY TO RESUME"
         } else {
