@@ -137,6 +137,13 @@ object VyroxStrokePlanner {
                 }
             }
         }
+        if (preserveExactColors && ColorPalette.isLoaded) {
+            // Keep the manual target-app palette workflow grouped by swatch.
+            val rank = (0 until ColorPalette.SLOT_COUNT)
+                .associate { ColorPalette.swatchAt(it)!! to it }
+            result.sortWith(compareBy<VyroxStroke> { rank[it.color] ?: Int.MAX_VALUE }
+                .thenBy { it.y }.thenBy { it.x1 })
+        }
         return VyroxStrokePlan(targetWidth, targetHeight, result)
     }
 
