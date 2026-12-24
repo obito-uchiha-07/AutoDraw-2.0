@@ -191,7 +191,7 @@ object VyroxDrawingSession {
         selectedColorIndex = -1
         if (mode == "COLOR") {
             requestColorForCurrentStroke()
-            connected.hideFrameOverlay()
+            connected.showFrameOverlay()
             Toast.makeText(connected, status, Toast.LENGTH_LONG).show()
             return true
         }
@@ -420,7 +420,10 @@ class VyroxAccessibilityService : AccessibilityService() {
             return
         }
         if (VyroxDrawingSession.needsColorSelection(stroke)) {
-            if (VyroxDrawingSession.awaitingColor) Toast.makeText(this, VyroxDrawingSession.status, Toast.LENGTH_LONG).show()
+            if (VyroxDrawingSession.awaitingColor) {
+                showFrameOverlay()
+                Toast.makeText(this, VyroxDrawingSession.status, Toast.LENGTH_LONG).show()
+            }
             return
         }
         val prefs = getSharedPreferences("vyrox_frame_bounds", MODE_PRIVATE)
