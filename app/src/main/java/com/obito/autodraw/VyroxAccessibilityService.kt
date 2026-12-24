@@ -495,8 +495,26 @@ class VyroxAccessibilityService : AccessibilityService() {
                         point += 2
                     }
                 } else {
-                    moveTo(offsetX + item.x1 * contentW, offsetY + item.y * contentH)
-                    lineTo(offsetX + item.x2 * contentW, offsetY + item.y2 * contentH)
+                    val startX = offsetX + item.x1 * contentW
+                    val startY = offsetY + item.y * contentH
+                    val endX = offsetX + item.x2 * contentW
+                    val endY = offsetY + item.y2 * contentH
+                    moveTo(startX, startY)
+                    if (item.x1 == item.x2 && item.y == item.y2) {
+                        // A one-pixel exact-colour run is a dot. Android rejects
+                        // zero-length gesture paths, so give it a tiny in-frame
+                        // horizontal travel while keeping the visible mark local.
+                        val pixelStep = (contentW / plan.width.toFloat()).coerceAtLeast(0.5f)
+                        val rightEdge = offsetX + contentW
+                        val dotEndX = if (startX + pixelStep <= rightEdge) {
+                            startX + pixelStep
+                        } else {
+                            (startX - pixelStep).coerceAtLeast(offsetX)
+                        }
+                        lineTo(dotEndX, startY)
+                    } else {
+                        lineTo(endX, endY)
+                    }
                 }
             }
             val strokeStartTime = index.toLong() * (gestureDuration + interStrokeGap)
