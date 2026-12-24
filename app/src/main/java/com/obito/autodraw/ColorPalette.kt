@@ -120,11 +120,19 @@ object ColorPalette {
         source.getPixels(pixels, 0, source.width, 0, 0, source.width, source.height)
         for (i in pixels.indices) {
             val p = pixels[i]
-            val r = (p ushr 16) and 255
-            val g = (p ushr 8) and 255
-            val b = p and 255
-            val key = ((r ushr 3) shl 10) or ((g ushr 3) shl 5) or (b ushr 3)
-            pixels[i] = (p and -0x1000000) or table[key]
+            val alpha = (p ushr 24) and 255
+            // Transparent source pixels represent the canvas background. Map
+            // them to the palette's nearest white swatch and make every planned
+            // drawing colour opaque so it remains selectable in the palette UI.
+            val key = if (alpha < 128) {
+                (31 shl 10) or (31 shl 5) or 31
+            } else {
+                val r = (p ushr 16) and 255
+                val g = (p ushr 8) and 255
+                val b = p and 255
+                ((r ushr 3) shl 10) or ((g ushr 3) shl 5) or (b ushr 3)
+            }
+            pixels[i] = (0xFF shl 24) or table[key]
         }
         return Bitmap.createBitmap(source.width, source.height, Bitmap.Config.ARGB_8888).apply {
             setPixels(pixels, 0, source.width, 0, 0, source.width, source.height)
