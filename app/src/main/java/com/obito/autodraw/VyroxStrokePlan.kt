@@ -9,14 +9,20 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.Path
 import kotlin.math.max
 
+/**
+ * A drawing stroke may be a polyline. The point list is normalized to [0,1]
+ * and preserves turns between adjacent scan rows.
+ */
 data class VyroxStroke(
     val x1: Float,
     val y: Float,
     val x2: Float,
     val color: Int,
-    val y2: Float = y
+    val y2: Float = y,
+    val pathPoints: FloatArray = floatArrayOf()
 )
 
 data class VyroxStrokePlan(
@@ -26,11 +32,12 @@ data class VyroxStrokePlan(
 )
 
 /**
- * Full-area diagonal planner. Each source pixel is assigned to exactly one
- * diagonal family: even x-y diagonals run down-right, odd x+y diagonals run
- * down-left. Consecutive lines reverse direction, so traversal naturally
- * moves across the canvas in both diagonal directions rather than rastering
- * only from the top. Every pixel contributes to a colour run.
+ * Full-image serpentine planner. It visits every pixel once, alternating
+ * horizontal direction on each row. Adjacent rows connect at their shared
+ * edge, producing continuous left/right, up/down and turning paths rather
+ * than restarting isolated diagonal/tile sweeps.
+ *
+ * Collinear points are removed: only stroke starts, turns and ends are stored.
  */
 object VyroxStrokePlanner {
     private const val MAX_PLAN_WIDTH = 512
@@ -38,8 +45,6 @@ object VyroxStrokePlanner {
 
     fun build(bitmap: Bitmap, preserveExactColors: Boolean = false): VyroxStrokePlan {
         require(bitmap.width > 0 && bitmap.height > 0) { "Image is empty" }
-        // Fit both bounds with one scale factor so portrait images are never
-        // squashed to the 512x768 planning rectangle.
         val scale = minOf(
             1f,
             MAX_PLAN_WIDTH.toFloat() / bitmap.width.coerceAtLeast(1),
@@ -53,74 +58,113 @@ object VyroxStrokePlanner {
         if (scaled !== bitmap) scaled.recycle()
 
         val result = ArrayList<VyroxStroke>()
-        // Walk each diagonal directly instead of allocating hundreds of
-        // thousands of Pair objects and temporary lists for every source pixel.
-        fun addLine(diagonal: Int, reverse: Boolean) {
-            val yStart = maxOf(0, -diagonal)
-            val yEnd = minOf(targetHeight - 1, targetWidth - 1 - diagonal)
-            if (yStart > yEnd) return
-            var startX = 0
-            var startY = 0
-            var endX = 0
-            var endY = 0
-            var key = 0
-            var red = 0; var green = 0; var blue = 0; var count = 0
-            fun flush() {
-                if (count == 0) return
-                val average = android.graphics.Color.rgb(red / count, green / count, blue / count)
-                val outColor = if (preserveExactColors && ColorPalette.isLoaded) ColorPalette.nearestColor(average) else average
-                result.add(VyroxStroke(
+        var startX = 0
+        var startY = 0
+        var endX = 0
+        var endY = 0
+        var previousX = 0
+        var previousY = 0
+        var previousDx = 0
+        var previousDy = 0
+        var key = 0
+        var red = 0
+        var green = 0
+        var blue = 0
+        var count = 0
+        var points = ArrayList<Float>(12)
+
+        fun appendPoint(x: Int, y: Int) {
+            val nx = x.toFloat() / targetWidth
+            val ny = y.toFloat() / targetHeight
+            val last = points.size
+            if (last < 2 || points[last - 2] != nx || points[last - 1] != ny) {
+                points.add(nx)
+                points.add(ny)
+            }
+        }
+
+        fun flush() {
+            if (count == 0) return
+            appendPoint(endX, endY)
+            val average = android.graphics.Color.rgb(red / count, green / count, blue / count)
+            val outColor = if (preserveExactColors && ColorPalette.isLoaded) {
+                ColorPalette.nearestColor(average)
+            } else average
+            val path = points.toFloatArray()
+            result.add(
+                VyroxStroke(
                     startX.toFloat() / targetWidth,
                     startY.toFloat() / targetHeight,
                     endX.toFloat() / targetWidth,
                     outColor,
-                    endY.toFloat() / targetHeight
-                ))
-            }
-            val length = yEnd - yStart + 1
-            for (step in 0 until length) {
-                val y = if (reverse) yEnd - step else yStart + step
-                val x = y + diagonal
-                val c = pixels[y * targetWidth + x]
-                val nextKey = colorKey(c)
-                if (nextKey != key && count > 0) {
-                    flush()
-                    red = 0; green = 0; blue = 0; count = 0
-                }
-                if (count == 0) {
-                    startX = x; startY = y; key = nextKey
-                }
-                red += (c ushr 16) and 255
-                green += (c ushr 8) and 255
-                blue += c and 255
-                count++
-                endX = x; endY = y
-            }
-            flush()
+                    endY.toFloat() / targetHeight,
+                    path
+                )
+            )
+            points = ArrayList(12)
+            count = 0
+            red = 0
+            green = 0
+            blue = 0
+            previousDx = 0
+            previousDy = 0
         }
 
-        // Sweep the WHOLE canvas in continuous diagonal passes. The previous
-        // 32x32 tile traversal restarted direction at every tile edge, creating
-        // visible square/block boundaries in the preview and in the generated path.
-        // A global diagonal sweep has no tile seams and alternates travel direction.
-        var diagonalIndex = 0
-        for (diagonal in -(targetHeight - 1)..(targetWidth - 1)) {
-            addLine(diagonal, diagonalIndex++ % 2 == 1)
+        for (y in 0 until targetHeight) {
+            val forward = y % 2 == 0
+            var x = if (forward) 0 else targetWidth - 1
+            val end = if (forward) targetWidth else -1
+            val step = if (forward) 1 else -1
+            while (x != end) {
+                val color = pixels[y * targetWidth + x]
+                val nextKey = colorKey(color)
+                if (count > 0 && nextKey != key) flush()
+
+                if (count == 0) {
+                    startX = x
+                    startY = y
+                    endX = x
+                    endY = y
+                    previousX = x
+                    previousY = y
+                    key = nextKey
+                    appendPoint(x, y)
+                } else {
+                    val dx = x - previousX
+                    val dy = y - previousY
+                    if ((previousDx != 0 || previousDy != 0) &&
+                        (dx != previousDx || dy != previousDy)
+                    ) {
+                        appendPoint(previousX, previousY)
+                    }
+                    previousDx = dx
+                    previousDy = dy
+                    previousX = x
+                    previousY = y
+                    endX = x
+                    endY = y
+                }
+
+                red += (color ushr 16) and 255
+                green += (color ushr 8) and 255
+                blue += color and 255
+                count++
+                x += step
+            }
         }
+        flush()
+
         if (preserveExactColors && ColorPalette.isLoaded) {
-            // Keep the manual target-app palette workflow grouped by swatch.
             val rank = (0 until ColorPalette.SLOT_COUNT)
                 .associate { ColorPalette.swatchAt(it)!! to it }
-            result.sortWith(compareBy<VyroxStroke> { rank[it.color] ?: Int.MAX_VALUE }
-                .thenBy { it.y }.thenBy { it.x1 })
+            result.sortWith(
+                compareBy<VyroxStroke> { rank[it.color] ?: Int.MAX_VALUE }
+                    .thenBy { it.y }.thenBy { it.x1 }
+            )
         }
         return VyroxStrokePlan(targetWidth, targetHeight, result)
     }
 
-    // Merge tiny per-pixel colour fluctuations into stable tone bands. Exact
-    // RGB grouping fragmented shaded gradients into thousands of one-pixel
-    // strokes, which looked like little boxes. Final stroke colours still use
-    // the averaged source colour (or nearest exact palette swatch in COLOR mode).
     private fun colorKey(color: Int): Int {
         val r = ((color ushr 16) and 255) shr 3
         val g = ((color ushr 8) and 255) shr 3
@@ -143,13 +187,33 @@ fun VyroxStrokeCanvas(plan: VyroxStrokePlan?, completed: Int, modifier: Modifier
                 val strokeWidth = (scale * 1.15f).coerceAtLeast(1.1f)
                 for (index in 0 until count) {
                     val stroke = plan.strokes[index]
-                    drawLine(
-                        color = Color(stroke.color),
-                        start = Offset(offsetX + stroke.x1 * contentWidth, offsetY + stroke.y * contentHeight),
-                        end = Offset(offsetX + stroke.x2 * contentWidth, offsetY + stroke.y2 * contentHeight),
-                        strokeWidth = strokeWidth,
-                        cap = androidx.compose.ui.graphics.StrokeCap.Round
-                    )
+                    if (stroke.pathPoints.size >= 4) {
+                        val path = Path()
+                        path.moveTo(
+                            offsetX + stroke.pathPoints[0] * contentWidth,
+                            offsetY + stroke.pathPoints[1] * contentHeight
+                        )
+                        var point = 2
+                        while (point + 1 < stroke.pathPoints.size) {
+                            path.lineTo(
+                                offsetX + stroke.pathPoints[point] * contentWidth,
+                                offsetY + stroke.pathPoints[point + 1] * contentHeight
+                            )
+                            point += 2
+                        }
+                        drawPath(Color(stroke.color), path, style = androidx.compose.ui.graphics.drawscope.Stroke(
+                            width = strokeWidth,
+                            cap = androidx.compose.ui.graphics.StrokeCap.Round
+                        ))
+                    } else {
+                        drawLine(
+                            color = Color(stroke.color),
+                            start = Offset(offsetX + stroke.x1 * contentWidth, offsetY + stroke.y * contentHeight),
+                            end = Offset(offsetX + stroke.x2 * contentWidth, offsetY + stroke.y2 * contentHeight),
+                            strokeWidth = strokeWidth,
+                            cap = androidx.compose.ui.graphics.StrokeCap.Round
+                        )
+                    }
                 }
             }
         }
