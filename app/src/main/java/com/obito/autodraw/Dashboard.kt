@@ -343,31 +343,9 @@ fun VyroxDashboard() {
                                         repeat(3 - rowModes.size) { Spacer(Modifier.weight(1f)) }
                                     }
                                 }
-                                Text("STYLE", color = Cyan, fontSize = 9.sp, fontWeight = FontWeight.Bold)
-                                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                                    subModesFor(mode).forEach { style ->
-                                        ModeChip(style, subMode == style, Modifier.weight(1f)) { subMode = style }
-                                    }
-                                }
-                                Text("DRAWING SPEED", color = Cyan, fontSize = 9.sp, fontWeight = FontWeight.Bold)
-                                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                                    listOf("FAST", "BALANCED", "DETAIL").forEach { profile ->
-                                        ModeChip(profile, performanceProfile == profile, Modifier.weight(1f)) { performanceProfile = profile }
-                                    }
-                                }
                                 if (mode == "COLOR" && !ColorPalette.isLoaded) {
                                     Text("COLOR MODE NEEDS YOUR ORIGINAL 120-SHADE PALETTE. LOAD IT ONCE IN COLOR STUDIO.",
                                         color = Muted, fontSize = 9.sp)
-                                }
-                            }
-                            PanelCard("ENGINE STATUS", "") {
-                                Text(if (processing) "AUTOMATIC PREPARATION IN PROGRESS" else sessionMessage,
-                                    color = if (processing) Cyan else Muted, fontSize = 10.sp)
-                                Text("DRAWING MODE · $mode  /  $performanceProfile", color = Neon, fontSize = 9.sp, fontWeight = FontWeight.Bold)
-                                Text(if (strokePlan != null) "${strokePlan?.strokes?.size ?: 0} STROKES PLANNED" else "WAITING FOR IMAGE",
-                                    color = Muted, fontSize = 9.sp)
-                                if (imageUri != null && mode != "COLOR" || imageUri != null && ColorPalette.isLoaded) {
-                                    Text("Preparation runs automatically after image or style selection.", color = Muted, fontSize = 8.sp)
                                 }
                             }
                         }
