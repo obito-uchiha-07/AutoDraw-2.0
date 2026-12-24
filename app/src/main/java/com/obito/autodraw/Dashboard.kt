@@ -280,7 +280,8 @@ fun VyroxDashboard() {
         Box(Modifier.fillMaxSize().background(Background)) {
             MatrixRain()
             Column(
-                Modifier.fillMaxSize().background(Background.copy(alpha = .78f)).padding(horizontal = 14.dp, vertical = 10.dp),
+                Modifier.fillMaxSize().windowInsetsPadding(WindowInsets.safeDrawing)
+                    .background(Background.copy(alpha = .78f)).padding(horizontal = 14.dp, vertical = 12.dp),
                 verticalArrangement = Arrangement.spacedBy(10.dp)
             ) {
                 Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
