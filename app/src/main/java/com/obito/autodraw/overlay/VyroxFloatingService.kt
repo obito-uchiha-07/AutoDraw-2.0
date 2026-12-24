@@ -18,6 +18,7 @@ import android.widget.LinearLayout
 import android.widget.TextView
 import android.widget.Toast
 import com.obito.autodraw.VyroxDrawingSession
+import com.obito.autodraw.ColorPalette
 import kotlin.math.max
 
 class VyroxFloatingService : Service() {
@@ -292,7 +293,15 @@ class VyroxFloatingService : Service() {
             override fun run() {
                 if (root === panel) {
                     stats.text = progressText()
-                    toggle.text = if (VyroxDrawingSession.running && !VyroxDrawingSession.paused) "PAUSE" else if (VyroxDrawingSession.completed > 0) "RESUME" else "START"
+                    toggle.text = if (VyroxDrawingSession.awaitingColor) "CONTINUE DRAWING" else if (VyroxDrawingSession.running && !VyroxDrawingSession.paused) "PAUSE" else if (VyroxDrawingSession.completed > 0) "RESUME" else "START"
+                    colourPrompt.visibility = if (VyroxDrawingSession.awaitingColor) View.VISIBLE else View.GONE
+                    val liveIndex = VyroxDrawingSession.requiredColorIndex
+                    colourName.text = if (liveIndex >= 0) ColorPalette.slotLabel(liveIndex) + "  " + (ColorPalette.hexAt(liveIndex) ?: "") else "WAITING FOR COLOUR"
+                    swatch.background = GradientDrawable().apply {
+                        setColor(ColorPalette.swatchAt(liveIndex) ?: Color.BLACK)
+                        cornerRadius = dp(2).toFloat()
+                        setStroke(dp(2), Color.WHITE)
+                    }
                     refresh.postDelayed(this, 400L)
                 }
             }
