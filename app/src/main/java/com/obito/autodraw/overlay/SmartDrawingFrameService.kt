@@ -43,6 +43,7 @@ class SmartDrawingFrameService : Service() {
         val existing = frame
         if (existing != null) {
             existing.visibility = View.VISIBLE
+            existing.invalidate()
             getSharedPreferences(PREFS, MODE_PRIVATE).edit().putBoolean("enabled", true).apply()
             return
         }
@@ -133,13 +134,18 @@ class SmartDrawingFrameService : Service() {
                 val plan = VyroxDrawingSession.plan
                 val colorIndex = VyroxDrawingSession.requiredColorIndex
                 if (plan != null && colorIndex >= 0) {
+                    val scale = min(width / plan.width.toFloat(), height / plan.height.toFloat())
+                    val contentW = plan.width * scale
+                    val contentH = plan.height * scale
+                    val offsetX = (width - contentW) / 2f
+                    val offsetY = (height - contentH) / 2f
                     val half = (5f * density).coerceAtLeast(4f)
                     val maxMarks = 2400
                     var marks = 0
                     for (stroke in plan.strokes) {
                         if (ColorPalette.indexOfColor(stroke.color) != colorIndex) continue
-                        val cx = stroke.x1 * width
-                        val cy = stroke.y * height
+                        val cx = offsetX + stroke.x1 * contentW
+                        val cy = offsetY + stroke.y * contentH
                         canvas.drawRect(cx - half, cy - half, cx + half, cy + half, colourBlockPaint)
                         canvas.drawRect(cx - half, cy - half, cx + half, cy + half, colourBlockEdgePaint)
                         marks++
