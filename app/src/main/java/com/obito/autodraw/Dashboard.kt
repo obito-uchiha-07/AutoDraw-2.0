@@ -35,10 +35,10 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.withContext
 
-private val Neon = Color(0xFFA56BFF)
+private val Neon = Color(0xFF00D9FF)
 private val Cyan = Color(0xFF00D9FF)
 private val Background = Color(0xFF080B13)
-private val Panel = Color(0xEE111827)
+private val Panel = Color(0xEE05070B)
 private val Muted = Color(0xFF9AA6BA)
 
 private data class ModeTuning(val maxDimension: Int, val detail: Float, val description: String)
@@ -346,39 +346,19 @@ fun VyroxDashboard() {
                                         repeat(3 - rowModes.size) { Spacer(Modifier.weight(1f)) }
                                     }
                                 }
-                                if (mode == "COLOR" && !ColorPalette.isLoaded) {
-                                    Text("COLOR MODE NEEDS YOUR ORIGINAL 120-SHADE PALETTE. LOAD IT ONCE IN COLOR STUDIO.",
+                                if (mode == "COLOR") {
+                                    Text(if (ColorPalette.isLoaded) "120-SHADE PALETTE READY" else "COLOR MODE NEEDS THE ORIGINAL 12×10 PALETTE.",
                                         color = Muted, fontSize = 9.sp)
+                                    if (!ColorPalette.isLoaded) NeonButton("LOAD ORIGINAL PALETTE") { palettePicker.launch("image/*") }
                                 }
                             }
-                        }
-                        "MIRROR" -> {
-                            VyroxLiveCenter(
-                                plan = strokePlan, completedStrokes = completedStrokes, drawingActive = drawingActive,
-                                paused = drawingPaused, events = emptyList(), sessionActive = imageUri != null || strokePlan != null,
-                                currentMode = mode, currentSubMode = subMode, processing = processing, sessionMessage = sessionMessage,
-                                onStart = {}, onPauseResume = {}, onStop = {}
-                            )
-                        }
-                        "COLOR" -> {
-                            PanelCard("COLOR STUDIO", "ORIGINAL PALETTE IS USED EXACTLY · NO GENERATED SWATCHES") {
-                                Text(if (ColorPalette.isLoaded) "120 ORIGINAL SWATCHES READY" else paletteMessage,
-                                    color = if (ColorPalette.isLoaded) Neon else Muted, fontSize = 10.sp)
-                                if (!ColorPalette.isLoaded) NeonButton("LOAD ORIGINAL 12×10 PALETTE") { palettePicker.launch("image/*") }
-                                if (ColorPalette.isLoaded) {
-                                    Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                                        for (rowIndex in 0 until 10) {
-                                            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(2.dp)) {
-                                                for (columnIndex in 0 until 12) {
-                                                    val swatch = ColorPalette.swatchAt(rowIndex * 12 + columnIndex) ?: android.graphics.Color.BLACK
-                                                    Box(Modifier.weight(1f).aspectRatio(1f).background(Color(swatch), RoundedCornerShape(2.dp)))
-                                                }
-                                            }
-                                        }
-                                    }
-                                }
-                                Text("COLOR drawing may ask you to select each matching brush colour in WePlay.",
-                                    color = Muted, fontSize = 9.sp)
+                            PanelCard("LIVE MIRROR", "DRAWING PREVIEW AND LIVE PROGRESS") {
+                                VyroxLiveCenter(
+                                    plan = strokePlan, completedStrokes = completedStrokes, drawingActive = drawingActive,
+                                    paused = drawingPaused, events = emptyList(), sessionActive = imageUri != null || strokePlan != null,
+                                    currentMode = mode, currentSubMode = subMode, processing = processing, sessionMessage = sessionMessage,
+                                    onStart = {}, onPauseResume = {}, onStop = {}
+                                )
                             }
                         }
                         "TOOLS" -> {
@@ -399,10 +379,10 @@ fun VyroxDashboard() {
                         .border(1.dp, Neon.copy(alpha = .32f), RoundedCornerShape(16.dp)).padding(5.dp),
                     horizontalArrangement = Arrangement.spacedBy(4.dp)
                 ) {
-                    listOf("HOME" to "⌂", "MIRROR" to "◫", "COLOR" to "◉", "TOOLS" to "⚙").forEach { (tab, glyph) ->
+                    listOf("HOME" to "⌂", "TOOLS" to "⚙").forEach { (tab, glyph) ->
                         val selected = activeTab == tab
                         Column(
-                            Modifier.weight(1f).background(if (selected) Neon.copy(alpha = .16f) else Color.Transparent, RoundedCornerShape(11.dp))
+                            Modifier.weight(1f).background(if (selected) Color(0xFF101820) else Color.Transparent, RoundedCornerShape(11.dp))
                                 .clickable { activeTab = tab }.padding(vertical = 7.dp),
                             horizontalAlignment = Alignment.CenterHorizontally,
                             verticalArrangement = Arrangement.spacedBy(2.dp)
@@ -433,7 +413,7 @@ private fun NeonButton(text: String, onClick: () -> Unit) {
         Modifier.fillMaxWidth().height(46.dp)
             .shadow(if (pressed) 15.dp else 0.dp, RoundedCornerShape(10.dp), ambientColor = Neon, spotColor = Neon)
             .border(if (pressed) 2.dp else 1.4.dp, Neon, RoundedCornerShape(10.dp))
-            .background(if (pressed) Color(0xFF30204A) else Color(0xFF111522), RoundedCornerShape(10.dp))
+            .background(Color(0xFF05070B), RoundedCornerShape(10.dp))
             .clickable(interactionSource = interaction, indication = null, onClick = onClick),
         contentAlignment = Alignment.Center
     ) {
@@ -447,7 +427,7 @@ private fun ModeChip(text: String, selected: Boolean, modifier: Modifier = Modif
     Box(
         modifier.shadow(if (pressed) 12.dp else 0.dp, RoundedCornerShape(8.dp), ambientColor = Neon, spotColor = Neon)
             .border(if (selected || pressed) 1.7.dp else 1.dp, if (selected || pressed) Neon else Muted.copy(alpha = .4f), RoundedCornerShape(8.dp))
-            .background(if (selected || pressed) Neon.copy(alpha = .16f) else Color(0xFF111522), RoundedCornerShape(8.dp))
+            .background(if (selected || pressed) Color(0xFF101820) else Color(0xFF05070B), RoundedCornerShape(8.dp))
             .clickable(interactionSource = interaction, indication = null, onClick = onClick)
             .padding(vertical = 12.dp),
         contentAlignment = Alignment.Center
