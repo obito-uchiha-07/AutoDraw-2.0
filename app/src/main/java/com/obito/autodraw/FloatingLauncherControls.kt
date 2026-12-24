@@ -39,16 +39,16 @@ fun FloatingLauncherControls(modifier: Modifier = Modifier) {
     val interaction = remember { MutableInteractionSource() }
     val pressed by interaction.collectIsPressedAsState()
     Column(
-        modifier.fillMaxWidth().background(Color(0xEE05070B), RoundedCornerShape(10.dp))
-            .border(1.dp, Color(0xFF00D9FF).copy(alpha = .3f), RoundedCornerShape(10.dp)).padding(10.dp),
+        modifier.fillMaxWidth().background(Color(0xEE05070B), RoundedCornerShape(4.dp))
+            .border(1.dp, Color(0xFF00D9FF).copy(alpha = .3f), RoundedCornerShape(4.dp)).padding(10.dp),
         verticalArrangement = Arrangement.spacedBy(8.dp)
     ) {
         Text("FLOATING CONTROLLER", color = Color(0xFF00D9FF), fontSize = 10.sp, fontWeight = FontWeight.Bold)
         Box(
             Modifier.fillMaxWidth()
-                .shadow(if (pressed) 14.dp else 0.dp, RoundedCornerShape(9.dp), ambientColor = Color(0xFF00D9FF), spotColor = Color(0xFF00D9FF))
-                .background(if (pressed) Color(0xFF05070B) else Color(0xFF05070B), RoundedCornerShape(9.dp))
-                .border(if (pressed) 2.dp else 1.dp, Color(0xFF00D9FF), RoundedCornerShape(9.dp))
+                .shadow(if (pressed) 14.dp else 0.dp, RoundedCornerShape(4.dp), ambientColor = Color(0xFF00D9FF), spotColor = Color(0xFF00D9FF))
+                .background(if (pressed) Color(0xFF05070B) else Color(0xFF05070B), RoundedCornerShape(4.dp))
+                .border(if (pressed) 2.dp else 1.dp, Color(0xFF00D9FF), RoundedCornerShape(4.dp))
                 .clickable(interactionSource = interaction, indication = null) {
                     if (enabled) {
                         context.stopService(Intent(context, VyroxFloatingService::class.java))
