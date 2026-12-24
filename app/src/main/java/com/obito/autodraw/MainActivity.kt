@@ -45,6 +45,7 @@ private val MutedGreen = Color(0xFF75B88C)
 class MainActivity : ComponentActivity() {
     override fun onResume() {
         super.onResume()
+        VyroxDrawingSession.service?.markDashboardForeground()
         // Prevent an active accessibility executor from drawing on the VYROX dashboard
         // when the user returns from WePlay. Resume from the floating controller in WePlay.
         if (VyroxDrawingSession.running && !VyroxDrawingSession.paused) VyroxDrawingSession.pause()
