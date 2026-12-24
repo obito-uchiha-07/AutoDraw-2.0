@@ -211,25 +211,19 @@ fun VyroxDashboard() {
                     else {
                         if (completedStrokes >= (strokePlan?.strokes?.size ?: 0)) completedStrokes = 0
                         drawingPaused = false
-                        val started = VyroxDrawingSession.start()
-                        drawingActive = !started
-                        addEvent(if (started) "Accessibility stroke execution started" else "Local mirror only · " + VyroxDrawingSession.status)
-                        if (!started) addEvent("Local stroke-plan render started")
+                        drawingActive = true
+                        addEvent("Local LIVE MIRROR playback started · actual WePlay drawing is started from the floating controller")
                     }
                 },
                 onPauseResume = {
-                    if (VyroxDrawingSession.service != null && (VyroxDrawingSession.running || VyroxDrawingSession.awaitingColor)) {
-                        if (VyroxDrawingSession.paused || VyroxDrawingSession.awaitingColor) VyroxDrawingSession.resume() else VyroxDrawingSession.pause()
-                        drawingActive = false
-                        drawingPaused = VyroxDrawingSession.paused
-                    } else if (drawingActive) {
+                    if (drawingActive) {
                         drawingPaused = !drawingPaused
-                        addEvent(if (drawingPaused) "Local stroke-plan paused at stroke $completedStrokes" else "Local stroke-plan resumed")
+                        addEvent(if (drawingPaused) "Local preview playback paused" else "Local preview playback resumed")
                     } else if (strokePlan != null) {
                         completedStrokes = 0
                         drawingActive = true
                         drawingPaused = false
-                        addEvent("Local stroke-plan preview playback started")
+                        addEvent("Local preview playback started")
                     }
                 },
                 onStop = {
@@ -291,10 +285,7 @@ fun VyroxDashboard() {
                                 SmallButton("SKIP") { VyroxDrawingSession.skipCurrentColor() }
                             }
                         } else {
-                            SmallButton("START COLOUR DRAWING") {
-                                val started = VyroxDrawingSession.start()
-                                addEvent(if (started) "Colour workflow started · manual swatch selection required" else VyroxDrawingSession.status)
-                            }
+                            Text("To draw in WePlay, open WePlay and press START on the floating controller. Colour prompts will appear there.", color = Muted, fontSize = 9.sp)
                         }
                     }
                 }
