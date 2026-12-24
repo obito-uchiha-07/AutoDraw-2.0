@@ -286,7 +286,7 @@ object VyroxDrawingSession {
         } else {
             requestColorForCurrentStroke()
             service?.persistSessionProgress()
-            service?.hideFrameOverlay()
+            service?.showFrameOverlay()
         }
     }
 
