@@ -245,7 +245,7 @@ object ImageProcessor {
         val width = source.width
         val height = source.height
         val mask = BooleanArray(width * height)
-        return runCatching {
+        return try {
             val options = FaceDetectorOptions.Builder()
                 .setPerformanceMode(FaceDetectorOptions.PERFORMANCE_MODE_FAST)
                 .setLandmarkMode(FaceDetectorOptions.LANDMARK_MODE_NONE)
@@ -265,11 +265,17 @@ object ImageProcessor {
                 val left = (bounds.left - marginX).coerceIn(0, width - 1)
                 val right = (bounds.right + marginX).coerceIn(0, width - 1)
                 val top = (bounds.top - marginY).coerceIn(0, height - 1)
-                val bottom = (bounds.bottom + marginY).coerceIn(0, height - 1)
+                val bottom = (bounds.bottom + marginY).toInt().coerceIn(0, height - 1)
                 for (y in top..bottom) for (x in left..right) mask[y * width + x] = true
             }
             mask
-        }.getOrElse { BooleanArray(width * height) }
+        } catch (_: OutOfMemoryError) {
+            // Keep the already allocated empty mask; never allocate a second
+            // full-image mask while handling a memory-pressure failure.
+            mask
+        } catch (_: Exception) {
+            mask
+        }
     }
 
     private fun edgeMap(gray: IntArray, width: Int, height: Int): FloatArray {
