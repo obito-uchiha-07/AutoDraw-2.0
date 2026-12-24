@@ -193,7 +193,20 @@ class VyroxFloatingService : Service() {
         utilityRow.addView(frame, LinearLayout.LayoutParams(0, dp(36), 1f))
         utilityRow.addView(mirror, LinearLayout.LayoutParams(0, dp(36), 1f))
         panel.addView(utilityRow)
-        addView(panel, dp(232), dp(176))
+
+        val colorRow = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL }
+        val continueColor = label("CONTINUE", 8f)
+        continueColor.setOnClickListener { VyroxDrawingSession.resume(); status.text = "STATUS: " + VyroxDrawingSession.status }
+        val retryColor = label("RETRY COLOR", 8f)
+        retryColor.setOnClickListener { VyroxDrawingSession.retryCurrentColor(); status.text = "STATUS: " + VyroxDrawingSession.status }
+        val skipColor = label("SKIP COLOR", 8f)
+        skipColor.setOnClickListener { VyroxDrawingSession.skipCurrentColor(); status.text = "STATUS: " + VyroxDrawingSession.status }
+        colorRow.addView(continueColor, LinearLayout.LayoutParams(0, dp(34), 1f))
+        colorRow.addView(retryColor, LinearLayout.LayoutParams(0, dp(34), 1f))
+        colorRow.addView(skipColor, LinearLayout.LayoutParams(0, dp(34), 1f))
+        panel.addView(colorRow)
+
+        addView(panel, dp(232), dp(210))
         handler.removeCallbacks(refreshPanel)
         handler.post(refreshPanel)
     }
