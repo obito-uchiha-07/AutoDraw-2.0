@@ -5,6 +5,7 @@ import android.accessibilityservice.GestureDescription
 import android.content.Intent
 import android.graphics.Path
 import android.os.Build
+import kotlin.math.min
 import android.widget.Toast
 import android.view.accessibility.AccessibilityEvent
 import androidx.compose.runtime.getValue
@@ -246,9 +247,14 @@ class VyroxAccessibilityService : AccessibilityService() {
         val frameY = prefs.getInt("y", 0).toFloat()
         val frameW = prefs.getInt("width", resources.displayMetrics.widthPixels).toFloat()
         val frameH = prefs.getInt("height", resources.displayMetrics.heightPixels).toFloat()
+        val scale = min(frameW / plan.width.toFloat(), frameH / plan.height.toFloat())
+        val contentW = plan.width * scale
+        val contentH = plan.height * scale
+        val offsetX = frameX + (frameW - contentW) / 2f
+        val offsetY = frameY + (frameH - contentH) / 2f
         val path = Path().apply {
-            moveTo(frameX + stroke.x1 * frameW, frameY + stroke.y * frameH)
-            lineTo(frameX + stroke.x2 * frameW, frameY + stroke.y * frameH)
+            moveTo(offsetX + stroke.x1 * contentW, offsetY + stroke.y * contentH)
+            lineTo(offsetX + stroke.x2 * contentW, offsetY + stroke.y * contentH)
         }
         val gesture = GestureDescription.Builder()
             .addStroke(GestureDescription.StrokeDescription(path, 0, 55))
