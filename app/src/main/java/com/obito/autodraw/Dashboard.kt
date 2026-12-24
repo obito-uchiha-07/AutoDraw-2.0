@@ -262,9 +262,10 @@ fun VyroxDashboard() {
             VyroxDrawingSession.referenceBitmap = result
             strokePlan = result?.let { VyroxStrokePlanner.build(it, preserveExactColors = mode == "COLOR") }
             val generatedPlan = strokePlan
+            val sourceForAnalysis = processedPair?.first ?: result
             imageDiagnostics = withContext(Dispatchers.IO) {
-                if (result != null && generatedPlan != null)
-                    VyroxSmartOptimizer.diagnose(result, generatedPlan.strokes.size)
+                if (sourceForAnalysis != null && generatedPlan != null)
+                    VyroxSmartOptimizer.diagnose(sourceForAnalysis, generatedPlan.strokes.size)
                 else null
             }
             VyroxDrawingSession.setPlan(strokePlan, mode)
