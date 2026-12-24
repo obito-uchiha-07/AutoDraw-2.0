@@ -124,11 +124,9 @@ object VyroxStrokePlanner {
     }
 
     private fun colorKey(color: Int, preserveExactColors: Boolean): Int {
-        if (preserveExactColors) return color and 0x00FFFFFF
-        val red = ((color ushr 16) and 255) shr 4
-        val green = ((color ushr 8) and 255) shr 4
-        val blue = (color and 255) shr 4
-        return (red shl 8) or (green shl 4) or blue
+        // Never quantize non-palette pixels: optimization may reorder complete
+        // strokes, but it must not merge nearby colours or discard detail.
+        return color and 0x00FFFFFF
     }
 
     private fun makeStroke(
