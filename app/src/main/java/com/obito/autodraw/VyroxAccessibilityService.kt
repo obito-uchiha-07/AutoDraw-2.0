@@ -5,6 +5,7 @@ import android.accessibilityservice.GestureDescription
 import android.content.Intent
 import android.graphics.Path
 import android.os.Build
+import android.widget.Toast
 import android.view.accessibility.AccessibilityEvent
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
@@ -74,6 +75,7 @@ object VyroxDrawingSession {
         if (mode == "COLOR") {
             requestColorForCurrentStroke()
             connected.hideFrameOverlay()
+            Toast.makeText(connected, status, Toast.LENGTH_LONG).show()
             return true
         }
         awaitingColor = false
@@ -230,7 +232,10 @@ class VyroxAccessibilityService : AccessibilityService() {
             VyroxDrawingSession.stop()
             return
         }
-        if (VyroxDrawingSession.needsColorSelection(stroke)) return
+        if (VyroxDrawingSession.needsColorSelection(stroke)) {
+            if (VyroxDrawingSession.awaitingColor) Toast.makeText(this, VyroxDrawingSession.status, Toast.LENGTH_LONG).show()
+            return
+        }
         val prefs = getSharedPreferences("vyrox_frame_bounds", MODE_PRIVATE)
         if (!prefs.getBoolean("has_bounds", false)) {
             VyroxDrawingSession.stop()
