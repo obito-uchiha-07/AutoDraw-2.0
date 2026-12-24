@@ -30,7 +30,7 @@ object ImageProcessor {
             (0.299 * r + 0.587 * g + 0.114 * b).toInt()
         }
         val strength = detail.coerceIn(0f, 100f) / 100f
-        val faceMask = detectFaceMask(source)
+        val faceMask = if (mode in listOf("OUTLINE", "BLACK & WHITE", "SKETCH", "COMIC")) detectFaceMask(source) else BooleanArray(0)
         var working = gray
 
         // Edge-aware noise cleaning leaves high-contrast boundaries and detected face regions intact.
