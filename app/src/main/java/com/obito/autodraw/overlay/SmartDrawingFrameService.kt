@@ -55,6 +55,7 @@ class SmartDrawingFrameService : Service() {
         val view = FrameView()
         params = lp
         frame = view
+        prefs.edit().putInt("x", x).putInt("y", y).putInt("width", width).putInt("height", height).putBoolean("has_bounds", true).apply()
         manager.addView(view, lp)
     }
 
