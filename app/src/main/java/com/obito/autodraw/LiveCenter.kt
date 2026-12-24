@@ -55,7 +55,7 @@ fun VyroxLiveCenter(
                 Text(if (actualExecution) "Drawing gestures are being dispatched through Android Accessibility inside the saved frame." else "Local preview playback only. Enable accessibility and the frame to send gestures to WePlay.", color = LiveMuted, fontSize = 9.sp)
                 Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(7.dp)) {
                     MiniAction("START", Modifier.weight(1f), onStart)
-                    MiniAction(if ((actualExecution && (VyroxDrawingSession.paused || VyroxDrawingSession.awaitingColor)) || paused) "RESUME" else "PAUSE", Modifier.weight(1f), onPauseResume)
+                    MiniAction(if (actualExecution) "FLOAT CONTROL" else if (paused) "RESUME" else "PAUSE", Modifier.weight(1f), onPauseResume)
                     MiniAction("STOP", Modifier.weight(1f), onStop)
                 }
             }
