@@ -230,6 +230,7 @@ fun VyroxDashboard() {
         val processedPair = withContext(Dispatchers.IO) {
             val processingContext = currentCoroutineContext()
             imagePipelineMutex.withLock {
+                var processed: Bitmap? = null
                 try {
                     processingContext.ensureActive()
                     val bounds = BitmapFactory.Options().apply { inJustDecodeBounds = true }
@@ -242,7 +243,6 @@ fun VyroxDashboard() {
                     // Retry at progressively smaller decode sizes only when the
                     // device actually runs out of memory. Large originals are never
                     // decoded at their full native dimensions.
-                    var processed: Bitmap? = null
                     var lastOutOfMemory: OutOfMemoryError? = null
                     for (attempt in 0 until 5) {
                         processingContext.ensureActive()
