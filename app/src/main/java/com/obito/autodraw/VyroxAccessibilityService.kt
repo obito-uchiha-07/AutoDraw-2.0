@@ -74,6 +74,7 @@ object VyroxDrawingSession {
         val temp = File(context.filesDir, "vyrox-stroke-plan.tmp")
         runCatching {
             DataOutputStream(BufferedOutputStream(FileOutputStream(temp))).use { out ->
+                out.writeInt(0x56595258) // VYRX plan format marker
                 out.writeInt(current.width)
                 out.writeInt(current.height)
                 out.writeUTF(mode)
@@ -83,6 +84,7 @@ object VyroxDrawingSession {
                     out.writeFloat(stroke.y)
                     out.writeFloat(stroke.x2)
                     out.writeInt(stroke.color)
+                    out.writeFloat(stroke.y2)
                 }
             }
             if (!temp.renameTo(target)) {
@@ -101,14 +103,21 @@ object VyroxDrawingSession {
         if (!file.exists()) return false
         return runCatching {
             DataInputStream(BufferedInputStream(FileInputStream(file))).use { input ->
-                val width = input.readInt()
+                val first = input.readInt()
+                val isVectorPlan = first == 0x56595258
+                val width = if (isVectorPlan) input.readInt() else first
                 val height = input.readInt()
                 val savedMode = input.readUTF()
                 val count = input.readInt()
                 require(width in 1..4096 && height in 1..4096 && count in 1..450000)
                 val strokes = ArrayList<VyroxStroke>(count)
                 repeat(count) {
-                    strokes.add(VyroxStroke(input.readFloat(), input.readFloat(), input.readFloat(), input.readInt()))
+                    val x1 = input.readFloat()
+                    val y1 = input.readFloat()
+                    val x2 = input.readFloat()
+                    val color = input.readInt()
+                    val y2 = if (isVectorPlan) input.readFloat() else y1
+                    strokes.add(VyroxStroke(x1, y1, x2, color, y2))
                 }
                 plan = VyroxStrokePlan(width, height, strokes)
                 mode = savedMode
@@ -439,7 +448,7 @@ class VyroxAccessibilityService : AccessibilityService() {
         for (index in 0 until batchSize) {
             val item = plan.strokes[VyroxDrawingSession.completed + index]
             path.moveTo(offsetX + item.x1 * contentW, offsetY + item.y * contentH)
-            path.lineTo(offsetX + item.x2 * contentW, offsetY + item.y * contentH)
+            path.lineTo(offsetX + item.x2 * contentW, offsetY + item.y2 * contentH)
         }
         val gestureDuration = if (batchSize == 1) 28L else 200L
         val gesture = GestureDescription.Builder()
