@@ -37,10 +37,11 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import kotlin.random.Random
 
-private val MatrixGreen = Color(0xFF00FF66)
-private val DarkBackground = Color(0xFF050807)
-private val CardBackground = Color(0xDD0B1510)
-private val MutedGreen = Color(0xFF75B88C)
+private val MatrixGreen = Color(0xFFA56BFF)
+private val MatrixCyan = Color(0xFF00D9FF)
+private val DarkBackground = Color(0xFF080B13)
+private val CardBackground = Color(0xEE111827)
+private val MutedGreen = Color(0xFF9AA6BA)
 
 class MainActivity : ComponentActivity() {
     override fun onResume() {
@@ -53,46 +54,54 @@ class MainActivity : ComponentActivity() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
-        window.statusBarColor = android.graphics.Color.rgb(5, 8, 7)
-        window.navigationBarColor = android.graphics.Color.rgb(5, 8, 7)
+        window.statusBarColor = android.graphics.Color.rgb(8, 11, 19)
+        window.navigationBarColor = android.graphics.Color.rgb(8, 11, 19)
         setContent { VyroxDashboard() }
     }
 }
 
 @Composable
 fun MatrixRain() {
-    val columns = 15
-    val progress = remember { List(columns) { Animatable(Random.nextFloat()) } }
+    // Lightweight fixed glyph layout: avoid allocating Random instances and
+    // rebuilding character strings on every animation frame.
+    val columns = 9
+    val japanese = remember { "アイウエオカキクケコサシスセソタチツテトナニヌネノうちはオビト" }
+    val streams = remember { List(columns) { column ->
+        List(8) { index -> japanese[(column * 13 + index * 7) % japanese.length].toString() }
+    } }
+    val progress = remember { List(columns) { Animatable(-it * 0.12f) } }
+    val paint = remember {
+        android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG).apply {
+            color = android.graphics.Color.rgb(0, 220, 145)
+            textSize = 19f
+            alpha = 92
+            typeface = android.graphics.Typeface.MONOSPACE
+        }
+    }
     LaunchedEffect(Unit) {
         progress.forEachIndexed { index, anim -> launch { launchRain(anim, index) } }
     }
     Canvas(modifier = Modifier.fillMaxSize()) {
-        val paint = android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG).apply {
-            color = android.graphics.Color.rgb(0, 210, 82)
-            textSize = 25f
-            alpha = 105
-            typeface = android.graphics.Typeface.MONOSPACE
-        }
-        val japanese = "アイウエオカキクケコサシスセソタチツテトナニヌネノうちはオビト"
-        val name = "OBITO UCHIHA"
         drawIntoCanvas { canvas ->
             val native = canvas.nativeCanvas
             val spacing = size.width / columns
             progress.forEachIndexed { index, anim ->
-                val x = index * spacing + 4f
+                val x = index * spacing + 3f
                 val startY = anim.value * size.height
-                val nameStream = index % 5 == 0
-                for (i in 0..12) {
-                    val char = if (nameStream && i < name.length) name[i].toString()
-                        else japanese[Random(index * 31 + i * 7).nextInt(japanese.length)].toString()
-                    paint.alpha = if (i == 0) 165 else (105 - i * 5).coerceAtLeast(30)
-                    native.drawText(char, x, startY - i * 27f, paint)
+                for (i in 0 until 8) {
+                    paint.alpha = if (i == 0) 145 else (88 - i * 7).coerceAtLeast(25)
+                    native.drawText(streams[index][i], x, startY - i * 23f, paint)
+                }
+                if (index % 4 == 0) {
+                    paint.alpha = 105
+                    paint.textSize = 8f
+                    native.drawText("OBITO UCHIHA", x, startY + 14f, paint)
+                    paint.textSize = 19f
                 }
             }
         }
     }
 }
-
 private suspend fun launchRain(anim: Animatable<Float, AnimationVector1D>, index: Int) {
     while (true) {
         anim.snapTo(-Random.nextFloat())
