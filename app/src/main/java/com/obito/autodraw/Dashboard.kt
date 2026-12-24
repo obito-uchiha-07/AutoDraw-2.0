@@ -216,9 +216,11 @@ fun VyroxDashboard() {
                 }
             }
             PanelCard("CONTROLLERS", "Floating overlay and smart frame controls.") {
-                FloatingLauncherControls()
-                Text("SMART DRAWING FRAME · NOT CONNECTED", color = Muted, fontSize = 9.sp, fontWeight = FontWeight.Bold)
-                Text("Frame positioning and touch-coordinate mapping need the drawing overlay engine; this preview-only build does not claim to control WePlay.", color = Muted, fontSize = 9.sp)
+                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.Top) {
+                    FloatingLauncherControls(Modifier.weight(1f))
+                    SmartDrawingFrameControl(Modifier.weight(1f))
+                }
+                Text("Frame bounds are saved on-device. The current frame is a visual overlay; stroke-to-frame touch mapping is the next engine integration step.", color = Muted, fontSize = 9.sp)
             }
             Text("VYROX · MADE BY OBITO", color = Muted, fontSize = 9.sp, modifier = Modifier.align(Alignment.CenterHorizontally))
         }
