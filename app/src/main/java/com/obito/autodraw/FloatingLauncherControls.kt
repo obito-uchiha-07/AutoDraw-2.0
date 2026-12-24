@@ -40,7 +40,7 @@ fun FloatingLauncherControls(modifier: Modifier = Modifier) {
     val pressed by interaction.collectIsPressedAsState()
     Column(
         modifier.fillMaxWidth().background(Color(0xEE05070B), RoundedCornerShape(10.dp))
-            .border(1.dp, Color(0xFFA56BFF).copy(alpha = .3f), RoundedCornerShape(10.dp)).padding(10.dp),
+            .border(1.dp, Color(0xFF00D9FF).copy(alpha = .3f), RoundedCornerShape(10.dp)).padding(10.dp),
         verticalArrangement = Arrangement.spacedBy(8.dp)
     ) {
         Text("FLOATING CONTROLLER", color = Color(0xFF00D9FF), fontSize = 10.sp, fontWeight = FontWeight.Bold)
