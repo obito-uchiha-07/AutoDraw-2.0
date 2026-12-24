@@ -5,6 +5,10 @@ on:
     branches: [main, vyrox-integrated-dashboard]
   workflow_dispatch:
 
+concurrency:
+  group: vyrox-android-build-${{ github.ref }}
+  cancel-in-progress: true
+
 jobs:
   build:
     runs-on: ubuntu-latest
