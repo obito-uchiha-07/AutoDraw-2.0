@@ -1,15 +1,27 @@
 package com.obito.autodraw
 
 import android.graphics.Bitmap
+import android.graphics.Canvas as AndroidCanvas
+import android.graphics.Paint
+import android.graphics.Path as AndroidPath
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.Path
+import androidx.compose.ui.graphics.asImageBitmap
+import androidx.compose.ui.unit.IntOffset
+import androidx.compose.ui.unit.IntSize
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
 import kotlin.math.max
 import kotlin.math.sqrt
 
@@ -218,47 +230,107 @@ object VyroxStrokePlanner {
 
 }
 
+/**
+ * Incremental preview renderer. A plan is rasterized once into a small bitmap;
+ * live progress appends only newly completed strokes instead of rebuilding
+ * tens of thousands of Compose Paths on every progress update.
+ */
+private class StrokePreviewCache(private val plan: VyroxStrokePlan) {
+    val bitmap: Bitmap = Bitmap.createBitmap(plan.width, plan.height, Bitmap.Config.ARGB_8888)
+    private val canvas = AndroidCanvas(bitmap)
+    private val paint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+        style = Paint.Style.STROKE
+        strokeCap = Paint.Cap.ROUND
+        strokeJoin = Paint.Join.ROUND
+        strokeWidth = 1.15f
+    }
+    var renderedCount: Int = 0
+        private set
+
+    init {
+        bitmap.eraseColor(android.graphics.Color.WHITE)
+    }
+
+    @Synchronized
+    fun renderUntil(requested: Int) {
+        if (bitmap.isRecycled) return
+        val target = requested.coerceIn(0, plan.strokes.size)
+        if (target < renderedCount) {
+            bitmap.eraseColor(android.graphics.Color.WHITE)
+            renderedCount = 0
+        }
+        for (index in renderedCount until target) {
+            val stroke = plan.strokes[index]
+            paint.color = stroke.color
+            if (stroke.pathPoints.size >= 4) {
+                val path = AndroidPath()
+                path.moveTo(
+                    stroke.pathPoints[0] * plan.width,
+                    stroke.pathPoints[1] * plan.height
+                )
+                var point = 2
+                while (point + 1 < stroke.pathPoints.size) {
+                    path.lineTo(
+                        stroke.pathPoints[point] * plan.width,
+                        stroke.pathPoints[point + 1] * plan.height
+                    )
+                    point += 2
+                }
+                canvas.drawPath(path, paint)
+            } else {
+                canvas.drawLine(
+                    stroke.x1 * plan.width,
+                    stroke.y * plan.height,
+                    stroke.x2 * plan.width,
+                    stroke.y2 * plan.height,
+                    paint
+                )
+            }
+        }
+        renderedCount = target
+    }
+
+    @Synchronized
+    fun recycle() {
+        if (!bitmap.isRecycled) bitmap.recycle()
+    }
+}
+
 @Composable
 fun VyroxStrokeCanvas(plan: VyroxStrokePlan?, completed: Int, modifier: Modifier = Modifier) {
+    val cache = remember(plan) { plan?.let(::StrokePreviewCache) }
+    val previewImage = remember(cache) { cache?.bitmap?.asImageBitmap() }
+    var renderedVersion by remember(cache) { mutableIntStateOf(0) }
+
+    DisposableEffect(cache) {
+        onDispose { cache?.recycle() }
+    }
+
+    LaunchedEffect(cache, completed) {
+        val current = cache ?: return@LaunchedEffect
+        withContext(Dispatchers.Default) {
+            current.renderUntil(completed)
+        }
+        renderedVersion = current.renderedCount
+    }
+
     Box(modifier.background(Color.White)) {
-        if (plan != null) {
+        if (cache != null && previewImage != null) {
             Canvas(Modifier.fillMaxSize()) {
-                val count = completed.coerceIn(0, plan.strokes.size)
-                val scale = minOf(size.width / plan.width.toFloat(), size.height / plan.height.toFloat())
-                val contentWidth = plan.width * scale
-                val contentHeight = plan.height * scale
-                val offsetX = (size.width - contentWidth) / 2f
-                val offsetY = (size.height - contentHeight) / 2f
-                val strokeWidth = (scale * 1.15f).coerceAtLeast(1.1f)
-                for (index in 0 until count) {
-                    val stroke = plan.strokes[index]
-                    if (stroke.pathPoints.size >= 4) {
-                        val path = Path()
-                        path.moveTo(
-                            offsetX + stroke.pathPoints[0] * contentWidth,
-                            offsetY + stroke.pathPoints[1] * contentHeight
-                        )
-                        var point = 2
-                        while (point + 1 < stroke.pathPoints.size) {
-                            path.lineTo(
-                                offsetX + stroke.pathPoints[point] * contentWidth,
-                                offsetY + stroke.pathPoints[point + 1] * contentHeight
-                            )
-                            point += 2
-                        }
-                        drawPath(path, Color(stroke.color), style = androidx.compose.ui.graphics.drawscope.Stroke(
-                            width = strokeWidth,
-                            cap = androidx.compose.ui.graphics.StrokeCap.Round
-                        ))
-                    } else {
-                        drawLine(
-                            color = Color(stroke.color),
-                            start = Offset(offsetX + stroke.x1 * contentWidth, offsetY + stroke.y * contentHeight),
-                            end = Offset(offsetX + stroke.x2 * contentWidth, offsetY + stroke.y2 * contentHeight),
-                            strokeWidth = strokeWidth,
-                            cap = androidx.compose.ui.graphics.StrokeCap.Round
-                        )
-                    }
+                // Reading this state invalidates the canvas only after a new
+                // incremental bitmap segment has finished rendering.
+                val version = renderedVersion
+                if (version >= 0) {
+                    val scale = minOf(size.width / plan!!.width.toFloat(), size.height / plan.height.toFloat())
+                    val contentWidth = (plan.width * scale).toInt().coerceAtLeast(1)
+                    val contentHeight = (plan.height * scale).toInt().coerceAtLeast(1)
+                    val offsetX = ((size.width - contentWidth) / 2f).toInt()
+                    val offsetY = ((size.height - contentHeight) / 2f).toInt()
+                    drawImage(
+                        previewImage,
+                        dstOffset = IntOffset(offsetX, offsetY),
+                        dstSize = IntSize(contentWidth, contentHeight)
+                    )
                 }
             }
         }
