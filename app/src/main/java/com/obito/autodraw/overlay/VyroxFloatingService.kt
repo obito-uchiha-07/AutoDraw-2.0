@@ -249,7 +249,7 @@ class VyroxFloatingService : Service() {
             setPadding(0, dp(4), 0, dp(2))
         }
         // Black is the first drawing colour and comes from the separate
-        // grayscale-strip sample; the 12x10 grid below contains the 120 colour cells.
+        // grayscale-strip sample; the 12x10 source grid below contributes 119 chromatic cells, for 120 total including black.
         val blackRow = LinearLayout(this).apply {
             orientation = LinearLayout.HORIZONTAL
             gravity = Gravity.CENTER_VERTICAL
@@ -270,11 +270,12 @@ class VyroxFloatingService : Service() {
         }
         blackRow.addView(blackCell, LinearLayout.LayoutParams(-1, dp(26)))
         paletteGrid.addView(blackRow, LinearLayout.LayoutParams(-1, dp(30)))
-        val paletteCells = ArrayList<View>(120)
+        val paletteCells = ArrayList<View>(119)
         for (row in 0 until 10) {
             val swatchRow = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL }
             for (col in 0 until 12) {
                 val index = 1 + row * 12 + col
+                if (index >= ColorPalette.SLOT_COUNT) continue
                 val cell = View(this).apply {
                     background = GradientDrawable().apply {
                         setColor(ColorPalette.swatchAt(index) ?: Color.DKGRAY)
@@ -408,7 +409,13 @@ class VyroxFloatingService : Service() {
         val total = VyroxDrawingSession.plan?.strokes?.size ?: 0
         val done = VyroxDrawingSession.completed.coerceAtMost(total)
         val percent = if (total == 0) 0 else done * 100 / total
-        return "$percent%  ·  $done / $total STROKES"
+        val etaSeconds = VyroxDrawingSession.estimatedRemainingSeconds
+        val eta = if (etaSeconds <= 0L || done >= total) "ETA --" else {
+            val minutes = etaSeconds / 60L
+            val seconds = etaSeconds % 60L
+            if (minutes > 0L) "ETA ${minutes}m ${seconds}s" else "ETA ${seconds}s"
+        }
+        return "$percent%  ·  $done / $total STROKES  ·  $eta"
     }
 
     private fun controlButton(text: String): TextView = label(text, 11f).apply {
