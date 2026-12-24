@@ -275,7 +275,6 @@ fun VyroxDashboard() {
 
     // Cache the Compose bitmap wrapper so progress updates do not recreate it.
     val previewImage = remember(processedPreview) { processedPreview?.asImageBitmap() }
-    var activeTab by remember { mutableStateOf("HOME") }
     MaterialTheme(colorScheme = darkColorScheme(primary = Neon, secondary = Cyan, background = Background, surface = Panel)) {
         Box(Modifier.fillMaxSize().background(Background)) {
             MatrixRain()
@@ -297,8 +296,7 @@ fun VyroxDashboard() {
                     Modifier.weight(1f).fillMaxWidth().verticalScroll(rememberScrollState()),
                     verticalArrangement = Arrangement.spacedBy(10.dp)
                 ) {
-                    when (activeTab) {
-                        "HOME" -> {
+                    run {
                             PanelCard("DRAWING WORKSPACE", "SELECT IMAGE · CHOOSE HOW IT SHOULD BE DRAWN") {
                                 if (previewImage != null) {
                                     Image(previewImage, null,
@@ -360,9 +358,7 @@ fun VyroxDashboard() {
                                     onStart = {}, onPauseResume = {}, onStop = {}
                                 )
                             }
-                        }
-                        "TOOLS" -> {
-                            PanelCard("QUICK CONTROLS", "OVERLAYS AND REQUIRED ANDROID PERMISSIONS") {
+                            PanelCard("TOOLS & QUICK CONTROLS", "OVERLAYS AND ANDROID PERMISSIONS") {
                                 Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                                     FloatingLauncherControls(Modifier.weight(1f))
                                     SmartDrawingFrameControl(Modifier.weight(1f))
@@ -371,24 +367,6 @@ fun VyroxDashboard() {
                                     context.startActivity(Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS))
                                 }
                             }
-                        }
-                    }
-                }
-                Row(
-                    Modifier.fillMaxWidth().background(Color(0xF2111725), RoundedCornerShape(16.dp))
-                        .border(1.dp, Neon.copy(alpha = .32f), RoundedCornerShape(16.dp)).padding(5.dp),
-                    horizontalArrangement = Arrangement.spacedBy(4.dp)
-                ) {
-                    listOf("HOME" to "⌂", "TOOLS" to "⚙").forEach { (tab, glyph) ->
-                        val selected = activeTab == tab
-                        Column(
-                            Modifier.weight(1f).background(if (selected) Color(0xFF101820) else Color.Transparent, RoundedCornerShape(11.dp))
-                                .clickable { activeTab = tab }.padding(vertical = 7.dp),
-                            horizontalAlignment = Alignment.CenterHorizontally,
-                            verticalArrangement = Arrangement.spacedBy(2.dp)
-                        ) {
-                            Text(glyph, color = if (selected) Cyan else Muted, fontSize = 17.sp, fontWeight = FontWeight.Bold)
-                            Text(tab, color = if (selected) Color.White else Muted, fontSize = 8.sp, fontWeight = FontWeight.Bold)
                         }
                     }
                 }
