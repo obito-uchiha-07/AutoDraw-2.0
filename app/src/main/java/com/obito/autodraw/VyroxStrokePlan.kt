@@ -58,7 +58,6 @@ object VyroxStrokePlanner {
     private const val MAX_PLAN_PIXELS = 160_000
     private const val MIN_PIXELS_PER_STROKE = 6
     private const val MAX_PIXELS_PER_STROKE = 10
-    private const val MAX_STROKES = 30_000
     private const val COLOR_TOLERANCE_SQUARED = 22 * 22 * 3
 
     fun build(bitmap: Bitmap, preserveExactColors: Boolean = false): VyroxStrokePlan {
@@ -107,14 +106,11 @@ object VyroxStrokePlanner {
         fun flush() {
             if (count == 0) return
             appendPoint(endX, endY)
-            // COLOR plans are already quantized to the user's loaded palette.
-            // Keep each run anchored to an actual source swatch instead of
-            // averaging neighbouring swatches into a third, unintended colour.
-            val average = if (preserveExactColors) firstColor else
+            // COLOR plans arrive already quantized by ImageProcessor. Preserve
+            // the exact palette swatch; a second nearest-colour lookup can move a
+            // valid swatch to a neighbour when both fall in the same 5-bit RGB bin.
+            val outColor = if (preserveExactColors) firstColor else
                 android.graphics.Color.rgb(red / count, green / count, blue / count)
-            val outColor = if (preserveExactColors && ColorPalette.isLoaded) {
-                ColorPalette.nearestColor(average)
-            } else average
             // Straight and single-pixel runs use the compact x/y fields;
             // allocate a polyline array only when the stroke contains real turns.
             val path = if (points.size > 4) points.toFloatArray() else floatArrayOf()
@@ -143,10 +139,12 @@ object VyroxStrokePlanner {
             val g = (color ushr 8) and 255
             val b = color and 255
 
-            // Do not create one Android gesture for every tiny colour change.
-            // Wait for a short run, then split only when its average colour
-            // differs enough. This bounds ordinary photo plans to ~27k strokes.
-            if (count >= MIN_PIXELS_PER_STROKE && result.size < MAX_STROKES - 1) {
+            // COLOR mode must never merge two distinct palette swatches,
+            // even when their RGB distance is small. Other modes can safely
+            // smooth tiny pixel variations into short, bounded runs.
+            if (preserveExactColors) {
+                if (count > 0 && (color != firstColor || count >= MAX_PIXELS_PER_STROKE)) flush()
+            } else if (count >= MIN_PIXELS_PER_STROKE) {
                 val avgR = red / count
                 val avgG = green / count
                 val avgB = blue / count
