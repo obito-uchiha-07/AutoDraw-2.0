@@ -348,6 +348,10 @@ class VyroxAccessibilityService : AccessibilityService() {
         VyroxDrawingSession.stop()
     }
 
+    internal fun markDashboardForeground() {
+        foregroundPackage = packageName
+    }
+
     internal fun hasFrameBounds(): Boolean =
         getSharedPreferences("vyrox_frame_bounds", MODE_PRIVATE).getBoolean("has_bounds", false)
 
