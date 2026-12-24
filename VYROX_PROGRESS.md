@@ -69,9 +69,12 @@ Target branch: `vyrox-integrated-dashboard`
 - [ ] Add camera/screenshot-backed uncovered-area verification and correction pass; preview-only coverage must not be presented as proof of physical board coverage.
 - [ ] Calibrate actual brush width and board-to-screen mapping; add adaptive physical brush-size changes only if the target app exposes a reliable control.
 - [ ] Add curved/contour gesture paths and verify target-app gesture support before enabling them.
-- [ ] Add before/after comparison and persistent drawing history.
-- [ ] Add selectable local performance profiles and benchmark processing/memory/runtime on-device.
-- [ ] Improve local image enhancement and validate quality against a representative image set.
+- [x] Before/after source and processed-result comparison is available in the dashboard.
+- [x] Add persistent on-device drawing history with mode, profile, dimensions, stroke count, progress and session status.
+- [x] Add selectable FAST / BALANCED / DETAIL gesture-pacing profiles; source resolution and pixel detail remain unchanged across profiles.
+- [x] Add offline local edge-aware sharpening enhancement; it runs on-device and does not upload images.
+- [ ] Integrate a bundled on-device super-resolution / learned enhancement model; current enhancement is deterministic image processing, not a generative AI model.
+- [ ] Benchmark processing/memory/runtime on a representative image set and physical device.
 - [ ] Build and inspect the latest branch commit; device-test all transformations, estimates and region ordering.
 
 
@@ -84,3 +87,17 @@ Target branch: `vyrox-integrated-dashboard`
 - [x] Added 90-degree rotation, horizontal flip and optional 10% center crop before image processing.
 - [ ] Physical zero-gap coverage, brush-width calibration and correction passes remain unverified and are not claimed complete.
 - [ ] Curved/contour gestures and persistent multi-session drawing history remain pending.
+
+
+## VYROX Smart Engine 2.0 integration pass
+- [x] Keep original pixel RGB values intact for non-COLOR plans; the optimizer may reorder complete strokes but no longer quantizes nearby colours into averaged buckets.
+- [x] Keep exact 120-swatch COLOR workflow and its manual brush selection requirement.
+- [x] Add optional offline local enhancement (edge-aware sharpening); source and processed preview remain available side-by-side.
+- [x] Add persistent local drawing-history records and update their progress/status as accessibility strokes complete.
+- [x] Replace the fixed actual-drawing ETA with a measured active-time-per-stroke estimate; paused time is excluded from the estimate.
+- [x] Persist accessibility drawing progress after every completed stroke and preserve the session on accessibility interruption by pausing instead of stopping.
+- [x] Make FAST / BALANCED / DETAIL profiles adjust gesture pacing only; source resolution and processing detail are held constant to avoid silently reducing image accuracy.
+- [x] Existing rotate, flip, crop, auto-mode suggestion, diagnostics, Japanese Matrix Rain and Obito branding remain part of the branch.
+- [ ] Add a bundled learned offline AI enhancement model; current local enhancement is a deterministic image-processing pass and must not be described as generative AI.
+- [ ] Verify pause/resume, ETA, history recovery, profile pacing and image enhancement on the user's physical device.
+- [ ] Verify real WePlay board coverage, brush calibration and no-gap performance with camera/screenshot feedback; preview coverage is not proof of physical coverage.
