@@ -1,21 +1,25 @@
 package com.obito.autodraw
 
 import android.graphics.Bitmap
+import android.graphics.PointF
+import android.media.FaceDetector
 import kotlin.math.abs
+import kotlin.math.max
+import kotlin.math.min
 import kotlin.math.sqrt
 
 /**
- * Local image preview processor only. It does not execute touches or strokes in WePlay.
- * COLOR is constrained to the exact user palette when that palette has been loaded.
+ * Mode-driven local image preparation. All seven modes produce a processed bitmap
+ * that is later converted into the shared stroke plan.
  */
 object ImageProcessor {
     fun process(source: Bitmap, mode: String, detail: Float): Bitmap {
+        if (mode == "COLOR") return ColorPalette.applyIfLoaded(source)
+
         val width = source.width
         val height = source.height
         val input = IntArray(width * height)
         source.getPixels(input, 0, width, 0, 0, width, height)
-        if (mode == "COLOR") return ColorPalette.applyIfLoaded(source)
-
         val gray = IntArray(input.size) { i ->
             val c = input[i]
             val r = (c ushr 16) and 255
@@ -23,78 +27,192 @@ object ImageProcessor {
             val b = c and 255
             (0.299 * r + 0.587 * g + 0.114 * b).toInt()
         }
-        val output = IntArray(input.size) { -0x1000000 or 0xFFFFFF }
         val strength = detail.coerceIn(0f, 100f) / 100f
+        val faceMask = detectFaceMask(source)
+        var working = gray
 
+        // Edge-aware noise cleaning leaves high-contrast boundaries and detected face regions intact.
+        if (mode in listOf("OUTLINE", "BLACK & WHITE", "SKETCH", "COMIC")) {
+            working = edgeAwareDenoise(working, width, height, 14f + (1f - strength) * 24f, faceMask)
+        }
+        // Remove only a near-uniform light background connected to the image border.
+        if (mode in listOf("OUTLINE", "SKETCH", "COMIC")) {
+            working = removeUniformLightBackground(working, width, height)
+        }
+        if (mode in listOf("OUTLINE", "BLACK & WHITE", "SKETCH", "COMIC")) {
+            working = autoContrast(working)
+        }
+
+        val output = IntArray(input.size) { -0x1000000 or 0xFFFFFF }
         when (mode) {
             "OUTLINE" -> {
-                val edges = edgeMap(gray, width, height)
+                val edges = edgeMap(working, width, height)
                 val threshold = (210f - strength * 165f).coerceIn(35f, 210f)
                 for (i in output.indices) output[i] = opaqueGray(if (edges[i] > threshold) 0 else 255)
             }
             "BLACK & WHITE" -> {
                 val threshold = (190f - strength * 100f).coerceIn(45f, 210f)
-                for (i in gray.indices) output[i] = opaqueGray(if (gray[i] < threshold) 0 else 255)
+                for (i in working.indices) output[i] = opaqueGray(if (working[i] < threshold) 0 else 255)
             }
             "SHADING" -> {
+                val contrasted = autoContrast(working)
                 val contrast = 1.15f + strength * 1.35f
                 val gamma = 0.85f + (1f - strength) * 0.45f
-                for (i in gray.indices) {
-                    val normalized = gray[i] / 255f
+                for (i in working.indices) {
+                    val normalized = contrasted[i] / 255f
                     val curved = Math.pow(normalized.toDouble(), gamma.toDouble()).toFloat() * 255f
                     output[i] = opaqueGray(((curved - 128f) * contrast + 128f).toInt().coerceIn(0, 255))
                 }
             }
             "SKETCH" -> {
-                // Pencil-style approximation: edge emphasis mixed with a light paper base.
-                val edges = edgeMap(gray, width, height)
+                val edges = edgeMap(working, width, height)
                 val threshold = 24f + (1f - strength) * 34f
-                for (i in gray.indices) {
-                    val pencil = (255f - edges[i] * 0.82f - (255 - gray[i]) * 0.12f).toInt()
+                for (i in working.indices) {
+                    val pencil = (255f - edges[i] * 0.82f - (255 - working[i]) * 0.12f).toInt()
                     output[i] = opaqueGray(if (edges[i] > threshold) pencil.coerceIn(20, 235) else 248)
                 }
             }
             "COMIC" -> {
-                val edges = edgeMap(gray, width, height)
+                val edges = edgeMap(working, width, height)
                 val levels = 3 + (strength * 2f).toInt()
                 val step = 256 / levels
                 val threshold = 62f - strength * 22f
-                for (i in gray.indices) {
-                    val poster = ((gray[i] / step) * step + step / 2).coerceIn(0, 255)
+                for (i in working.indices) {
+                    val poster = ((working[i] / step) * step + step / 2).coerceIn(0, 255)
                     output[i] = opaqueGray(if (edges[i] > threshold) 12 else poster)
                 }
             }
             "PIXEL ART" -> {
-                // Block-average luminance and quantized tones; not a claimed palette mode.
                 val block = (3 + ((1f - strength) * 9f).toInt()).coerceIn(3, 12)
                 val levels = 5
-                for (by in 0 until height step block) {
-                    for (bx in 0 until width step block) {
-                        var sum = 0
-                        var count = 0
-                        for (y in by until minOf(by + block, height)) {
-                            for (x in bx until minOf(bx + block, width)) {
-                                sum += gray[y * width + x]
-                                count++
-                            }
-                        }
-                        val average = if (count == 0) 255 else sum / count
-                        val quantized = ((average * levels / 256) * (255 / (levels - 1))).coerceIn(0, 255)
-                        for (y in by until minOf(by + block, height)) {
-                            for (x in bx until minOf(bx + block, width)) output[y * width + x] = opaqueGray(quantized)
-                        }
+                for (by in 0 until height step block) for (bx in 0 until width step block) {
+                    var sum = 0
+                    var count = 0
+                    for (y in by until min(by + block, height)) for (x in bx until min(bx + block, width)) {
+                        sum += working[y * width + x]
+                        count++
+                    }
+                    val average = if (count == 0) 255 else sum / count
+                    val quantized = ((average * levels / 256) * (255 / (levels - 1))).coerceIn(0, 255)
+                    for (y in by until min(by + block, height)) for (x in bx until min(bx + block, width)) {
+                        output[y * width + x] = opaqueGray(quantized)
                     }
                 }
             }
-            else -> for (i in gray.indices) {
-                val value = ((gray[i] - 128) * (1f + strength) + 128).toInt().coerceIn(0, 255)
+            else -> for (i in working.indices) {
+                val value = ((working[i] - 128) * (1f + strength) + 128).toInt().coerceIn(0, 255)
                 output[i] = opaqueGray(value)
             }
         }
-
         return Bitmap.createBitmap(width, height, Bitmap.Config.ARGB_8888).apply {
             setPixels(output, 0, width, 0, 0, width, height)
         }
+    }
+
+    private fun edgeAwareDenoise(gray: IntArray, width: Int, height: Int, tolerance: Float, faceMask: BooleanArray): IntArray {
+        val result = gray.copyOf()
+        for (y in 1 until height - 1) for (x in 1 until width - 1) {
+            val i = y * width + x
+            if (faceMask.getOrNull(i) == true) continue
+            val center = gray[i]
+            var sum = center
+            var count = 1
+            for (dy in -1..1) for (dx in -1..1) {
+                if (dx == 0 && dy == 0) continue
+                val value = gray[(y + dy) * width + x + dx]
+                if (abs(value - center) <= tolerance) { sum += value; count++ }
+            }
+            result[i] = sum / count
+        }
+        return result
+    }
+
+    private fun autoContrast(gray: IntArray): IntArray {
+        val histogram = IntArray(256)
+        gray.forEach { histogram[it.coerceIn(0, 255)]++ }
+        val lowTarget = (gray.size * 0.01f).toInt()
+        val highTarget = (gray.size * 0.99f).toInt()
+        var cumulative = 0
+        var low = 0
+        var high = 255
+        for (value in 0..255) {
+            cumulative += histogram[value]
+            if (cumulative >= lowTarget) { low = value; break }
+        }
+        cumulative = 0
+        for (value in 0..255) {
+            cumulative += histogram[value]
+            if (cumulative >= highTarget) { high = value; break }
+        }
+        if (high <= low + 1) return gray
+        val range = (high - low).toFloat()
+        return IntArray(gray.size) { i -> (((gray[i] - low) * 255f / range).toInt()).coerceIn(0, 255) }
+    }
+
+    private fun removeUniformLightBackground(gray: IntArray, width: Int, height: Int): IntArray {
+        if (width < 2 || height < 2) return gray
+        val corners = intArrayOf(gray[0], gray[width - 1], gray[(height - 1) * width], gray[height * width - 1])
+        val average = corners.average().toInt()
+        if (average < 220 || corners.maxOrNull()!! - corners.minOrNull()!! > 18) return gray
+        val tolerance = 20
+        val visited = BooleanArray(gray.size)
+        val queue = IntArray(gray.size)
+        var head = 0
+        var tail = 0
+        fun enqueue(index: Int) {
+            if (!visited[index] && abs(gray[index] - average) <= tolerance) {
+                visited[index] = true
+                queue[tail++] = index
+            }
+        }
+        for (x in 0 until width) { enqueue(x); enqueue((height - 1) * width + x) }
+        for (y in 0 until height) { enqueue(y * width); enqueue(y * width + width - 1) }
+        val result = gray.copyOf()
+        while (head < tail) {
+            val index = queue[head++]
+            result[index] = 255
+            val x = index % width
+            val y = index / width
+            if (x > 0) enqueue(index - 1)
+            if (x < width - 1) enqueue(index + 1)
+            if (y > 0) enqueue(index - width)
+            if (y < height - 1) enqueue(index + width)
+        }
+        return result
+    }
+
+    private fun detectFaceMask(source: Bitmap): BooleanArray {
+        val width = source.width
+        val height = source.height
+        val mask = BooleanArray(width * height)
+        return runCatching {
+            var detectW = 256
+            var detectH = (height.toFloat() * detectW / width).toInt().coerceIn(64, 256)
+            detectW -= detectW % 2
+            detectH -= detectH % 2
+            val scaled = Bitmap.createScaledBitmap(source, detectW, detectH, true)
+            val rgb565 = scaled.copy(Bitmap.Config.RGB_565, false)
+            if (scaled !== source) scaled.recycle()
+            val detector = FaceDetector(detectW, detectH, 8)
+            val faces = Array(8) { FaceDetector.Face() }
+            val found = detector.findFaces(rgb565, faces)
+            rgb565.recycle()
+            val scaleX = width.toFloat() / detectW
+            val scaleY = height.toFloat() / detectH
+            for (index in 0 until found) {
+                val face = faces[index]
+                val mid = PointF()
+                face.getMidPoint(mid)
+                val eye = face.eyesDistance()
+                if (eye <= 0f) continue
+                val left = ((mid.x - eye * 1.55f) * scaleX).toInt().coerceIn(0, width - 1)
+                val right = ((mid.x + eye * 1.55f) * scaleX).toInt().coerceIn(0, width - 1)
+                val top = ((mid.y - eye * 1.55f) * scaleY).toInt().coerceIn(0, height - 1)
+                val bottom = ((mid.y + eye * 2.15f) * scaleY).toInt().coerceIn(0, height - 1)
+                for (y in top..bottom) for (x in left..right) mask[y * width + x] = true
+            }
+            mask
+        }.getOrElse { BooleanArray(width * height) }
     }
 
     private fun edgeMap(gray: IntArray, width: Int, height: Int): FloatArray {
