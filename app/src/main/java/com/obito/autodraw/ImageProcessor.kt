@@ -15,6 +15,39 @@ import kotlin.math.sqrt
  * that is later converted into the shared stroke plan.
  */
 object ImageProcessor {
+    /**
+     * Offline, deterministic enhancement pass. It uses local edge-aware
+     * sharpening and luminance contrast; no image is uploaded or sent online.
+     * This is not a generative AI model.
+     */
+    fun enhanceLocally(source: Bitmap): Bitmap {
+        val width = source.width
+        val height = source.height
+        if (width < 3 || height < 3) return source.copy(Bitmap.Config.ARGB_8888, false)
+        val input = IntArray(width * height)
+        source.getPixels(input, 0, width, 0, 0, width, height)
+        val output = input.copyOf()
+        for (y in 1 until height - 1) for (x in 1 until width - 1) {
+            val i = y * width + x
+            val center = input[i]
+            val neighbors = intArrayOf(input[i - width], input[i + width], input[i - 1], input[i + 1])
+            val avgR = neighbors.sumOf { (it ushr 16) and 255 } / 4
+            val avgG = neighbors.sumOf { (it ushr 8) and 255 } / 4
+            val avgB = neighbors.sumOf { it and 255 } / 4
+            val r = (center ushr 16) and 255
+            val g = (center ushr 8) and 255
+            val b = center and 255
+            val localEdge = maxOf(kotlin.math.abs(r - avgR), kotlin.math.abs(g - avgG), kotlin.math.abs(b - avgB))
+            val amount = if (localEdge > 42) 0.18f else 0.42f
+            val nr = (r + (r - avgR) * amount).toInt().coerceIn(0, 255)
+            val ng = (g + (g - avgG) * amount).toInt().coerceIn(0, 255)
+            val nb = (b + (b - avgB) * amount).toInt().coerceIn(0, 255)
+            output[i] = (center and -0x1000000) or (nr shl 16) or (ng shl 8) or nb
+        }
+        return Bitmap.createBitmap(width, height, Bitmap.Config.ARGB_8888).apply {
+            setPixels(output, 0, width, 0, 0, width, height)
+        }
+    }
     fun process(source: Bitmap, mode: String, detail: Float, subMode: String = "FULL"): Bitmap {
         if (mode == "COLOR") {
             require(ColorPalette.isLoaded) { "Load the original 120-colour palette before COLOR mode" }
