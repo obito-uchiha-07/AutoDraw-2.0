@@ -18,7 +18,7 @@ Target branch: `vyrox-integrated-dashboard`
 - [x] Implement transparent draggable/resizable Smart Drawing Frame overlay with saved bounds.
 - [x] Persist frame bounds and map stroke-plan coordinates into the frame.
 - [x] Connect floating controller START/PAUSE/STOP and SHOW/HIDE FRAME actions to the shared session.
-- [ ] Add background/recovery handling and truthful engine status.
+- [ ] Add durable background/recovery state after process death and full runtime status reconciliation.
 - [ ] Integrate the user's exact 120-colour palette (12x10, original RGB/order). This requires the original palette image; do not generate substitute colours.
 - [ ] Implement colour-by-colour prompts, retry, skip and continue using the exact palette.
 - [ ] Test all seven modes, pause/resume, frame mapping and target-app behaviour on a physical device.
