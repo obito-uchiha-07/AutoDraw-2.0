@@ -83,4 +83,4 @@ Target branch: `vyrox-integrated-dashboard`
 - [x] Added automatic drawing-mode recommendation and one-tap application; COLOR still requires the original 120-colour palette.
 - [x] Added 90-degree rotation, horizontal flip and optional 10% center crop before image processing.
 - [ ] Physical zero-gap coverage, brush-width calibration and correction passes remain unverified and are not claimed complete.
-- [ ] Curved/contour gestures, before/after comparison, persistent drawing history and performance-profile selector remain pending.
+- [ ] Curved/contour gestures and persistent multi-session drawing history remain pending.
