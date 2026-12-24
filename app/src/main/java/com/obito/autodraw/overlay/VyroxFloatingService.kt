@@ -372,7 +372,7 @@ class VyroxFloatingService : Service() {
                             else -> dp(246)
                         }
                         val screenHeight = resources.displayMetrics.heightPixels
-                        val safeHeight = desired.coerceAtMost((screenHeight - lp.y).coerceAtLeast(dp(164)))
+                        val safeHeight = desired.coerceAtMost(screenHeight.coerceAtLeast(dp(164)))
                         if (lp.height != safeHeight) {
                             lp.height = safeHeight
                             lp.y = lp.y.coerceAtMost((screenHeight - safeHeight).coerceAtLeast(0))
