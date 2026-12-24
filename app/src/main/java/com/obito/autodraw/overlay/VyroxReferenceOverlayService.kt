@@ -24,8 +24,8 @@ class VyroxReferenceOverlayService : Service() {
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
         when (intent?.action ?: ACTION_TOGGLE) {
             ACTION_SHOW -> showReference()
-            ACTION_HIDE -> hideReference()
-            ACTION_TOGGLE -> if (imageView == null) showReference() else hideReference()
+            ACTION_HIDE -> { hideReference(); stopSelf() }
+            ACTION_TOGGLE -> if (imageView == null) showReference() else { hideReference(); stopSelf() }
         }
         return START_NOT_STICKY
     }
