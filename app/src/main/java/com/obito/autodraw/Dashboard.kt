@@ -223,9 +223,15 @@ fun VyroxDashboard() {
                 val options = BitmapFactory.Options().apply { inSampleSize = sample.coerceAtLeast(1) }
                 val bitmap = context.contentResolver.openInputStream(uri)?.use { BitmapFactory.decodeStream(it, null, options) }
                     ?: error("Could not decode image")
-                val transformed = bitmap
-                if (mode == "COLOR") require(ColorPalette.isLoaded) { "Load your original 120-shade palette first" }
-                ImageProcessor.process(transformed, mode, tuning.detail, subMode)
+                try {
+                    if (mode == "COLOR") require(ColorPalette.isLoaded) { "Load your original 120-shade palette first" }
+                    // Every processing mode returns its own output bitmap. Release
+                    // the decoded source immediately so large-image sessions do
+                    // not keep both full-size buffers alive.
+                    ImageProcessor.process(bitmap, mode, tuning.detail, subMode)
+                } finally {
+                    if (!bitmap.isRecycled) bitmap.recycle()
+                }
             }.getOrNull()
         }
         val result = processedPair
