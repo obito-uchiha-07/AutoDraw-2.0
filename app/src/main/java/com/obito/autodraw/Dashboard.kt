@@ -80,6 +80,7 @@ fun VyroxDashboard() {
     var paletteMessage by remember { mutableStateOf("PALETTE NOT LOADED · SELECT ORIGINAL 12×10 IMAGE") }
     var processedPreview by remember { mutableStateOf<Bitmap?>(null) }
     var strokePlan by remember { mutableStateOf<VyroxStrokePlan?>(null) }
+    var imageDiagnostics by remember { mutableStateOf<VyroxImageDiagnostics?>(null) }
     var completedStrokes by remember { mutableIntStateOf(0) }
     var drawingActive by remember { mutableStateOf(false) }
     var drawingPaused by remember { mutableStateOf(false) }
@@ -97,6 +98,7 @@ fun VyroxDashboard() {
         imageUri = null
         processedPreview = null
         strokePlan = null
+        imageDiagnostics = null
         VyroxDrawingSession.setPlan(null, mode)
         VyroxDrawingSession.clearSavedPlan(context)
         completedStrokes = 0
@@ -118,6 +120,7 @@ fun VyroxDashboard() {
             imageUri = uri
             processedPreview = null
             strokePlan = null
+            imageDiagnostics = null
             VyroxDrawingSession.setPlan(null, mode)
             VyroxDrawingSession.clearSavedPlan(context)
             completedStrokes = 0
@@ -220,6 +223,12 @@ fun VyroxDashboard() {
             processedPreview = result
             VyroxDrawingSession.referenceBitmap = result
             strokePlan = result?.let { VyroxStrokePlanner.build(it, preserveExactColors = mode == "COLOR") }
+            val generatedPlan = strokePlan
+            imageDiagnostics = withContext(Dispatchers.IO) {
+                if (result != null && generatedPlan != null)
+                    VyroxSmartOptimizer.diagnose(result, generatedPlan.strokes.size)
+                else null
+            }
             VyroxDrawingSession.setPlan(strokePlan, mode)
             withContext(Dispatchers.IO) { VyroxDrawingSession.savePlan(context) }
             completedStrokes = 0
@@ -372,6 +381,26 @@ fun VyroxDashboard() {
                             }
                         }
                     }
+                }
+            }
+            imageDiagnostics?.let { stats ->
+                PanelCard("SMART ANALYSIS", "REGION-AWARE STROKE ORDER") {
+                    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+                        Column(Modifier.weight(1f)) {
+                            Text("DETAIL PROFILE", color = Muted, fontSize = 9.sp)
+                            Text(stats.detailLevel, color = Neon, fontSize = 11.sp, fontWeight = FontWeight.Bold)
+                        }
+                        Column(Modifier.weight(1f)) {
+                            Text("EDGE DENSITY", color = Muted, fontSize = 9.sp)
+                            Text("${stats.edgeDensity}%", color = Neon, fontSize = 11.sp, fontWeight = FontWeight.Bold)
+                        }
+                        Column(Modifier.weight(1f)) {
+                            Text("STROKES", color = Muted, fontSize = 9.sp)
+                            Text(stats.strokeCount.toString(), color = Neon, fontSize = 11.sp, fontWeight = FontWeight.Bold)
+                        }
+                    }
+                    Text("ESTIMATED EXECUTION · ${stats.estimatedSeconds / 60}m ${stats.estimatedSeconds % 60}s", color = Muted, fontSize = 9.sp)
+                    Text("Estimate only; actual time depends on target-app response and manual palette changes.", color = Muted, fontSize = 8.sp)
                 }
             }
             PanelCard("CONTROLLERS", "") {
