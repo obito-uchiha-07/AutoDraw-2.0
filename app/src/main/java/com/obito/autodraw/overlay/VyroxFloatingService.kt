@@ -282,7 +282,7 @@ class VyroxFloatingService : Service() {
                         cornerRadius = dp(1).toFloat()
                         setStroke(dp(if (index == colourIndex) 3 else 1), if (index == colourIndex) Color.WHITE else 0x66000000)
                     }
-                    contentDescription = "Palette slot $index"
+                    contentDescription = "Palette colour ${index + 1}"
                     setOnClickListener { paletteGrid.visibility = View.GONE }
                 }
                 paletteCells.add(cell)
