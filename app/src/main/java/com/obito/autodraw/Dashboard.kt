@@ -291,6 +291,17 @@ fun VyroxDashboard() {
         }
     }
 
+    // Release replaced preview bitmaps after Compose stops displaying them.
+    DisposableEffect(processedPreview) {
+        val displayedBitmap = processedPreview
+        onDispose {
+            if (displayedBitmap != null &&
+                displayedBitmap !== VyroxDrawingSession.referenceBitmap &&
+                !displayedBitmap.isRecycled
+            ) displayedBitmap.recycle()
+        }
+    }
+
     // Cache the Compose bitmap wrapper so progress updates do not recreate it.
     val previewImage = remember(processedPreview) { processedPreview?.asImageBitmap() }
     MaterialTheme(colorScheme = darkColorScheme(primary = Neon, secondary = Cyan, background = Background, surface = Panel)) {

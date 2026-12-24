@@ -41,9 +41,13 @@ data class VyroxStrokePlan(
  * Collinear points are removed: only stroke starts, turns and ends are stored.
  */
 object VyroxStrokePlanner {
-    private const val MAX_PLAN_WIDTH = 384
-    private const val MAX_PLAN_HEIGHT = 576
-    private const val MAX_PLAN_PIXELS = 100_000
+    private const val MAX_PLAN_WIDTH = 512
+    private const val MAX_PLAN_HEIGHT = 768
+    private const val MAX_PLAN_PIXELS = 160_000
+    private const val MIN_PIXELS_PER_STROKE = 6
+    private const val MAX_PIXELS_PER_STROKE = 10
+    private const val MAX_STROKES = 30_000
+    private const val COLOR_TOLERANCE_SQUARED = 28 * 28 * 3
 
     fun build(bitmap: Bitmap, preserveExactColors: Boolean = false): VyroxStrokePlan {
         require(bitmap.width > 0 && bitmap.height > 0) { "Image is empty" }
@@ -72,7 +76,6 @@ object VyroxStrokePlanner {
         var previousY = 0
         var previousDx = 0
         var previousDy = 0
-        var key = 0
         var red = 0
         var green = 0
         var blue = 0
@@ -84,6 +87,19 @@ object VyroxStrokePlanner {
             val ny = y.toFloat() / targetHeight
             val last = points.size
             if (last < 2 || points[last - 2] != nx || points[last - 1] != ny) {
+                if (points.size >= 1022) {
+                    val compact = ArrayList<Float>(points.size / 2 + 2)
+                    for (index in points.indices step 4) {
+                        compact.add(points[index])
+                        compact.add(points[index + 1])
+                    }
+                    val end = points.size - 2
+                    if (compact.size < 2 || compact[compact.size - 2] != points[end] || compact[compact.size - 1] != points[end + 1]) {
+                        compact.add(points[end])
+                        compact.add(points[end + 1])
+                    }
+                    points = compact
+                }
                 points.add(nx)
                 points.add(ny)
             }
@@ -120,8 +136,23 @@ object VyroxStrokePlanner {
 
         fun visit(x: Int, y: Int) {
             val color = pixels[y * targetWidth + x]
-            val nextKey = colorKey(color)
-            if (count > 0 && nextKey != key) flush()
+            val r = (color ushr 16) and 255
+            val g = (color ushr 8) and 255
+            val b = color and 255
+
+            // Do not create one Android gesture for every tiny colour change.
+            // Wait for a short run, then split only when its average colour
+            // differs enough. This bounds ordinary photo plans to ~27k strokes.
+            if (count >= MIN_PIXELS_PER_STROKE && result.size < MAX_STROKES - 1) {
+                val avgR = red / count
+                val avgG = green / count
+                val avgB = blue / count
+                val dr = r - avgR
+                val dg = g - avgG
+                val db = b - avgB
+                val distance = dr * dr + dg * dg + db * db
+                if (distance > COLOR_TOLERANCE_SQUARED || count >= MAX_PIXELS_PER_STROKE) flush()
+            }
 
             if (count == 0) {
                 startX = x
@@ -130,7 +161,6 @@ object VyroxStrokePlanner {
                 endY = y
                 previousX = x
                 previousY = y
-                key = nextKey
                 appendPoint(x, y)
             } else {
                 val dx = x - previousX
@@ -148,14 +178,10 @@ object VyroxStrokePlanner {
                 endY = y
             }
 
-            red += (color ushr 16) and 255
-            green += (color ushr 8) and 255
-            blue += color and 255
+            red += r
+            green += g
+            blue += b
             count++
-            // Keep each persisted/accessibility polyline bounded. When the
-            // turn list reaches 511 points, flush at this pixel; the next
-            // pixel begins a new stroke at its adjacent position.
-            if (points.size >= 1022) flush()
         }
 
         // Alternate paired diagonal sweeps with paired horizontal serpentine
@@ -190,12 +216,6 @@ object VyroxStrokePlanner {
         return VyroxStrokePlan(targetWidth, targetHeight, result)
     }
 
-    private fun colorKey(color: Int): Int {
-        val r = ((color ushr 16) and 255) shr 3
-        val g = ((color ushr 8) and 255) shr 3
-        val b = (color and 255) shr 3
-        return (r shl 10) or (g shl 5) or b
-    }
 }
 
 @Composable
