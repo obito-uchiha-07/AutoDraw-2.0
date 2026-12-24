@@ -41,9 +41,20 @@ class VyroxFloatingService : Service() {
             val percent = if (total == 0) 0 else done * 100 / total
             progressText?.text = "STROKES: $done/$total · $percent%"
             val colorIndex = VyroxDrawingSession.requiredColorIndex
-            colorText?.text = if (VyroxDrawingSession.mode == "COLOR" && colorIndex in 0 until ColorPalette.SLOT_COUNT) {
-                "COLOUR: " + ColorPalette.slotLabel(colorIndex) + " · " + (ColorPalette.SLOT_COUNT - colorIndex) + " LEFT"
-            } else "COLOUR: MODE-DEPENDENT"
+            if (VyroxDrawingSession.mode == "COLOR" && colorIndex in 0 until ColorPalette.SLOT_COUNT) {
+                val swatch = ColorPalette.swatchAt(colorIndex) ?: Color.BLACK
+                colorText?.text = "COLOUR: " + ColorPalette.slotLabel(colorIndex) + " · " + (ColorPalette.SLOT_COUNT - colorIndex) + " LEFT"
+                colorText?.setBackgroundColor(swatch)
+                val red = Color.red(swatch)
+                val green = Color.green(swatch)
+                val blue = Color.blue(swatch)
+                val luminance = (red * 299 + green * 587 + blue * 114) / 1000
+                colorText?.setTextColor(if (luminance > 150) Color.BLACK else Color.WHITE)
+            } else {
+                colorText?.text = "COLOUR: MODE-DEPENDENT"
+                colorText?.setBackgroundColor(Color.TRANSPARENT)
+                colorText?.setTextColor(neon)
+            }
             if (expanded) handler.postDelayed(this, 500)
         }
     }
