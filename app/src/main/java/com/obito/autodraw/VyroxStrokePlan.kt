@@ -110,47 +110,60 @@ object VyroxStrokePlanner {
             previousDy = 0
         }
 
-        for (y in 0 until targetHeight) {
-            val forward = y % 2 == 0
-            var x = if (forward) 0 else targetWidth - 1
-            val end = if (forward) targetWidth else -1
-            val step = if (forward) 1 else -1
-            while (x != end) {
-                val color = pixels[y * targetWidth + x]
-                val nextKey = colorKey(color)
-                if (count > 0 && nextKey != key) flush()
+        fun visit(x: Int, y: Int) {
+            val color = pixels[y * targetWidth + x]
+            val nextKey = colorKey(color)
+            if (count > 0 && nextKey != key) flush()
 
-                if (count == 0) {
-                    startX = x
-                    startY = y
-                    endX = x
-                    endY = y
-                    previousX = x
-                    previousY = y
-                    key = nextKey
-                    appendPoint(x, y)
-                } else {
-                    val dx = x - previousX
-                    val dy = y - previousY
-                    if ((previousDx != 0 || previousDy != 0) &&
-                        (dx != previousDx || dy != previousDy)
-                    ) {
-                        appendPoint(previousX, previousY)
-                    }
-                    previousDx = dx
-                    previousDy = dy
-                    previousX = x
-                    previousY = y
-                    endX = x
-                    endY = y
+            if (count == 0) {
+                startX = x
+                startY = y
+                endX = x
+                endY = y
+                previousX = x
+                previousY = y
+                key = nextKey
+                appendPoint(x, y)
+            } else {
+                val dx = x - previousX
+                val dy = y - previousY
+                if ((previousDx != 0 || previousDy != 0) &&
+                    (dx != previousDx || dy != previousDy)
+                ) {
+                    appendPoint(previousX, previousY)
                 }
-
-                red += (color ushr 16) and 255
-                green += (color ushr 8) and 255
-                blue += color and 255
-                count++
-                x += step
+                previousDx = dx
+                previousDy = dy
+                previousX = x
+                previousY = y
+                endX = x
+                endY = y
             }
+
+            red += (color ushr 16) and 255
+            green += (color ushr 8) and 255
+            blue += color and 255
+            count++
+        }
+
+        // Alternate paired diagonal sweeps with paired horizontal serpentine
+        // sweeps. Every pixel is visited exactly once and each successive point
+        // is adjacent, while the drawing direction changes across all axes.
+        var bandY = 0
+        var bandIndex = 0
+        while (bandY + 1 < targetHeight) {
+            if (bandIndex % 2 == 0) {
+                for (x in 0 until targetWidth) visit(x, bandY + (x and 1))
+                for (x in targetWidth - 1 downTo 0) visit(x, bandY + 1 - (x and 1))
+            } else {
+                for (x in 0 until targetWidth) visit(x, bandY)
+                for (x in targetWidth - 1 downTo 0) visit(x, bandY + 1)
+            }
+            bandY += 2
+            bandIndex++
+        }
+        if (bandY < targetHeight) {
+            for (x in 0 until targetWidth) visit(x, bandY)
         }
         flush()
 
