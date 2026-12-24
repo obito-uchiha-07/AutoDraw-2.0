@@ -9,7 +9,7 @@ import android.graphics.Color
  * stored locally, and never synthesized or replaced with approximate colours.
  */
 object ColorPalette {
-    const val SLOT_COUNT = 120
+    const val SLOT_COUNT = 121
     const val BLACK_FIRST_INDEX = 0
     private const val PREFS = "vyrox_exact_palette"
     private const val KEY_SWATCHES = "rgb_values"
@@ -28,22 +28,27 @@ object ColorPalette {
     }
 
     /**
-     * Samples the centre of each cell in a tightly cropped 12-column by 10-row image.
-     * The first cell must be pure black; otherwise the image is rejected.
+     * Samples the grayscale strip's final black cell, then the 12x10 colour grid.
+     * The 120 chromatic swatches retain their original row/column order.
      */
     fun loadFromBitmap(context: Context, bitmap: Bitmap): Boolean {
         if (bitmap.width < 12 || bitmap.height < 10) return false
         val colors = IntArray(SLOT_COUNT)
         val cellW = bitmap.width.toFloat() / 12f
-        val cellH = bitmap.height.toFloat() / 10f
+        val gridTop = (bitmap.height * 0.097f).toInt().coerceIn(1, bitmap.height - 1)
+        val gridHeight = bitmap.height - gridTop
+        val blackX = (11.5f * cellW).toInt().coerceIn(0, bitmap.width - 1)
+        val grayY = (gridTop * 0.5f).toInt().coerceIn(0, bitmap.height - 1)
+        colors[BLACK_FIRST_INDEX] = bitmap.getPixel(blackX, grayY) or (0xFF shl 24)
+        if (colors[BLACK_FIRST_INDEX] != Color.BLACK) return false
+        val cellH = gridHeight.toFloat() / 10f
         for (row in 0 until 10) {
             for (col in 0 until 12) {
                 val x = ((col + 0.5f) * cellW).toInt().coerceIn(0, bitmap.width - 1)
-                val y = ((row + 0.5f) * cellH).toInt().coerceIn(0, bitmap.height - 1)
-                colors[row * 12 + col] = bitmap.getPixel(x, y) or (0xFF shl 24)
+                val y = (gridTop + (row + 0.5f) * cellH).toInt().coerceIn(0, bitmap.height - 1)
+                colors[1 + row * 12 + col] = bitmap.getPixel(x, y) or (0xFF shl 24)
             }
         }
-        if (colors[BLACK_FIRST_INDEX] != Color.BLACK) return false
         loadExactSwatches(colors)
         context.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit()
             .putString(KEY_SWATCHES, colors.joinToString(",") { it.toString() })
@@ -61,7 +66,7 @@ object ColorPalette {
 
     fun slotLabel(index: Int): String {
         require(index in 0 until SLOT_COUNT)
-        return if (index == BLACK_FIRST_INDEX) "BLACK" else "PALETTE SLOT ${index + 1}"
+        return if (index == BLACK_FIRST_INDEX) "BLACK" else "PALETTE SLOT $index"
     }
 
     fun swatchAt(index: Int): Int? = if (isLoaded && index in 0 until SLOT_COUNT) swatches[index] else null
