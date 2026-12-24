@@ -270,6 +270,7 @@ fun VyroxDashboard() {
                     currentCoroutineContext().ensureActive()
                     processed ?: throw (lastOutOfMemory ?: IllegalStateException("Could not process image"))
                 } catch (cancelled: CancellationException) {
+                    processed?.let { if (!it.isRecycled) it.recycle() }
                     throw cancelled
                 } catch (_: OutOfMemoryError) {
                     null
@@ -282,10 +283,18 @@ fun VyroxDashboard() {
         if (imageUri == uri) {
             processedPreview = result
             VyroxDrawingSession.referenceBitmap = result
-            val generatedPlan = imagePipelineMutex.withLock {
-                withContext(Dispatchers.Default) {
-                    result?.let { VyroxStrokePlanner.build(it, preserveExactColors = mode == "COLOR") }
+            val generatedPlan = try {
+                imagePipelineMutex.withLock {
+                    withContext(Dispatchers.Default) {
+                        result?.let { VyroxStrokePlanner.build(it, preserveExactColors = mode == "COLOR") }
+                    }
                 }
+            } catch (cancelled: CancellationException) {
+                throw cancelled
+            } catch (_: OutOfMemoryError) {
+                null
+            } catch (_: Exception) {
+                null
             }
             strokePlan = generatedPlan
             VyroxDrawingSession.setPlan(strokePlan, mode)
@@ -294,13 +303,14 @@ fun VyroxDashboard() {
             }
             completedStrokes = 0
             processing = false
-            if (result != null) {
+            if (result != null && strokePlan != null) {
                 addEvent("Preview ready · ${result.width}×${result.height}")
                 addEvent("Shared stroke plan generated · ${strokePlan?.strokes?.size ?: 0} local strokes")
-                sessionMessage = if (mode == "COLOR" && !ColorPalette.isLoaded)
-                    "PREVIEW READY · ORIGINAL 120-COLOUR PALETTE REQUIRED"
-                else "PREVIEW READY · LOCAL PREVIEW ONLY"
+                sessionMessage = "PREVIEW READY · LOCAL PREVIEW ONLY"
                 if (mode == "COLOR" && ColorPalette.isLoaded && currentColorIndex < 0) currentColorIndex = 0
+            } else if (result != null) {
+                addEvent("ERROR · preview ready but stroke plan could not be allocated")
+                sessionMessage = "PLAN FAILED · TRY A SMALLER IMAGE"
             } else {
                 addEvent("ERROR · image decode or processing failed")
                 sessionMessage = "PREVIEW FAILED · TRY ANOTHER IMAGE"
