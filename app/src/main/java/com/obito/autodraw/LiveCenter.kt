@@ -34,8 +34,8 @@ fun VyroxLiveCenter(
     val visibleCompleted = if (actualExecution) VyroxDrawingSession.completed else completedStrokes
     Column(
         Modifier.fillMaxWidth()
-            .background(Color(0xEE05070B), RoundedCornerShape(14.dp))
-            .border(1.dp, LiveNeon.copy(alpha = .3f), RoundedCornerShape(14.dp))
+            .background(Color(0xEE05070B), RoundedCornerShape(4.dp))
+            .border(1.dp, LiveNeon.copy(alpha = .3f), RoundedCornerShape(4.dp))
             .padding(13.dp),
         verticalArrangement = Arrangement.spacedBy(10.dp)
     ) {
@@ -46,9 +46,9 @@ fun VyroxLiveCenter(
                 val pressed by interaction.collectIsPressedAsState()
                 Box(
                     Modifier.weight(1f)
-                        .shadow(if (pressed) 12.dp else 0.dp, RoundedCornerShape(8.dp), ambientColor = LiveNeon, spotColor = LiveNeon)
-                        .background(if (tab == item || pressed) LiveNeon.copy(alpha = .13f) else Color(0xFF080B13), RoundedCornerShape(8.dp))
-                        .border(if (pressed) 2.dp else 1.dp, if (tab == item || pressed) LiveNeon else LiveMuted.copy(alpha = .25f), RoundedCornerShape(8.dp))
+                        .shadow(if (pressed) 12.dp else 0.dp, RoundedCornerShape(4.dp), ambientColor = LiveNeon, spotColor = LiveNeon)
+                        .background(if (tab == item || pressed) LiveNeon.copy(alpha = .13f) else Color(0xFF080B13), RoundedCornerShape(4.dp))
+                        .border(if (pressed) 2.dp else 1.dp, if (tab == item || pressed) LiveNeon else LiveMuted.copy(alpha = .25f), RoundedCornerShape(4.dp))
                         .clickable(interactionSource = interaction, indication = null) { tab = item }
                         .padding(vertical = 10.dp),
                     contentAlignment = Alignment.Center
@@ -59,7 +59,7 @@ fun VyroxLiveCenter(
         }
         Box(
             Modifier.fillMaxWidth().height(230.dp)
-                .border(1.dp, LiveMuted.copy(alpha = .18f), RoundedCornerShape(9.dp)),
+                .border(1.dp, LiveMuted.copy(alpha = .18f), RoundedCornerShape(4.dp)),
             contentAlignment = Alignment.Center
         ) {
             if (tab == "PREVIEW") {
@@ -77,15 +77,18 @@ fun VyroxLiveCenter(
         Text("MODE  ·  $currentMode", color = LiveNeon, fontSize = 10.sp, fontWeight = FontWeight.Bold)
         Text("STYLE  ·  $currentSubMode", color = LiveMuted, fontSize = 9.sp)
         if (tab == "LIVE MIRROR" && total > 0) {
-            val remaining = if (actualExecution) VyroxDrawingSession.estimatedRemainingSeconds
-                else ((total - visibleCompleted).coerceAtLeast(0) * 120L) / 1000L
+            val remaining = VyroxDrawingSession.estimatedRemainingSeconds
             val percent = (visibleCompleted * 100 / total).coerceIn(0, 100)
             LinearProgressIndicator(
                 progress = { visibleCompleted.toFloat() / total.toFloat() },
                 modifier = Modifier.fillMaxWidth(), color = LiveNeon, trackColor = LiveMuted.copy(alpha = .2f)
             )
             Text("$percent% COMPLETE · $visibleCompleted / $total STROKES", color = LiveNeon, fontSize = 9.sp, fontWeight = FontWeight.Bold)
-            Text("EST. REMAINING · ${remaining / 60}m ${remaining % 60}s", color = LiveMuted, fontSize = 9.sp)
+            Text(
+                if (actualExecution) "EST. REMAINING · ${remaining / 60}m ${remaining % 60}s"
+                else "ETA · WAITING FOR LIVE DRAWING",
+                color = LiveMuted, fontSize = 9.sp
+            )
         }
         Text(if (tab == "LIVE MIRROR") sessionMessage else if (sessionActive) "PROCESSED RESULT" else "READY", color = LiveMuted, fontSize = 9.sp)
     }
