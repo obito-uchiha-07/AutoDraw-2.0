@@ -192,15 +192,20 @@ class VyroxFloatingService : Service() {
         val utilityRow = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL }
         val frame = label("SHOW / HIDE FRAME", 8f)
         frame.setOnClickListener {
-            val intent = Intent(this@VyroxFloatingService, SmartDrawingFrameService::class.java)
-                .setAction(SmartDrawingFrameService.ACTION_TOGGLE)
-            startService(intent)
+            startService(Intent(this@VyroxFloatingService, SmartDrawingFrameService::class.java).setAction(SmartDrawingFrameService.ACTION_TOGGLE))
+            showBubble()
+        }
+        val reference = label("REFERENCE", 8f)
+        reference.setOnClickListener {
+            startService(Intent(this@VyroxFloatingService, VyroxReferenceOverlayService::class.java).setAction(VyroxReferenceOverlayService.ACTION_TOGGLE))
+            showBubble()
         }
         val mirror = label("LIVE MIRROR", 8f)
         mirror.setOnClickListener {
             startActivity(Intent(this@VyroxFloatingService, MainActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
         }
         utilityRow.addView(frame, LinearLayout.LayoutParams(0, dp(36), 1f))
+        utilityRow.addView(reference, LinearLayout.LayoutParams(0, dp(36), 1f))
         utilityRow.addView(mirror, LinearLayout.LayoutParams(0, dp(36), 1f))
         panel.addView(utilityRow)
 
