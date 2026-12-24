@@ -5,11 +5,11 @@ import android.graphics.Bitmap
 import android.graphics.Color
 
 /**
- * Exact 120-slot palette contract. Values are sampled from the user's 12x10 image,
+ * Exact 120-slot palette contract, including black as slot 1. Values are sampled from the user's 12x10 image,
  * stored locally, and never synthesized or replaced with approximate colours.
  */
 object ColorPalette {
-    const val SLOT_COUNT = 121
+    const val SLOT_COUNT = 120
     const val BLACK_FIRST_INDEX = 0
     private const val PREFS = "vyrox_exact_palette"
     private const val KEY_SWATCHES = "rgb_values"
@@ -28,7 +28,7 @@ object ColorPalette {
     }
 
     /**
-     * Samples the grayscale strip's final black cell, then the 12x10 colour grid.
+     * Samples the grayscale strip's final black cell, then the first 119 cells of the 12x10 colour grid.
      * The 120 chromatic swatches retain their original row/column order.
      */
     fun loadFromBitmap(context: Context, bitmap: Bitmap): Boolean {
@@ -44,9 +44,11 @@ object ColorPalette {
         val cellH = gridHeight.toFloat() / 10f
         for (row in 0 until 10) {
             for (col in 0 until 12) {
+                val index = 1 + row * 12 + col
+                if (index >= SLOT_COUNT) continue // black + 119 chromatic cells = 120 total
                 val x = ((col + 0.5f) * cellW).toInt().coerceIn(0, bitmap.width - 1)
                 val y = (gridTop + (row + 0.5f) * cellH).toInt().coerceIn(0, bitmap.height - 1)
-                colors[1 + row * 12 + col] = bitmap.getPixel(x, y) or (0xFF shl 24)
+                colors[index] = bitmap.getPixel(x, y) or (0xFF shl 24)
             }
         }
         loadExactSwatches(colors)
@@ -58,7 +60,7 @@ object ColorPalette {
 
     @Synchronized
     fun loadExactSwatches(colors: IntArray) {
-        require(colors.size == SLOT_COUNT) { "Palette must contain exactly 120 colours" }
+        require(colors.size == SLOT_COUNT) { "Palette must contain exactly 120 colours including black" }
         require(colors[BLACK_FIRST_INDEX] == Color.BLACK) { "Palette slot 1 must be black" }
         swatches = colors.copyOf()
         lookup = null
