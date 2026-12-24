@@ -25,7 +25,7 @@ class VyroxFloatingService : Service() {
     private var root: View? = null
     private var expanded = false
     private var params: WindowManager.LayoutParams? = null
-    private val neon = Color.rgb(165, 107, 255)
+    private val neon = Color.rgb(0, 217, 255)
     private val cyan = Color.rgb(0, 217, 255)
     private var pauseButton: TextView? = null
     private val prefs by lazy { getSharedPreferences(PREFS, MODE_PRIVATE) }
@@ -59,13 +59,13 @@ class VyroxFloatingService : Service() {
     }
 
     private fun panelBackground() = GradientDrawable().apply {
-        colors = intArrayOf(Color.rgb(20, 17, 34), Color.rgb(8, 11, 19))
+        colors = intArrayOf(Color.rgb(3, 14, 20), Color.rgb(0, 0, 0))
         cornerRadius = dp(18).toFloat()
         setStroke(dp(1), neon)
     }
 
     private fun buttonBackground(pressed: Boolean = false) = GradientDrawable().apply {
-        setColor(if (pressed) Color.rgb(55, 34, 82) else Color.rgb(23, 29, 45))
+        setColor(if (pressed) Color.rgb(0, 40, 50) else Color.rgb(5, 12, 18))
         cornerRadius = dp(10).toFloat()
         setStroke(dp(if (pressed) 2 else 1), if (pressed) cyan else neon)
     }
@@ -195,25 +195,34 @@ class VyroxFloatingService : Service() {
             orientation = LinearLayout.HORIZONTAL
             gravity = Gravity.CENTER
         }
-        val start = controlButton("START")
-        start.setOnClickListener {
-            if (VyroxDrawingSession.paused) {
-                VyroxDrawingSession.resume()
-                Toast.makeText(this@VyroxFloatingService, VyroxDrawingSession.status, Toast.LENGTH_SHORT).show()
-            } else {
-                val ok = VyroxDrawingSession.start()
-                Toast.makeText(this@VyroxFloatingService, if (ok) "VYROX drawing active" else VyroxDrawingSession.status, Toast.LENGTH_SHORT).show()
+        val toggle = controlButton(
+            if (VyroxDrawingSession.running && !VyroxDrawingSession.paused) "PAUSE" else if (VyroxDrawingSession.completed > 0) "RESUME" else "START"
+        )
+        pauseButton = toggle
+        toggle.setOnClickListener {
+            when {
+                VyroxDrawingSession.running && !VyroxDrawingSession.paused -> VyroxDrawingSession.pause()
+                VyroxDrawingSession.paused -> VyroxDrawingSession.resume()
+                else -> VyroxDrawingSession.start()
+            }
+            toggle.text = if (VyroxDrawingSession.running && !VyroxDrawingSession.paused) "PAUSE" else if (VyroxDrawingSession.completed > 0) "RESUME" else "START"
+            stats.text = progressText()
+        }
+        controls.addView(toggle, LinearLayout.LayoutParams(-1, dp(46)))
+        panel.addView(controls, LinearLayout.LayoutParams(-1, dp(52)))
+        val stats = label(progressText(), 10f)
+        panel.addView(stats, LinearLayout.LayoutParams(-1, dp(24)))
+        val refresh = android.os.Handler(android.os.Looper.getMainLooper())
+        val refreshTask = object : Runnable {
+            override fun run() {
+                if (root === panel) {
+                    stats.text = progressText()
+                    toggle.text = if (VyroxDrawingSession.running && !VyroxDrawingSession.paused) "PAUSE" else if (VyroxDrawingSession.completed > 0) "RESUME" else "START"
+                    refresh.postDelayed(this, 400L)
+                }
             }
         }
-        val pause = controlButton(if (VyroxDrawingSession.paused) "RESUME" else "PAUSE")
-        pauseButton = pause
-        pause.setOnClickListener {
-            if (VyroxDrawingSession.paused) VyroxDrawingSession.resume() else VyroxDrawingSession.pause()
-            pause.text = if (VyroxDrawingSession.paused) "RESUME" else "PAUSE"
-        }
-        controls.addView(start, LinearLayout.LayoutParams(0, dp(46), 1f).apply { rightMargin = dp(5) })
-        controls.addView(pause, LinearLayout.LayoutParams(0, dp(46), 1f).apply { leftMargin = dp(5) })
-        panel.addView(controls, LinearLayout.LayoutParams(-1, dp(52)))
+        refresh.post(refreshTask)
 
         val resize = label("↘", 13f)
         resize.gravity = Gravity.RIGHT or Gravity.CENTER_VERTICAL
@@ -267,6 +276,13 @@ class VyroxFloatingService : Service() {
             }
         }
         pauseButton = pause
+    }
+
+    private fun progressText(): String {
+        val total = VyroxDrawingSession.plan?.strokes?.size ?: 0
+        val done = VyroxDrawingSession.completed.coerceAtMost(total)
+        val percent = if (total == 0) 0 else done * 100 / total
+        return "$percent%  ·  $done / $total STROKES"
     }
 
     private fun controlButton(text: String): TextView = label(text, 11f).apply {

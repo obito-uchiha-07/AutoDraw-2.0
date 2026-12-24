@@ -44,13 +44,13 @@ private val Muted = Color(0xFF9AA6BA)
 private data class ModeTuning(val maxDimension: Int, val detail: Float, val description: String)
 private fun tuningFor(mode: String, profile: String = "BALANCED"): ModeTuning {
     val base = when (mode) {
-        "OUTLINE" -> ModeTuning(2560, 82f, "Fine edge tracing · preserved contours")
-        "COLOR" -> ModeTuning(2048, 72f, "Exact 120-swatch palette mapping")
-        "SHADING" -> ModeTuning(2048, 68f, "Smooth tonal transitions")
-        "BLACK & WHITE" -> ModeTuning(2560, 76f, "Clean threshold separation")
-        "SKETCH" -> ModeTuning(1920, 64f, "Pencil-like line extraction")
-        "COMIC" -> ModeTuning(1920, 78f, "Bold contours · simplified tones")
-        else -> ModeTuning(1536, 70f, "Pixel art")
+        "OUTLINE" -> ModeTuning(1536, 82f, "Fine edge tracing · preserved contours")
+        "COLOR" -> ModeTuning(1280, 72f, "Exact 120-swatch palette mapping")
+        "SHADING" -> ModeTuning(1280, 68f, "Smooth tonal transitions")
+        "BLACK & WHITE" -> ModeTuning(1536, 76f, "Clean threshold separation")
+        "SKETCH" -> ModeTuning(1280, 64f, "Pencil-like line extraction")
+        "COMIC" -> ModeTuning(1280, 78f, "Bold contours · simplified tones")
+        else -> ModeTuning(1024, 70f, "Pixel art")
     }
     // Profiles affect gesture pacing only; source resolution and detail stay
     // identical so a faster profile never silently sacrifices image accuracy.
@@ -91,7 +91,6 @@ fun VyroxDashboard() {
     var mode by remember { mutableStateOf("OUTLINE") }
     var subMode by remember { mutableStateOf(defaultSubMode("OUTLINE")) }
     var performanceProfile by remember { mutableStateOf("BALANCED") }
-    var drawingSpeed by remember { mutableIntStateOf(55) }
     var accessibilityEnabled by remember { mutableStateOf(isVyroxAccessibilityEnabled(context)) }
     var paletteUri by remember { mutableStateOf<Uri?>(null) }
     var paletteMessage by remember { mutableStateOf("PALETTE NOT LOADED · SELECT ORIGINAL 12×10 IMAGE") }
@@ -154,17 +153,6 @@ fun VyroxDashboard() {
 
     LaunchedEffect(Unit) {
         while (true) { accessibilityEnabled = isVyroxAccessibilityEnabled(context); delay(1500) }
-    }
-
-    LaunchedEffect(performanceProfile, drawingSpeed) {
-        context.getSharedPreferences("vyrox_engine", android.content.Context.MODE_PRIVATE)
-            .edit().putString("performance_profile", performanceProfile)
-            .putInt("drawing_speed_percent", drawingSpeed).apply()
-    }
-
-    LaunchedEffect(Unit) {
-        drawingSpeed = context.getSharedPreferences("vyrox_engine", android.content.Context.MODE_PRIVATE)
-            .getInt("drawing_speed_percent", 55).coerceIn(10, 100)
     }
 
     LaunchedEffect(Unit) {
@@ -355,42 +343,6 @@ fun VyroxDashboard() {
                                     Text(if (ColorPalette.isLoaded) "120-SHADE PALETTE READY" else "COLOR MODE NEEDS THE ORIGINAL 12×10 PALETTE.",
                                         color = Muted, fontSize = 9.sp)
                                     if (!ColorPalette.isLoaded) NeonButton("LOAD ORIGINAL PALETTE") { palettePicker.launch("image/*") }
-                                }
-                            }
-                            PanelCard("ENGINE SETTINGS", "REAL GESTURE SPEED · IMAGE DETAIL PRESERVED") {
-                                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
-                                    Text("DRAWING SPEED", color = Color.White, fontSize = 10.sp, fontWeight = FontWeight.Bold)
-                                    Text("$"+"{drawingSpeed}%", color = Neon, fontSize = 18.sp, fontWeight = FontWeight.Black)
-                                }
-                                Slider(
-                                    value = drawingSpeed.toFloat(),
-                                    onValueChange = { drawingSpeed = it.toInt().coerceIn(10, 100) },
-                                    valueRange = 10f..100f,
-                                    steps = 17,
-                                    colors = SliderDefaults.colors(thumbColor = Neon, activeTrackColor = Neon, inactiveTrackColor = Muted.copy(alpha = .35f))
-                                )
-                                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-                                    Text("10% · SLOW", color = Muted, fontSize = 8.sp)
-                                    Text("55% · BALANCED", color = Neon, fontSize = 8.sp)
-                                    Text("100% · FAST", color = Muted, fontSize = 8.sp)
-                                }
-                                Text("Speed changes cursor gesture pacing, not image sampling resolution.", color = Muted, fontSize = 9.sp)
-                            }
-                            PanelCard("LIVE MIRROR", "DRAWING PREVIEW AND LIVE PROGRESS") {
-                                VyroxLiveCenter(
-                                    plan = strokePlan, completedStrokes = completedStrokes, drawingActive = drawingActive,
-                                    paused = drawingPaused, events = emptyList(), sessionActive = imageUri != null || strokePlan != null,
-                                    currentMode = mode, currentSubMode = subMode, processing = processing, sessionMessage = sessionMessage,
-                                    onStart = {}, onPauseResume = {}, onStop = {}
-                                )
-                            }
-                            PanelCard("TOOLS & QUICK CONTROLS", "OVERLAYS AND ANDROID PERMISSIONS") {
-                                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                                    FloatingLauncherControls(Modifier.weight(1f))
-                                    SmartDrawingFrameControl(Modifier.weight(1f))
-                                }
-                                if (!accessibilityEnabled) NeonButton("ENABLE DRAWING ACCESSIBILITY") {
-                                    context.startActivity(Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS))
                                 }
                             }
                         }

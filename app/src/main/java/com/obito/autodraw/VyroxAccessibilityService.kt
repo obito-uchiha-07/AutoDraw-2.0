@@ -431,10 +431,7 @@ class VyroxAccessibilityService : AccessibilityService() {
             moveTo(offsetX + stroke.x1 * contentW, offsetY + stroke.y * contentH)
             lineTo(offsetX + stroke.x2 * contentW, offsetY + stroke.y * contentH)
         }
-        val speedPercent = getSharedPreferences("vyrox_engine", MODE_PRIVATE)
-            .getInt("drawing_speed_percent", 55).coerceIn(10, 100)
-        // Slower pointer travel gives the physical brush more time; the plan resolution is unchanged.
-        val gestureDuration = (190L - ((speedPercent - 10) * 145L / 90L)).coerceIn(45L, 190L)
+        val gestureDuration = 28L
         val gesture = GestureDescription.Builder()
             .addStroke(GestureDescription.StrokeDescription(path, 0, gestureDuration))
             .build()
