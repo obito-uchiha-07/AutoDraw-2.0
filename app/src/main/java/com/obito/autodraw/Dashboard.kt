@@ -1,6 +1,7 @@
 package com.obito.autodraw
 
 import android.graphics.Bitmap
+import android.app.ActivityManager
 import android.graphics.BitmapFactory
 import android.graphics.Matrix
 import android.content.Intent
@@ -50,9 +51,17 @@ private val Muted = Color(0xFF9AA6BA)
 private val imagePipelineMutex = Mutex()
 
 private data class ModeTuning(val maxDimension: Int, val detail: Float, val description: String)
-private fun tuningFor(mode: String, profile: String = "BALANCED"): ModeTuning {
-    // Bound decode and processing memory on mid-range phones. The source is
-    // downsampled before allocating the processor's multiple per-pixel buffers.
+private fun tuningFor(mode: String, profile: String = "BALANCED", context: android.content.Context): ModeTuning {
+    // Adapt the decoded working size to the actual device memory class rather
+    // than assuming every Android phone can afford a 1024px multi-buffer pass.
+    val activityManager = context.getSystemService(android.content.Context.ACTIVITY_SERVICE) as ActivityManager
+    val memoryClassMb = activityManager.memoryClass
+    val deviceLimit = when {
+        activityManager.isLowRamDevice || memoryClassMb <= 128 -> 512
+        memoryClassMb <= 192 -> 640
+        memoryClassMb <= 256 -> 768
+        else -> 1024
+    }
     val base = when (mode) {
         "OUTLINE" -> ModeTuning(1024, 82f, "Fine edge tracing · preserved contours")
         "COLOR" -> ModeTuning(1024, 72f, "Exact 120-swatch palette mapping")
@@ -62,14 +71,8 @@ private fun tuningFor(mode: String, profile: String = "BALANCED"): ModeTuning {
         "COMIC" -> ModeTuning(1024, 78f, "Bold contours · simplified tones")
         else -> ModeTuning(1024, 70f, "Pixel art")
     }
-    // Profiles affect gesture pacing only; source resolution and detail stay
-    // identical so a faster profile never silently sacrifices image accuracy.
-    val resolutionFactor = 1f
-    val detailFactor = 1f
-    return base.copy(
-        maxDimension = (base.maxDimension * resolutionFactor).toInt().coerceIn(768, 3072),
-        detail = (base.detail * detailFactor).coerceIn(35f, 100f)
-    )
+    // Never upscale beyond the device's safe working-resolution tier.
+    return base.copy(maxDimension = minOf(base.maxDimension, deviceLimit))
 }
 private fun defaultSubMode(mode: String) = when (mode) {
     "OUTLINE" -> "FULL"
@@ -213,7 +216,7 @@ fun VyroxDashboard() {
             sessionMessage = "LOAD ORIGINAL 120-SHADE PALETTE"
             return@LaunchedEffect
         }
-        val tuning = tuningFor(mode, performanceProfile)
+        val tuning = tuningFor(mode, performanceProfile, context)
         delay(180)
         context.startService(Intent(context, VyroxReferenceOverlayService::class.java).setAction(VyroxReferenceOverlayService.ACTION_HIDE))
         VyroxDrawingSession.referenceBitmap = null
