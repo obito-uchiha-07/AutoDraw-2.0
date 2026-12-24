@@ -288,7 +288,10 @@ object VyroxDrawingSession {
             service?.showFrameOverlay()
             service?.persistSessionProgress()
         } else {
-            if (paused && !awaitingColor) service?.showFrameOverlay()
+            if (paused && !awaitingColor) {
+                status = "DRAWING PAUSED · $completed COMPLETED"
+                service?.showFrameOverlay()
+            }
             if (completed % 20 == 0) service?.persistSessionProgress()
         }
     }
