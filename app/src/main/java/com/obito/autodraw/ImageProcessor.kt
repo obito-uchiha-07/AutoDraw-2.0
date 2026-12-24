@@ -30,10 +30,13 @@ object ImageProcessor {
         for (y in 1 until height - 1) for (x in 1 until width - 1) {
             val i = y * width + x
             val center = input[i]
-            val neighbors = intArrayOf(input[i - width], input[i + width], input[i - 1], input[i + 1])
-            val avgR = neighbors.sumOf { (it ushr 16) and 255 } / 4
-            val avgG = neighbors.sumOf { (it ushr 8) and 255 } / 4
-            val avgB = neighbors.sumOf { it and 255 } / 4
+            val up = input[i - width]
+            val down = input[i + width]
+            val left = input[i - 1]
+            val right = input[i + 1]
+            val avgR = (((up ushr 16) and 255) + ((down ushr 16) and 255) + ((left ushr 16) and 255) + ((right ushr 16) and 255)) / 4
+            val avgG = (((up ushr 8) and 255) + ((down ushr 8) and 255) + ((left ushr 8) and 255) + ((right ushr 8) and 255)) / 4
+            val avgB = ((up and 255) + (down and 255) + (left and 255) + (right and 255)) / 4
             val r = (center ushr 16) and 255
             val g = (center ushr 8) and 255
             val b = center and 255
