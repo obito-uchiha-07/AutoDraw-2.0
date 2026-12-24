@@ -71,6 +71,7 @@ fun VyroxDashboard() {
         processedPreview = null
         strokePlan = null
         VyroxDrawingSession.setPlan(null, mode)
+        VyroxDrawingSession.clearSavedPlan(context)
         completedStrokes = 0
         drawingActive = false
         drawingPaused = false
@@ -91,6 +92,7 @@ fun VyroxDashboard() {
             processedPreview = null
             strokePlan = null
             VyroxDrawingSession.setPlan(null, mode)
+            VyroxDrawingSession.clearSavedPlan(context)
             completedStrokes = 0
             drawingActive = false
             drawingPaused = false
@@ -108,6 +110,13 @@ fun VyroxDashboard() {
 
     LaunchedEffect(Unit) {
         paletteMessage = if (ColorPalette.restore(context)) "EXACT 120-COLOUR PALETTE RESTORED" else "PALETTE NOT LOADED · SELECT ORIGINAL 12×10 IMAGE"
+        if (VyroxDrawingSession.restorePlan(context)) {
+            strokePlan = VyroxDrawingSession.plan
+            completedStrokes = VyroxDrawingSession.completed
+            mode = VyroxDrawingSession.mode
+            sessionMessage = "RECOVERED STROKE PLAN · READY TO RESUME"
+            addEvent("Previous stroke plan recovered · resume from floating controller in WePlay")
+        }
     }
 
     LaunchedEffect(paletteUri) {
@@ -162,6 +171,7 @@ fun VyroxDashboard() {
             VyroxDrawingSession.referenceBitmap = result
             strokePlan = result?.let { VyroxStrokePlanner.build(it, preserveExactColors = mode == "COLOR" && ColorPalette.isLoaded) }
             VyroxDrawingSession.setPlan(strokePlan, mode)
+            withContext(Dispatchers.IO) { VyroxDrawingSession.savePlan(context) }
             completedStrokes = 0
             processing = false
             if (result != null) {
@@ -212,7 +222,7 @@ fun VyroxDashboard() {
             }
             VyroxLiveCenter(
                 plan = strokePlan, completedStrokes = completedStrokes, drawingActive = drawingActive,
-                paused = drawingPaused, events = events, sessionActive = imageUri != null, currentMode = mode,
+                paused = drawingPaused, events = events, sessionActive = imageUri != null || strokePlan != null, currentMode = mode,
                 processing = processing, sessionMessage = sessionMessage,
                 onStart = {
                     if (strokePlan == null) addEvent("Cannot start · generate a preview first")
@@ -259,6 +269,7 @@ fun VyroxDashboard() {
                                     mode = item
                                     strokePlan = null
                                     VyroxDrawingSession.setPlan(null, item)
+                                    VyroxDrawingSession.clearSavedPlan(context)
                                     completedStrokes = 0
                                     drawingActive = false
                                     drawingPaused = false
