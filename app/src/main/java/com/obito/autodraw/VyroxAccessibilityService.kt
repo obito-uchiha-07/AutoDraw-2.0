@@ -14,11 +14,13 @@ import java.io.FileOutputStream
 import android.graphics.Path
 import android.graphics.Bitmap
 import android.os.Build
+import android.os.SystemClock
 import kotlin.math.min
 import android.widget.Toast
 import android.view.accessibility.AccessibilityEvent
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import com.obito.autodraw.overlay.SmartDrawingFrameService
@@ -29,6 +31,10 @@ object VyroxDrawingSession {
     @Volatile var mode: String = "OUTLINE"
     var completed by mutableIntStateOf(0)
         private set
+    var estimatedRemainingSeconds by mutableLongStateOf(0L)
+        private set
+    private var activeElapsedMs = 0L
+    private var lastResumeAtMs = 0L
     var running by mutableStateOf(false)
         private set
     var paused by mutableStateOf(false)
@@ -166,6 +172,11 @@ object VyroxDrawingSession {
             return false
         }
         if (completed >= currentPlan.strokes.size) completed = 0
+        if (completed == 0 || lastResumeAtMs == 0L && activeElapsedMs == 0L) {
+            activeElapsedMs = 0L
+            estimatedRemainingSeconds = 0L
+        }
+        lastResumeAtMs = SystemClock.elapsedRealtime()
         running = true
         paused = false
         selectedColorIndex = -1
@@ -198,6 +209,10 @@ object VyroxDrawingSession {
 
     fun pause() {
         if (running) {
+            if (!paused && lastResumeAtMs > 0L) {
+                activeElapsedMs += (SystemClock.elapsedRealtime() - lastResumeAtMs).coerceAtLeast(0L)
+                lastResumeAtMs = 0L
+            }
             paused = true
             if (!awaitingColor) {
                 status = "DRAWING PAUSED · $completed COMPLETED"
@@ -222,6 +237,7 @@ object VyroxDrawingSession {
             selectedColorIndex = requiredColorIndex
             awaitingColor = false
         }
+        lastResumeAtMs = SystemClock.elapsedRealtime()
         running = true
         paused = false
         status = if (mode == "COLOR") "COLOUR CONFIRMED · DRAWING" else "DRAWING RESUMED"
@@ -266,6 +282,10 @@ object VyroxDrawingSession {
     }
 
     fun stop() {
+        if (!paused && lastResumeAtMs > 0L) {
+            activeElapsedMs += (SystemClock.elapsedRealtime() - lastResumeAtMs).coerceAtLeast(0L)
+        }
+        lastResumeAtMs = 0L
         running = false
         paused = false
         awaitingColor = false
@@ -281,7 +301,15 @@ object VyroxDrawingSession {
         }
         completed += 1
         val total = plan?.strokes?.size ?: 0
+        val activeNow = activeElapsedMs + if (lastResumeAtMs > 0L) (SystemClock.elapsedRealtime() - lastResumeAtMs).coerceAtLeast(0L) else 0L
+        if (completed > 0 && total >= completed) {
+            val averageMs = (activeNow / completed).coerceAtLeast(1L)
+            estimatedRemainingSeconds = ((total - completed).coerceAtLeast(0) * averageMs) / 1000L
+        }
         if (completed >= total) {
+            estimatedRemainingSeconds = 0L
+            if (lastResumeAtMs > 0L) activeElapsedMs = activeNow
+            lastResumeAtMs = 0L
             running = false
             paused = false
             awaitingColor = false
@@ -293,7 +321,9 @@ object VyroxDrawingSession {
                 status = "DRAWING PAUSED · $completed COMPLETED"
                 service?.showFrameOverlay()
             }
-            if (completed % 20 == 0) service?.persistSessionProgress()
+            // Persist every completed stroke so a process kill does not roll
+            // the checkpoint back by a whole batch.
+            service?.persistSessionProgress()
         }
     }
 
@@ -346,7 +376,8 @@ class VyroxAccessibilityService : AccessibilityService() {
     }
 
     override fun onInterrupt() {
-        VyroxDrawingSession.stop()
+        // Accessibility interruptions should preserve the plan and checkpoint.
+        VyroxDrawingSession.pause()
     }
 
     internal fun markDashboardForeground() {
@@ -397,8 +428,15 @@ class VyroxAccessibilityService : AccessibilityService() {
             moveTo(offsetX + stroke.x1 * contentW, offsetY + stroke.y * contentH)
             lineTo(offsetX + stroke.x2 * contentW, offsetY + stroke.y * contentH)
         }
+        val profile = getSharedPreferences("vyrox_engine", MODE_PRIVATE)
+            .getString("performance_profile", "BALANCED") ?: "BALANCED"
+        val gestureDuration = when (profile) {
+            "FAST" -> 55L
+            "DETAIL" -> 90L
+            else -> 70L
+        }
         val gesture = GestureDescription.Builder()
-            .addStroke(GestureDescription.StrokeDescription(path, 0, 55))
+            .addStroke(GestureDescription.StrokeDescription(path, 0, gestureDuration))
             .build()
         val planGeneration = VyroxDrawingSession.generation
         VyroxDrawingSession.inFlight = true
