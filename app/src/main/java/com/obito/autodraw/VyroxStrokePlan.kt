@@ -235,7 +235,7 @@ object VyroxStrokePlanner {
  * live progress appends only newly completed strokes instead of rebuilding
  * tens of thousands of Compose Paths on every progress update.
  */
-private class StrokePreviewCache(private val plan: VyroxStrokePlan) {
+private class StrokePreviewCache(val plan: VyroxStrokePlan) {
     val bitmap: Bitmap = Bitmap.createBitmap(plan.width, plan.height, Bitmap.Config.ARGB_8888)
     private val canvas = AndroidCanvas(bitmap)
     private val paint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
@@ -320,10 +320,11 @@ fun VyroxStrokeCanvas(plan: VyroxStrokePlan?, completed: Int, modifier: Modifier
                 // Reading this state invalidates the canvas only after a new
                 // incremental bitmap segment has finished rendering.
                 val version = renderedVersion
+                val currentPlan = cache.plan
                 if (version >= 0) {
-                    val scale = minOf(size.width / plan!!.width.toFloat(), size.height / plan.height.toFloat())
-                    val contentWidth = (plan.width * scale).toInt().coerceAtLeast(1)
-                    val contentHeight = (plan.height * scale).toInt().coerceAtLeast(1)
+                    val scale = minOf(size.width / currentPlan.width.toFloat(), size.height / currentPlan.height.toFloat())
+                    val contentWidth = (currentPlan.width * scale).toInt().coerceAtLeast(1)
+                    val contentHeight = (currentPlan.height * scale).toInt().coerceAtLeast(1)
                     val offsetX = ((size.width - contentWidth) / 2f).toInt()
                     val offsetY = ((size.height - contentHeight) / 2f).toInt()
                     drawImage(
