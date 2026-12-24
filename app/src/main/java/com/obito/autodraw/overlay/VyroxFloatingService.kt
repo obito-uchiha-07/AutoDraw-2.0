@@ -25,7 +25,8 @@ class VyroxFloatingService : Service() {
     private var root: View? = null
     private var expanded = false
     private var params: WindowManager.LayoutParams? = null
-    private val neon = Color.rgb(0, 255, 102)
+    private val neon = Color.rgb(165, 107, 255)
+    private val cyan = Color.rgb(0, 217, 255)
     private var pauseButton: TextView? = null
     private val prefs by lazy { getSharedPreferences(PREFS, MODE_PRIVATE) }
 
@@ -58,15 +59,15 @@ class VyroxFloatingService : Service() {
     }
 
     private fun panelBackground() = GradientDrawable().apply {
-        setColor(Color.rgb(5, 12, 8))
+        setColor(Color.rgb(8, 11, 19))
         cornerRadius = dp(18).toFloat()
         setStroke(dp(2), neon)
     }
 
     private fun buttonBackground(pressed: Boolean = false) = GradientDrawable().apply {
-        setColor(if (pressed) Color.rgb(20, 70, 40) else Color.rgb(10, 30, 18))
+        setColor(if (pressed) Color.rgb(55, 34, 82) else Color.rgb(23, 29, 45))
         cornerRadius = dp(10).toFloat()
-        setStroke(dp(if (pressed) 2 else 1), neon)
+        setStroke(dp(if (pressed) 2 else 1), if (pressed) cyan else neon)
     }
 
     private fun label(text: String, size: Float = 12f): TextView = TextView(this).apply {
@@ -136,7 +137,7 @@ class VyroxFloatingService : Service() {
         removeCurrent()
         expanded = false
         val bubble = TextView(this).apply {
-            text = "O"
+            text = "V"
             textSize = 19f
             setTextColor(neon)
             gravity = Gravity.CENTER
@@ -182,7 +183,7 @@ class VyroxFloatingService : Service() {
             orientation = LinearLayout.HORIZONTAL
             gravity = Gravity.CENTER_VERTICAL
         }
-        val title = label("OBITO", 11f)
+        val title = label("VYROX  ·  OBITO", 10f)
         title.typeface = android.graphics.Typeface.DEFAULT_BOLD
         header.addView(title, LinearLayout.LayoutParams(0, dp(30), 1f))
         val collapse = label("—", 18f)
@@ -196,8 +197,8 @@ class VyroxFloatingService : Service() {
         }
         val start = controlButton("START")
         start.setOnClickListener {
-            val ok = VyroxDrawingSession.start()
-            Toast.makeText(this@VyroxFloatingService, if (ok) "Drawing started" else VyroxDrawingSession.status, Toast.LENGTH_SHORT).show()
+            val ok = if (VyroxDrawingSession.paused) VyroxDrawingSession.resume() else VyroxDrawingSession.start()
+            Toast.makeText(this@VyroxFloatingService, if (ok) "VYROX drawing active" else VyroxDrawingSession.status, Toast.LENGTH_SHORT).show()
         }
         val pause = controlButton(if (VyroxDrawingSession.paused) "RESUME" else "PAUSE")
         pauseButton = pause
