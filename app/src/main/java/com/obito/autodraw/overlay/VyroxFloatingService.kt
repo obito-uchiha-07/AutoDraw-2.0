@@ -197,8 +197,13 @@ class VyroxFloatingService : Service() {
         }
         val start = controlButton("START")
         start.setOnClickListener {
-            val ok = if (VyroxDrawingSession.paused) VyroxDrawingSession.resume() else VyroxDrawingSession.start()
-            Toast.makeText(this@VyroxFloatingService, if (ok) "VYROX drawing active" else VyroxDrawingSession.status, Toast.LENGTH_SHORT).show()
+            if (VyroxDrawingSession.paused) {
+                VyroxDrawingSession.resume()
+                Toast.makeText(this@VyroxFloatingService, VyroxDrawingSession.status, Toast.LENGTH_SHORT).show()
+            } else {
+                val ok = VyroxDrawingSession.start()
+                Toast.makeText(this@VyroxFloatingService, if (ok) "VYROX drawing active" else VyroxDrawingSession.status, Toast.LENGTH_SHORT).show()
+            }
         }
         val pause = controlButton(if (VyroxDrawingSession.paused) "RESUME" else "PAUSE")
         pauseButton = pause
