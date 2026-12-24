@@ -195,6 +195,7 @@ class VyroxFloatingService : Service() {
             orientation = LinearLayout.HORIZONTAL
             gravity = Gravity.CENTER
         }
+        val stats = label(progressText(), 10f)
         val toggle = controlButton(
             if (VyroxDrawingSession.running && !VyroxDrawingSession.paused) "PAUSE" else if (VyroxDrawingSession.completed > 0) "RESUME" else "START"
         )
@@ -210,7 +211,6 @@ class VyroxFloatingService : Service() {
         }
         controls.addView(toggle, LinearLayout.LayoutParams(-1, dp(46)))
         panel.addView(controls, LinearLayout.LayoutParams(-1, dp(52)))
-        val stats = label(progressText(), 10f)
         panel.addView(stats, LinearLayout.LayoutParams(-1, dp(24)))
         val refresh = android.os.Handler(android.os.Looper.getMainLooper())
         val refreshTask = object : Runnable {
