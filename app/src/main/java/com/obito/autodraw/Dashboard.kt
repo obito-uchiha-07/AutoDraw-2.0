@@ -216,7 +216,15 @@ fun VyroxDashboard() {
                     }
                 },
                 onPauseResume = {
-                    if (drawingActive) {
+                    if (VyroxDrawingSession.service != null && (VyroxDrawingSession.running || VyroxDrawingSession.completed > 0)) {
+                        drawingActive = false
+                        if (VyroxDrawingSession.running && !VyroxDrawingSession.paused && !VyroxDrawingSession.awaitingColor) {
+                            VyroxDrawingSession.pause()
+                            addEvent("Actual drawing paused · resume from floating controller over WePlay")
+                        } else {
+                            addEvent("Use CONTINUE or RESUME on the floating controller while WePlay is foreground")
+                        }
+                    } else if (drawingActive) {
                         drawingPaused = !drawingPaused
                         addEvent(if (drawingPaused) "Local preview playback paused" else "Local preview playback resumed")
                     } else if (strokePlan != null) {
