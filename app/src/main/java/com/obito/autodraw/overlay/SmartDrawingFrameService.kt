@@ -31,7 +31,7 @@ class SmartDrawingFrameService : Service() {
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
         when (intent?.action ?: ACTION_SHOW) {
             ACTION_SHOW, ACTION_TOGGLE -> showFrame()
-            ACTION_HIDE -> frame?.visibility = View.GONE
+            ACTION_HIDE -> setFrameVisible(false)
             ACTION_STOP -> {
                 getSharedPreferences(PREFS, MODE_PRIVATE).edit().putBoolean("enabled", false).apply()
                 removeFrame()
@@ -73,6 +73,13 @@ class SmartDrawingFrameService : Service() {
         // Only two small grips are touchable: top-left moves, bottom-right resizes.
         addFrameGrip(isMove = true)
         addFrameGrip(isMove = false)
+    }
+
+    private fun setFrameVisible(visible: Boolean) {
+        val visibility = if (visible) View.VISIBLE else View.GONE
+        frame?.visibility = visibility
+        moveHandle?.visibility = visibility
+        resizeHandle?.visibility = visibility
     }
 
     private fun addFrameGrip(isMove: Boolean) {
