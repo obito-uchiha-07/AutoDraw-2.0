@@ -75,7 +75,7 @@ class SmartDrawingFrameService : Service() {
     private inner class FrameView : View(this@SmartDrawingFrameService) {
         private val density = resources.displayMetrics.density
         private val borderPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-            color = 0xE6A56BFF.toInt()
+            color = 0xE600D9FF.toInt()
             style = Paint.Style.STROKE
             strokeWidth = 2f * density
         }
@@ -89,7 +89,7 @@ class SmartDrawingFrameService : Service() {
             style = Paint.Style.FILL
         }
         private val namePaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-            color = 0xD0A56BFF.toInt()
+            color = 0xD000D9FF.toInt()
             textSize = 10f * density
             typeface = Typeface.create(Typeface.MONOSPACE, Typeface.BOLD)
         }
