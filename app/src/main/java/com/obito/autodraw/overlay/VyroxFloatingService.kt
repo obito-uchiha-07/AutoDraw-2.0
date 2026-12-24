@@ -17,6 +17,8 @@ import android.view.WindowManager
 import android.widget.LinearLayout
 import android.widget.TextView
 import android.widget.Toast
+import com.obito.autodraw.VyroxDrawingSession
+import com.obito.autodraw.MainActivity
 
 class VyroxFloatingService : Service() {
     private lateinit var wm: WindowManager
@@ -121,23 +123,60 @@ class VyroxFloatingService : Service() {
         removeCurrent()
         expanded = true
         val panel = LinearLayout(this).apply {
-            orientation = LinearLayout.VERTICAL; background = bg(); setPadding(dp(7), dp(5), dp(7), dp(5))
+            orientation = LinearLayout.VERTICAL
+            background = bg()
+            setPadding(dp(7), dp(5), dp(7), dp(5))
         }
         val header = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL }
-        val dragTitle = label("VYROX", 12f)
-        header.addView(dragTitle, LinearLayout.LayoutParams(0, dp(30), 1f))
+        header.addView(label("VYROX · DRAW CONTROLLER", 10f), LinearLayout.LayoutParams(0, dp(32), 1f))
         val collapse = label("□", 18f)
         collapse.setOnClickListener { showBubble() }
-        header.addView(collapse, LinearLayout.LayoutParams(dp(38), dp(34)))
+        header.addView(collapse, LinearLayout.LayoutParams(dp(36), dp(34)))
         panel.addView(header)
-        panel.addView(label("DRAWING CONTROLS", 9f))
-        val row = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL }
-        val pause = label("PAUSE", 10f); pause.setOnClickListener { Toast.makeText(this@VyroxFloatingService, "Drawing engine connection is not active yet", Toast.LENGTH_SHORT).show() }
-        val stop = label("STOP", 10f); stop.setOnClickListener { stopSelf() }
-        row.addView(pause, LinearLayout.LayoutParams(0, dp(36), 1f))
-        row.addView(stop, LinearLayout.LayoutParams(0, dp(36), 1f))
-        panel.addView(row)
-        addView(panel, dp(174), dp(116), dragTitle)
+
+        val status = label("STATUS: " + VyroxDrawingSession.status, 8f)
+        panel.addView(status, LinearLayout.LayoutParams(-1, dp(26)))
+        val progress = label("STROKES: " + VyroxDrawingSession.completed, 8f)
+        panel.addView(progress, LinearLayout.LayoutParams(-1, dp(24)))
+
+        val mainRow = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL }
+        val start = label("START", 9f)
+        start.setOnClickListener {
+            val ok = VyroxDrawingSession.start()
+            Toast.makeText(this@VyroxFloatingService, if (ok) "Drawing started" else VyroxDrawingSession.status, Toast.LENGTH_SHORT).show()
+            status.text = "STATUS: " + VyroxDrawingSession.status
+        }
+        val pause = label("PAUSE", 9f)
+        pause.setOnClickListener {
+            if (VyroxDrawingSession.paused) VyroxDrawingSession.resume() else VyroxDrawingSession.pause()
+            status.text = "STATUS: " + VyroxDrawingSession.status
+        }
+        val stop = label("STOP", 9f)
+        stop.setOnClickListener {
+            VyroxDrawingSession.stop()
+            status.text = "STATUS: " + VyroxDrawingSession.status
+            progress.text = "STROKES: " + VyroxDrawingSession.completed
+        }
+        mainRow.addView(start, LinearLayout.LayoutParams(0, dp(38), 1f))
+        mainRow.addView(pause, LinearLayout.LayoutParams(0, dp(38), 1f))
+        mainRow.addView(stop, LinearLayout.LayoutParams(0, dp(38), 1f))
+        panel.addView(mainRow)
+
+        val utilityRow = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL }
+        val frame = label("SHOW / HIDE FRAME", 8f)
+        frame.setOnClickListener {
+            val intent = Intent(this@VyroxFloatingService, SmartDrawingFrameService::class.java)
+                .setAction(SmartDrawingFrameService.ACTION_TOGGLE)
+            startService(intent)
+        }
+        val mirror = label("LIVE MIRROR", 8f)
+        mirror.setOnClickListener {
+            startActivity(Intent(this@VyroxFloatingService, MainActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
+        }
+        utilityRow.addView(frame, LinearLayout.LayoutParams(0, dp(36), 1f))
+        utilityRow.addView(mirror, LinearLayout.LayoutParams(0, dp(36), 1f))
+        panel.addView(utilityRow)
+        addView(panel, dp(232), dp(176))
     }
 
     private fun removeCurrent() {
