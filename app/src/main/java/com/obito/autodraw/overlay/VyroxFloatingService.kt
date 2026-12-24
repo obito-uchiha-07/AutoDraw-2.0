@@ -297,7 +297,7 @@ class VyroxFloatingService : Service() {
             paletteGrid.visibility = if (paletteGrid.visibility == View.VISIBLE) View.GONE else View.VISIBLE
             val lp = params
             if (lp != null) {
-                lp.height = if (paletteGrid.visibility == View.VISIBLE) dp(286) else dp(164)
+                lp.height = if (paletteGrid.visibility == View.VISIBLE) dp(326) else dp(164)
                 runCatching { wm.updateViewLayout(panel, lp) }
             }
         }
@@ -311,6 +311,29 @@ class VyroxFloatingService : Service() {
             stats.text = progressText()
         }
         colourPrompt.addView(continueColour, LinearLayout.LayoutParams(-1, dp(34)))
+        val colourActions = LinearLayout(this).apply {
+            orientation = LinearLayout.HORIZONTAL
+            gravity = Gravity.CENTER
+        }
+        val retryColour = controlButton("RETRY COLOUR").apply {
+            setOnClickListener {
+                VyroxDrawingSession.retryCurrentColor()
+                stats.text = progressText()
+            }
+        }
+        val skipColour = controlButton("SKIP COLOUR").apply {
+            setOnClickListener {
+                VyroxDrawingSession.skipCurrentColor()
+                stats.text = progressText()
+            }
+        }
+        colourActions.addView(retryColour, LinearLayout.LayoutParams(0, dp(34), 1f).apply {
+            setMargins(0, 0, dp(4), 0)
+        })
+        colourActions.addView(skipColour, LinearLayout.LayoutParams(0, dp(34), 1f).apply {
+            setMargins(dp(4), 0, 0, 0)
+        })
+        colourPrompt.addView(colourActions, LinearLayout.LayoutParams(-1, dp(36)))
         panel.addView(colourPrompt, LinearLayout.LayoutParams(-1, -2))
 
         val refresh = android.os.Handler(android.os.Looper.getMainLooper())
@@ -343,7 +366,7 @@ class VyroxFloatingService : Service() {
                     }
                     val lp = params
                     if (lp != null && paletteGrid.visibility != View.VISIBLE) {
-                        val desired = if (VyroxDrawingSession.awaitingColor) dp(210) else dp(164)
+                        val desired = if (VyroxDrawingSession.awaitingColor) dp(246) else dp(164)
                         if (lp.height != desired) { lp.height = desired; runCatching { wm.updateViewLayout(panel, lp) } }
                     }
                     refresh.postDelayed(this, 400L)
