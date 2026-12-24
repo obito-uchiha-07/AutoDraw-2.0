@@ -19,7 +19,7 @@ Target branch: `vyrox-integrated-dashboard`
 - [x] Add Android AccessibilityService and frame-mapped gesture executor (device permission and target-app validation still required).
 - [x] Implement transparent draggable/resizable Smart Drawing Frame overlay with saved bounds.
 - [x] Persist frame bounds and map stroke-plan coordinates into the frame.
-- [x] Connect floating controller START/PAUSE/STOP and SHOW/HIDE FRAME actions to the shared session.
+- [x] Connect floating controller START/PAUSE/STOP, live progress, colour Continue/Retry/Skip, SHOW/HIDE FRAME, SHOW/HIDE REFERENCE and LIVE MIRROR shortcut.
 - [ ] Add durable background/recovery state after process death and full runtime status reconciliation.
 - [x] Add in-app 12×10 palette image loader, exact RGB sampling, local persistence and exact-colour stroke ordering. User still must load the original palette image.
 - [x] Add colour-by-colour manual brush prompts with Continue, Retry and Skip controls. Requires exact palette loaded and user-selected brush in WePlay.
@@ -28,7 +28,7 @@ Target branch: `vyrox-integrated-dashboard`
 
 ## Important limitations until connected
 - Accessibility gesture execution is implemented in source but must be enabled in Android Accessibility settings and verified against WePlay on the user's device.
-- Current gesture executor draws using the brush colour currently selected in WePlay; automatic brush colour switching and the exact 120-colour manual sequence remain pending.
-- The local LIVE MIRROR renders the shared local stroke plan only; it does not yet draw inside WePlay.
+- Current gesture executor uses the brush colour selected in WePlay. COLOR mode pauses at each exact palette swatch and requires manual brush selection; automatic UI brush switching is not implemented.
+- LIVE MIRROR renders the shared stroke plan and follows actual accessibility gesture completion when the executor is connected; without accessibility it can run local preview playback.
 - A real target-app drawing executor requires the user to enable the app's Android accessibility service and grant overlay permission.
-- The exact palette cannot be populated until the original palette image is supplied.
+- The exact palette cannot be populated until the original 12×10 palette image is selected in the app.
