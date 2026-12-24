@@ -61,13 +61,13 @@ class MainActivity : ComponentActivity() {
 }
 
 @Composable
-fun MatrixRain() {
+fun MatrixRain(enabled: Boolean = true) {
     // Lightweight fixed glyph layout: avoid allocating Random instances and
     // rebuilding character strings on every animation frame.
-    val columns = 9
+    val columns = 6
     val japanese = remember { "アイウエオカキクケコサシスセソタチツテトナニヌネノうちはオビト" }
     val streams = remember { List(columns) { column ->
-        List(8) { index -> japanese[(column * 13 + index * 7) % japanese.length].toString() }
+        List(6) { index -> japanese[(column * 13 + index * 7) % japanese.length].toString() }
     } }
     val progress = remember { List(columns) { Animatable(-it * 0.12f) } }
     val paint = remember {
@@ -78,8 +78,10 @@ fun MatrixRain() {
             typeface = android.graphics.Typeface.MONOSPACE
         }
     }
-    LaunchedEffect(Unit) {
-        progress.forEachIndexed { index, anim -> launch { launchRain(anim, index) } }
+    LaunchedEffect(enabled) {
+        if (enabled) {
+            progress.forEachIndexed { index, anim -> launch { launchRain(anim, index) } }
+        }
     }
     Canvas(modifier = Modifier.fillMaxSize()) {
         drawIntoCanvas { canvas ->
@@ -88,7 +90,7 @@ fun MatrixRain() {
             progress.forEachIndexed { index, anim ->
                 val x = index * spacing + 3f
                 val startY = anim.value * size.height
-                for (i in 0 until 8) {
+                for (i in 0 until 6) {
                     paint.alpha = if (i == 0) 145 else (88 - i * 7).coerceAtLeast(25)
                     native.drawText(streams[index][i], x, startY - i * 23f, paint)
                 }

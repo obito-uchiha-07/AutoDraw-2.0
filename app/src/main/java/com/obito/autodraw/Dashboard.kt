@@ -324,7 +324,7 @@ fun VyroxDashboard() {
     val previewImage = remember(processedPreview) { processedPreview?.asImageBitmap() }
     MaterialTheme(colorScheme = darkColorScheme(primary = Neon, secondary = Cyan, background = Background, surface = Panel)) {
         Box(Modifier.fillMaxSize().background(Background)) {
-            MatrixRain()
+            MatrixRain(enabled = !processing && !drawingActive)
             Column(
                 Modifier.fillMaxSize().windowInsetsPadding(WindowInsets.safeDrawing)
                     .background(Background.copy(alpha = .78f)).padding(horizontal = 14.dp, vertical = 12.dp),
