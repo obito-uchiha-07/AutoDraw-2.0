@@ -10,6 +10,8 @@ import android.graphics.PixelFormat
 import android.graphics.drawable.GradientDrawable
 import android.os.Build
 import android.os.IBinder
+import android.os.Handler
+import android.os.Looper
 import android.view.Gravity
 import android.view.MotionEvent
 import android.view.View
@@ -26,6 +28,19 @@ class VyroxFloatingService : Service() {
     private var expanded = false
     private var params: WindowManager.LayoutParams? = null
     private val neon = Color.rgb(0, 255, 102)
+    private val handler = Handler(Looper.getMainLooper())
+    private var statusText: TextView? = null
+    private var progressText: TextView? = null
+    private val refreshPanel = object : Runnable {
+        override fun run() {
+            statusText?.text = "STATUS: " + VyroxDrawingSession.status
+            val total = VyroxDrawingSession.plan?.strokes?.size ?: 0
+            val done = VyroxDrawingSession.completed
+            val percent = if (total == 0) 0 else done * 100 / total
+            progressText?.text = "STROKES: $done/$total · $percent%"
+            if (expanded) handler.postDelayed(this, 500)
+        }
+    }
 
     override fun onCreate() {
         super.onCreate()
@@ -135,8 +150,10 @@ class VyroxFloatingService : Service() {
         panel.addView(header)
 
         val status = label("STATUS: " + VyroxDrawingSession.status, 8f)
+        statusText = status
         panel.addView(status, LinearLayout.LayoutParams(-1, dp(26)))
         val progress = label("STROKES: " + VyroxDrawingSession.completed, 8f)
+        progressText = progress
         panel.addView(progress, LinearLayout.LayoutParams(-1, dp(24)))
 
         val mainRow = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL }
@@ -177,9 +194,14 @@ class VyroxFloatingService : Service() {
         utilityRow.addView(mirror, LinearLayout.LayoutParams(0, dp(36), 1f))
         panel.addView(utilityRow)
         addView(panel, dp(232), dp(176))
+        handler.removeCallbacks(refreshPanel)
+        handler.post(refreshPanel)
     }
 
     private fun removeCurrent() {
+        handler.removeCallbacks(refreshPanel)
+        statusText = null
+        progressText = null
         root?.let { runCatching { wm.removeView(it) } }
         root = null
     }
