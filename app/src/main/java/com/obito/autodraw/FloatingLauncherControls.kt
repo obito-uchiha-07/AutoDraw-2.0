@@ -21,13 +21,13 @@ import androidx.compose.ui.unit.sp
 import com.obito.autodraw.overlay.VyroxFloatingService
 
 @Composable
-fun FloatingLauncherControls() {
+fun FloatingLauncherControls(modifier: Modifier = Modifier) {
     val context = LocalContext.current
     var enabled by remember { mutableStateOf(false) }
     val hasPermission = Build.VERSION.SDK_INT < Build.VERSION_CODES.M || Settings.canDrawOverlays(context)
 
     Column(
-        Modifier.fillMaxWidth().background(Color(0xFF07100B), RoundedCornerShape(10.dp))
+        modifier.fillMaxWidth().background(Color(0xFF07100B), RoundedCornerShape(10.dp))
             .border(1.dp, Color(0xFF00FF66).copy(alpha = .3f), RoundedCornerShape(10.dp)).padding(12.dp),
         verticalArrangement = Arrangement.spacedBy(8.dp)
     ) {
