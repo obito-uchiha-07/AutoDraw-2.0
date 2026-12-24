@@ -216,8 +216,8 @@ fun VyroxDashboard() {
             HorizontalDivider(color = Neon.copy(alpha = .35f))
             PanelCard("IMAGE SELECT", "Choose an image. Processing starts automatically.") {
                 Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    Text(if (imageUri == null) "NO IMAGE SELECTED" else "REFERENCE IMAGE LOADED", color = Color.White, fontSize = 10.sp, modifier = Modifier.weight(1f))
-                    if (imageUri != null) SmallButton("REMOVE IMAGE") { resetSession("READY · SELECT AN IMAGE") }
+                    Text(when { imageUri != null -> "REFERENCE IMAGE LOADED"; strokePlan != null -> "RECOVERED DRAWING PLAN"; else -> "NO IMAGE SELECTED" }, color = Color.White, fontSize = 10.sp, modifier = Modifier.weight(1f))
+                    if (imageUri != null || strokePlan != null) SmallButton("REMOVE IMAGE / PLAN") { resetSession("READY · SELECT AN IMAGE") }
                 }
                 NeonButton("＋  SELECT IMAGE") { picker.launch("image/*") }
             }
