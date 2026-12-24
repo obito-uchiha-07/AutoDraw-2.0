@@ -248,6 +248,28 @@ class VyroxFloatingService : Service() {
             visibility = View.GONE
             setPadding(0, dp(4), 0, dp(2))
         }
+        // Black is the first drawing colour and comes from the separate
+        // grayscale-strip sample; the 12x10 grid below contains the 120 colour cells.
+        val blackRow = LinearLayout(this).apply {
+            orientation = LinearLayout.HORIZONTAL
+            gravity = Gravity.CENTER_VERTICAL
+            setPadding(dp(2), dp(2), dp(2), dp(4))
+        }
+        val blackCell = TextView(this).apply {
+            text = "01  BLACK  #000000"
+            textSize = 10f
+            setTextColor(Color.WHITE)
+            gravity = Gravity.CENTER_VERTICAL
+            setPadding(dp(8), 0, dp(8), 0)
+            background = GradientDrawable().apply {
+                setColor(Color.BLACK)
+                cornerRadius = dp(1).toFloat()
+                setStroke(dp(2), if (colourIndex == ColorPalette.BLACK_FIRST_INDEX) Color.WHITE else 0x66000000)
+            }
+            setOnClickListener { paletteGrid.visibility = View.GONE }
+        }
+        blackRow.addView(blackCell, LinearLayout.LayoutParams(-1, dp(26)))
+        paletteGrid.addView(blackRow, LinearLayout.LayoutParams(-1, dp(30)))
         val paletteCells = ArrayList<View>(120)
         for (row in 0 until 10) {
             val swatchRow = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL }
