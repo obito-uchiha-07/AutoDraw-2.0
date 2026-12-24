@@ -186,15 +186,6 @@ class SmartDrawingFrameService : Service() {
             textSize = 10f * density
             typeface = Typeface.create(Typeface.MONOSPACE, Typeface.BOLD)
         }
-        private val colourBlockPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-            color = 0x88FFFFFF.toInt()
-            style = Paint.Style.FILL
-        }
-        private val colourBlockEdgePaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-            color = 0xEE00D9FF.toInt()
-            style = Paint.Style.STROKE
-            strokeWidth = 1.5f * density
-        }
         private var downRawX = 0f
         private var downRawY = 0f
         private var startX = 0
@@ -218,32 +209,6 @@ class SmartDrawingFrameService : Service() {
             canvas.drawLine(inset, bottom, inset + tick, bottom, accentPaint)
             canvas.drawLine(right - tick, bottom, right, bottom, accentPaint)
             canvas.drawLine(right, bottom - tick, right, bottom, accentPaint)
-            // While Color Drawing waits for manual palette selection, mark the
-            // areas that belong to this exact swatch directly over the target image.
-            if (VyroxDrawingSession.awaitingColor && VyroxDrawingSession.mode == "COLOR") {
-                val plan = VyroxDrawingSession.plan
-                val colorIndex = VyroxDrawingSession.requiredColorIndex
-                val selectedSwatch = ColorPalette.swatchAt(colorIndex)
-                if (plan != null && selectedSwatch != null) {
-                    val scale = min(width / plan.width.toFloat(), height / plan.height.toFloat())
-                    val contentW = plan.width * scale
-                    val contentH = plan.height * scale
-                    val offsetX = (width - contentW) / 2f
-                    val offsetY = (height - contentH) / 2f
-                    val half = (5f * density).coerceAtLeast(4f)
-                    val maxMarks = 2400
-                    var marks = 0
-                    for (stroke in plan.strokes) {
-                        if (stroke.color != selectedSwatch) continue
-                        val cx = offsetX + stroke.x1 * contentW
-                        val cy = offsetY + stroke.y * contentH
-                        canvas.drawRect(cx - half, cy - half, cx + half, cy + half, colourBlockPaint)
-                        canvas.drawRect(cx - half, cy - half, cx + half, cy + half, colourBlockEdgePaint)
-                        marks++
-                        if (marks >= maxMarks) break
-                    }
-                }
-            }
             val brand = "OBITO UCHIHA"
             canvas.drawText(brand, right - namePaint.measureText(brand) - 15f * density, bottom - 12f * density, namePaint)
             // The only resize affordance is the bottom-right cyan handle.
