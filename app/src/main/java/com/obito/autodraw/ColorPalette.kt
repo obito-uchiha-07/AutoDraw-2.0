@@ -41,7 +41,7 @@ object ColorPalette {
         val gridHeight = bitmap.height - gridTop
         val blackX = (11.5f * cellW).toInt().coerceIn(0, bitmap.width - 1)
         val grayY = (gridTop * 0.5f).toInt().coerceIn(0, bitmap.height - 1)
-        colors[BLACK_FIRST_INDEX] = bitmap.getPixel(blackX, grayY) or (0xFF shl 24)
+        colors[BLACK_FIRST_INDEX] = sampleCellColor(bitmap, blackX, grayY, cellW, maxOf(1f, gridTop.toFloat()))
         if (colors[BLACK_FIRST_INDEX] != Color.BLACK) return false
         val cellH = gridHeight.toFloat() / 10f
         for (row in 0 until 10) {
@@ -50,7 +50,7 @@ object ColorPalette {
                 if (index >= SLOT_COUNT) continue // black + 119 chromatic cells = 120 total
                 val x = ((col + 0.5f) * cellW).toInt().coerceIn(0, bitmap.width - 1)
                 val y = (gridTop + (row + 0.5f) * cellH).toInt().coerceIn(0, bitmap.height - 1)
-                colors[index] = bitmap.getPixel(x, y) or (0xFF shl 24)
+                colors[index] = sampleCellColor(bitmap, x, y, cellW, cellH)
             }
         }
         loadExactSwatches(colors)
@@ -58,6 +58,32 @@ object ColorPalette {
             .putString(KEY_SWATCHES, colors.joinToString(",") { it.toString() })
             .apply()
         return true
+    }
+
+    /**
+     * Sample a small patch around each cell centre instead of one potentially
+     * JPEG/anti-aliased pixel. The patch is capped to the inner portion of the
+     * cell so borders and neighbouring swatches are excluded.
+     */
+    private fun sampleCellColor(bitmap: Bitmap, centerX: Int, centerY: Int, cellW: Float, cellH: Float): Int {
+        val radiusX = minOf(2, ((cellW * 0.12f).toInt()).coerceAtLeast(0))
+        val radiusY = minOf(2, ((cellH * 0.12f).toInt()).coerceAtLeast(0))
+        var red = 0L
+        var green = 0L
+        var blue = 0L
+        var samples = 0
+        for (dy in -radiusY..radiusY) {
+            for (dx in -radiusX..radiusX) {
+                val x = (centerX + dx).coerceIn(0, bitmap.width - 1)
+                val y = (centerY + dy).coerceIn(0, bitmap.height - 1)
+                val pixel = bitmap.getPixel(x, y)
+                red += (pixel ushr 16) and 255
+                green += (pixel ushr 8) and 255
+                blue += pixel and 255
+                samples++
+            }
+        }
+        return Color.rgb((red / samples).toInt(), (green / samples).toInt(), (blue / samples).toInt())
     }
 
     @Synchronized
