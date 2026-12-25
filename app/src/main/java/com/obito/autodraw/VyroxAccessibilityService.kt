@@ -222,7 +222,7 @@ object VyroxDrawingSession {
         running = true
         paused = false
         selectedColorIndex = -1
-        if (mode == "COLOR") {
+        if (mode in setOf("COLOR", "12-SHADE")) {
             requestColorForCurrentStroke()
             connected.hideFrameOverlay()
             Toast.makeText(connected, status, Toast.LENGTH_LONG).show()
@@ -288,7 +288,7 @@ object VyroxDrawingSession {
         lastResumeAtMs = SystemClock.elapsedRealtime()
         running = true
         paused = false
-        status = if (mode == "COLOR") "COLOUR CONFIRMED · SENDING SINGLE-TOUCH STROKES" else "SENDING SINGLE-TOUCH DRAWING STROKES"
+        status = if (mode in setOf("COLOR", "12-SHADE")) "PALETTE COLOUR CONFIRMED · SENDING SINGLE-TOUCH STROKES" else "SENDING SINGLE-TOUCH DRAWING STROKES"
         connected.hideFrameOverlay()
         connected.dispatchNextStroke()
     }
@@ -325,7 +325,7 @@ object VyroxDrawingSession {
 
     fun skipCurrentColor() {
         val currentPlan = plan ?: return
-        if (mode != "COLOR" || requiredColorIndex !in 0 until ColorPalette.SLOT_COUNT) return
+        if (mode !in setOf("COLOR", "12-SHADE") || requiredColorIndex !in 0 until ColorPalette.SLOT_COUNT) return
         val skipped = requiredColorIndex
         while (completed < currentPlan.strokes.size &&
             ColorPalette.indexOfColor(currentPlan.strokes[completed].color) == skipped) completed++
@@ -393,7 +393,7 @@ object VyroxDrawingSession {
     }
 
     internal fun needsColorSelection(stroke: VyroxStroke): Boolean {
-        if (mode != "COLOR") return false
+        if (mode !in setOf("COLOR", "12-SHADE")) return false
         val index = ColorPalette.indexOfColor(stroke.color)
         if (index < 0) {
             running = false
