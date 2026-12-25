@@ -547,13 +547,7 @@ class VyroxFloatingService : Service() {
 
     private fun dp(value: Int) = (value * resources.displayMetrics.density).toInt()
 
-    override fun onDestroy() {
-        emergencyStop?.let { runCatching { wm.removeView(it) } }
-        emergencyStop = null
-        removeCurrent()
-        prefs.edit().putBoolean("enabled", false).apply()
-        super.onDestroy()
-    }
+
 
     override fun onConfigurationChanged(newConfig: android.content.res.Configuration) {
         super.onConfigurationChanged(newConfig)
@@ -572,11 +566,15 @@ class VyroxFloatingService : Service() {
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int = START_STICKY
 
     override fun onDestroy() {
-        // Removing/restarting the overlay must not erase the drawing checkpoint.
-        // The user can explicitly stop drawing from the controller itself.
+        // Preserve the drawing checkpoint when the overlay service is closed.
         VyroxDrawingSession.pause()
+        emergencyStop?.let { runCatching { wm.removeView(it) } }
+        emergencyStop = null
         getSharedPreferences(PREFS, MODE_PRIVATE).edit().putBoolean("enabled", false).apply()
-        startService(Intent(this, VyroxReferenceOverlayService::class.java).setAction(VyroxReferenceOverlayService.ACTION_HIDE))
+        runCatching {
+            startService(Intent(this, VyroxReferenceOverlayService::class.java)
+                .setAction(VyroxReferenceOverlayService.ACTION_HIDE))
+        }
         removeCurrent()
         super.onDestroy()
     }
