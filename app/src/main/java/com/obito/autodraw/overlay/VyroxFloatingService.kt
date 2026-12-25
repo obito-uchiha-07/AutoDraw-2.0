@@ -29,6 +29,7 @@ class VyroxFloatingService : Service() {
     private val neon = Color.rgb(0, 217, 255)
     private val cyan = Color.rgb(0, 217, 255)
     private var pauseButton: TextView? = null
+    private var controllerTouchThrough = false
     private val prefs by lazy { getSharedPreferences(PREFS, MODE_PRIVATE) }
 
     override fun onCreate() {
@@ -79,6 +80,26 @@ class VyroxFloatingService : Service() {
         setPadding(dp(8), dp(6), dp(8), dp(6))
     }
 
+    /**
+     * Accessibility gestures are injected at screen coordinates. A touchable
+     * floating controller window above the target canvas receives those touches
+     * instead of WePlay. Keep the controller visible, but make its window
+     * touch-through while automated drawing is actively dispatching.
+     */
+    private fun syncControllerTouchThrough(force: Boolean? = null) {
+        val shouldPassTouches = force ?: (VyroxDrawingSession.running &&
+            !VyroxDrawingSession.paused && !VyroxDrawingSession.awaitingColor)
+        if (controllerTouchThrough == shouldPassTouches) return
+        val lp = params ?: return
+        lp.flags = if (shouldPassTouches) {
+            lp.flags or WindowManager.LayoutParams.FLAG_NOT_TOUCHABLE
+        } else {
+            lp.flags and WindowManager.LayoutParams.FLAG_NOT_TOUCHABLE.inv()
+        }
+        root?.let { view -> runCatching { wm.updateViewLayout(view, lp) } }
+        controllerTouchThrough = shouldPassTouches
+    }
+
     private fun addOverlay(view: View, width: Int, height: Int, dragHandle: View) {
         val type = if (Build.VERSION.SDK_INT >= 26) WindowManager.LayoutParams.TYPE_APPLICATION_OVERLAY else WindowManager.LayoutParams.TYPE_PHONE
         val screenW = resources.displayMetrics.widthPixels
@@ -95,8 +116,10 @@ class VyroxFloatingService : Service() {
         ).apply { gravity = Gravity.TOP or Gravity.START; this.x = x; this.y = y }
         params = lp
         root = view
+        controllerTouchThrough = false
         wm.addView(view, lp)
         makeDraggable(dragHandle)
+        syncControllerTouchThrough()
     }
 
     private fun makeDraggable(handle: View) {
@@ -207,11 +230,17 @@ class VyroxFloatingService : Service() {
         )
         pauseButton = toggle
         toggle.setOnClickListener {
+            // Pass the next injected gesture through this overlay before START/RESUME
+            // dispatches it. The controller remains visible for live progress.
+            if (!(VyroxDrawingSession.running && !VyroxDrawingSession.paused)) {
+                syncControllerTouchThrough(true)
+            }
             when {
                 VyroxDrawingSession.running && !VyroxDrawingSession.paused -> VyroxDrawingSession.pause()
                 VyroxDrawingSession.paused -> VyroxDrawingSession.resume()
                 else -> VyroxDrawingSession.start()
             }
+            syncControllerTouchThrough()
             toggle.text = if (VyroxDrawingSession.awaitingColor) "SELECT COLOUR" else if (VyroxDrawingSession.running && !VyroxDrawingSession.paused) "PAUSE" else if (VyroxDrawingSession.completed > 0) "RESUME" else "START"
             stats.text = progressText()
             statusLine.text = VyroxDrawingSession.status
@@ -338,6 +367,7 @@ class VyroxFloatingService : Service() {
         val refreshTask = object : Runnable {
             override fun run() {
                 if (root === panel) {
+                    syncControllerTouchThrough()
                     stats.text = progressText()
                     statusLine.text = VyroxDrawingSession.status
                     toggle.text = if (VyroxDrawingSession.awaitingColor) "CONTINUE DRAWING" else if (VyroxDrawingSession.running && !VyroxDrawingSession.paused) "PAUSE" else if (VyroxDrawingSession.completed > 0) "RESUME" else "START"
@@ -462,6 +492,7 @@ class VyroxFloatingService : Service() {
         root?.let { runCatching { wm.removeView(it) } }
         root = null
         params = null
+        controllerTouchThrough = false
     }
 
     private fun dp(value: Int) = (value * resources.displayMetrics.density).toInt()
