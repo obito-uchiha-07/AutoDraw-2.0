@@ -2,7 +2,7 @@ package com.obito.autodraw
 
 import android.graphics.Bitmap
 import kotlin.math.max
-import kotlin.math.min
+import kotlin.math.min\nimport kotlinx.coroutines.ensureActive
 
 data class ScreenshotGapReport(
     val overlay: Bitmap,
