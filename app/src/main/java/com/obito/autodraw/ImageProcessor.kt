@@ -71,6 +71,9 @@ object ImageProcessor {
             require(ColorPalette.isLoaded) { "Load the original 120-colour palette before COLOR mode" }
             return ColorPalette.applyIfLoadedCancellable(source)
         }
+        if (mode == "12-SHADE") {
+            require(ColorPalette.isLoaded) { "Load the 120-colour palette before 12-SHADE mode" }
+        }
         val input = IntArray(width * height)
         source.getPixels(input, 0, width, 0, 0, width, height)
         val gray = IntArray(input.size)
@@ -130,6 +133,14 @@ object ImageProcessor {
                     else -> baseThreshold
                 }
                 for (i in output.indices) { if ((i and 4095) == 0) currentCoroutineContext().ensureActive(); output[i] = opaqueGray(if (edges[i] > threshold) 0 else 255) }
+            }
+            "12-SHADE" -> {
+                // Preserve grayscale values for the dedicated 12-pen palette.
+                val contrasted = autoContrast(working)
+                for (i in contrasted.indices) {
+                    if ((i and 4095) == 0) currentCoroutineContext().ensureActive()
+                    output[i] = opaqueGray(contrasted[i])
+                }
             }
             "BLACK & WHITE" -> {
                 // Preserve the complete tonal range for every B&W preset.
