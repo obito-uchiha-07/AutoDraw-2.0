@@ -480,6 +480,24 @@ fun VyroxDashboard() {
                                         repeat(3 - rowModes.size) { Spacer(Modifier.weight(1f)) }
                                     }
                                 }
+                                // Expose the mode-specific processing styles. These options
+                                // were defined previously but were not rendered in the dashboard.
+                                Text("STYLE PRESET", color = Muted, fontSize = 9.sp, fontWeight = FontWeight.Bold)
+                                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                                    subModesFor(mode).forEach { style ->
+                                        ModeChip(style, subMode == style, Modifier.weight(1f)) {
+                                            if (subMode != style) {
+                                                subMode = style
+                                                strokePlan = null
+                                                VyroxDrawingSession.setPlan(null, mode)
+                                                VyroxDrawingSession.clearSavedPlan(context)
+                                                completedStrokes = 0
+                                                drawingActive = false
+                                                drawingPaused = false
+                                            }
+                                        }
+                                    }
+                                }
                                 if (mode == "COLOR") {
                                     Text(if (ColorPalette.isLoaded) "120-SHADE PALETTE READY" else "COLOR MODE NEEDS THE ORIGINAL 12×10 PALETTE.",
                                         color = Muted, fontSize = 9.sp)
