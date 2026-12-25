@@ -112,7 +112,16 @@ object VyroxStrokePlanner {
         val borderMedian = borderSamples.getOrElse(borderSamples.size / 2) { 255 }
         val darkBackground = borderMedian < 128
 
-        fun isDrawable(color: Int): Boolean {
+        // Ordered halftone thresholds preserve light and mid-tone detail in
+        // continuous-tone styles. A single fixed cutoff discarded every
+        // highlight and half of the levels produced by COMIC/PIXEL ART.
+        val bayer4 = intArrayOf(
+            8, 136, 40, 168,
+            200, 72, 232, 104,
+            56, 184, 24, 152,
+            248, 120, 216, 88
+        )
+        fun isDrawable(color: Int, x: Int, y: Int): Boolean {
             if (android.graphics.Color.alpha(color) < 128) return false
             if (colorMode) {
                 // COLOR uses the actual loaded palette: paper-white is skipped,
@@ -122,7 +131,15 @@ object VyroxStrokePlanner {
                     android.graphics.Color.blue(color) < 250
             }
             val lum = luminance(color)
-            // Dark paper -> bright foreground; light paper -> dark foreground.
+            val continuousTone = mode in setOf("SHADING", "SKETCH", "COMIC", "PIXEL ART")
+            if (continuousTone) {
+                // Darker pixels occupy more of the ordered matrix; lighter
+                // pixels still contribute sparse marks instead of vanishing.
+                val thresholdAtPixel = bayer4[(y and 3) * 4 + (x and 3)]
+                return if (darkBackground) lum > 255 - thresholdAtPixel
+                else lum < thresholdAtPixel
+            }
+            // Binary modes retain their deliberate threshold behaviour.
             return if (darkBackground) lum > threshold else lum < threshold
         }
 
@@ -140,7 +157,7 @@ object VyroxStrokePlanner {
             var x = 0
             while (x < width) {
                 val first = pixels[y * width + x]
-                if (!isDrawable(first)) {
+                if (!isDrawable(first, x, y)) {
                     x++
                     continue
                 }
@@ -149,7 +166,7 @@ object VyroxStrokePlanner {
                 x++
                 while (x < width) {
                     val next = pixels[y * width + x]
-                    if (!isDrawable(next) || routeColor(next) != runColor) break
+                    if (!isDrawable(next, x, y) || routeColor(next) != runColor) break
                     x++
                 }
                 rowRuns.add(Run(left, x - 1, runColor))
