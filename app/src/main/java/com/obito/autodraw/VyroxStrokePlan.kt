@@ -248,6 +248,40 @@ object VyroxStrokePlanner {
             }
         }
 
+        // Add a complementary vertical scan pass. Horizontal rows keep
+        // contours and broad structure; vertical runs close the small gaps
+        // between rows and preserve narrow upright details.
+        for (x in 0 until width) {
+            var y = 0
+            while (y < height) {
+                val pixel = pixels[y * width + x]
+                if (!isDrawable(pixel, x, y)) {
+                    y++
+                    continue
+                }
+                val runColor = routeColor(pixel)
+                val startY = y
+                y++
+                while (y < height) {
+                    val next = pixels[y * width + x]
+                    if (!isDrawable(next, x, y) || routeColor(next) != runColor) break
+                    y++
+                }
+                if (strokes.size >= MAX_STROKES) {
+                    throw IllegalStateException("Image creates more than $MAX_STROKES pen paths; reduce detail")
+                }
+                strokes.add(
+                    VyroxStroke(
+                        x1 = x.toFloat() / width,
+                        y = startY.toFloat() / height,
+                        x2 = x.toFloat() / width,
+                        y2 = (y - 1).toFloat() / height,
+                        color = runColor
+                    )
+                )
+            }
+        }
+
         if (colorMode) {
             val paletteOrder = (0 until ColorPalette.SLOT_COUNT).associate { index ->
                 (ColorPalette.swatchAt(index) ?: 0) to index
