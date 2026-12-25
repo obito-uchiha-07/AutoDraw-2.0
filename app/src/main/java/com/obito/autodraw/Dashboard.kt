@@ -499,9 +499,25 @@ fun VyroxDashboard() {
                                     }
                                 }
                                 if (mode == "COLOR") {
-                                    Text(if (ColorPalette.isLoaded) "120-SHADE PALETTE READY" else "COLOR MODE NEEDS THE ORIGINAL 12×10 PALETTE.",
-                                        color = Muted, fontSize = 9.sp)
-                                    if (!ColorPalette.isLoaded) NeonButton("LOAD ORIGINAL PALETTE") { palettePicker.launch("image/*") }
+                                    Text(
+                                        if (ColorPalette.isLoaded) "120 / 120 SWATCHES LOADED · RGB + HEX STORED LOCALLY"
+                                        else "COLOR MODE NEEDS THE ORIGINAL 12×10 PALETTE IMAGE.",
+                                        color = if (ColorPalette.isLoaded) Cyan else Muted, fontSize = 9.sp
+                                    )
+                                    if (ColorPalette.isLoaded) {
+                                        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically,
+                                            horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                                            Box(Modifier.size(24.dp).background(
+                                                Color(ColorPalette.swatchAt(0) ?: android.graphics.Color.BLACK),
+                                                RoundedCornerShape(3.dp)
+                                            ).border(1.dp, Color.White, RoundedCornerShape(3.dp)))
+                                            Text("SLOT 1 · BLACK · " + (ColorPalette.hexAt(0) ?: "#000000"),
+                                                color = Color.White, fontSize = 9.sp)
+                                        }
+                                    }
+                                    NeonButton(if (ColorPalette.isLoaded) "REPLACE / RELOAD ORIGINAL PALETTE" else "LOAD ORIGINAL PALETTE") {
+                                        palettePicker.launch("image/*")
+                                    }
                                 }
                             }
                             PanelCard("DRAWING POINT", "MATCH THIS SIZE WITH THE TARGET APP BRUSH BEFORE STARTING") {
