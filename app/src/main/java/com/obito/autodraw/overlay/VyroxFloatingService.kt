@@ -235,11 +235,23 @@ class VyroxFloatingService : Service() {
             }
         }
         colourHeader.addView(swatch, LinearLayout.LayoutParams(dp(32), dp(28)))
+        // A visible cyan guide-line sits directly beside the required swatch,
+        // so the next colour is easy to locate at a glance.
+        val colourGuideLine = View(this).apply {
+            setBackgroundColor(cyan)
+            contentDescription = "Required colour guide line"
+        }
+        colourHeader.addView(colourGuideLine, LinearLayout.LayoutParams(dp(18), dp(2)).apply {
+            setMargins(dp(5), 0, dp(5), 0)
+        })
         val colourName = label(
-            if (colourIndex >= 0) "${ColorPalette.slotLabel(colourIndex)}  ${ColorPalette.hexAt(colourIndex) ?: ""}"
-            else "WAITING FOR COLOUR", 9f
+            if (colourIndex >= 0) "${ColorPalette.slotLabel(colourIndex)} · ${ColorPalette.colorNameAt(colourIndex) ?: "COLOUR"}  ${ColorPalette.hexAt(colourIndex) ?: ""}"
+            else "WAITING FOR COLOUR", 8.5f
         )
         colourHeader.addView(colourName, LinearLayout.LayoutParams(0, dp(30), 1f))
+        val manualHint = label("MATCH THIS SWATCH IN TARGET APP · THEN CONTINUE", 8f)
+        manualHint.setTextColor(Color.WHITE)
+        colourPrompt.addView(manualHint, LinearLayout.LayoutParams(-1, dp(22)))
         val showPalette = controlButton("SHOW COLOUR")
         colourHeader.addView(showPalette, LinearLayout.LayoutParams(dp(104), dp(32)))
         colourPrompt.addView(colourHeader)
@@ -282,7 +294,7 @@ class VyroxFloatingService : Service() {
                         cornerRadius = dp(1).toFloat()
                         setStroke(dp(if (index == colourIndex) 3 else 1), if (index == colourIndex) Color.WHITE else 0x66000000)
                     }
-                    contentDescription = "Palette colour ${index + 1}"
+                    contentDescription = "Palette colour ${index + 1}, ${ColorPalette.colorNameAt(index) ?: "unknown"}, ${ColorPalette.hexAt(index) ?: "unknown"}"
                     setOnClickListener { paletteGrid.visibility = View.GONE }
                 }
                 paletteCells.add(cell)
@@ -344,7 +356,7 @@ class VyroxFloatingService : Service() {
                     toggle.text = if (VyroxDrawingSession.awaitingColor) "CONTINUE DRAWING" else if (VyroxDrawingSession.running && !VyroxDrawingSession.paused) "PAUSE" else if (VyroxDrawingSession.completed > 0) "RESUME" else "START"
                     colourPrompt.visibility = if (VyroxDrawingSession.awaitingColor) View.VISIBLE else View.GONE
                     val liveIndex = VyroxDrawingSession.requiredColorIndex
-                    colourName.text = if (liveIndex >= 0) ColorPalette.slotLabel(liveIndex) + "  " + (ColorPalette.hexAt(liveIndex) ?: "") else "WAITING FOR COLOUR"
+                    colourName.text = if (liveIndex >= 0) ColorPalette.slotLabel(liveIndex) + " · " + (ColorPalette.colorNameAt(liveIndex) ?: "COLOUR") + "  " + (ColorPalette.hexAt(liveIndex) ?: "") else "WAITING FOR COLOUR"
                     swatch.background = GradientDrawable().apply {
                         setColor(ColorPalette.swatchAt(liveIndex) ?: Color.BLACK)
                         cornerRadius = dp(2).toFloat()
