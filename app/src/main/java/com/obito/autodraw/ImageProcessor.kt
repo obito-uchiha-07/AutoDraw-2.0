@@ -74,13 +74,20 @@ object ImageProcessor {
         }
         currentCoroutineContext().ensureActive()
         val styleFactor = when (subMode) {
+            "FULL" -> 1f
             "OUTER" -> 0.88f
             "INNER" -> 1.12f
+            "120-SHADE PALETTE" -> 1f
             "SOFT" -> 0.68f
             "DETAILED" -> 1.12f
+            "PURE B&W" -> 1f
+            "GRAYSCALE" -> 1f
+            "CLEAN" -> 0.92f
             "ROUGH" -> 0.82f
-            "8-BIT" -> 0.42f
+            "CLASSIC" -> 1f
             "MANGA" -> 1.05f
+            "16-BIT" -> 0.78f
+            "8-BIT" -> 0.42f
             else -> 1f
         }
         val strength = (detail * styleFactor).coerceIn(0f, 100f) / 100f
