@@ -347,19 +347,21 @@ class VyroxFloatingService : Service() {
             orientation = LinearLayout.HORIZONTAL
             gravity = Gravity.CENTER
         }
-        val retryColour = controlButton("RETRY COLOUR").apply {
+        val backColour = controlButton("BACK COLOUR").apply {
             setOnClickListener {
-                VyroxDrawingSession.retryCurrentColor()
+                VyroxDrawingSession.backToPreviousColor()
                 stats.text = progressText()
+                statusLine.text = VyroxDrawingSession.status
             }
         }
         val skipColour = controlButton("SKIP COLOUR").apply {
             setOnClickListener {
                 VyroxDrawingSession.skipCurrentColor()
                 stats.text = progressText()
+                statusLine.text = VyroxDrawingSession.status
             }
         }
-        colourActions.addView(retryColour, LinearLayout.LayoutParams(0, dp(34), 1f).apply {
+        colourActions.addView(backColour, LinearLayout.LayoutParams(0, dp(34), 1f).apply {
             setMargins(0, 0, dp(4), 0)
         })
         colourActions.addView(skipColour, LinearLayout.LayoutParams(0, dp(34), 1f).apply {
