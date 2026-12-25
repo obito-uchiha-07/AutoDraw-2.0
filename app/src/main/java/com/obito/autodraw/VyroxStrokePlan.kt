@@ -90,6 +90,7 @@ object VyroxStrokePlanner {
         val pixels = IntArray(width * height)
         bitmap.getPixels(pixels, 0, width, 0, 0, width, height)
         val colorMode = mode == "COLOR" && preserveExactColors
+        val twelveShadeMode = mode == "12-SHADE"
         val threshold = thresholdFor(mode)
         val strokes = ArrayList<VyroxStroke>(minOf(width * height / 4, MAX_STROKES))
 
@@ -125,8 +126,7 @@ object VyroxStrokePlanner {
             if (android.graphics.Color.alpha(color) < 128) return false
             val lum = luminance(color)
             if (colorMode) return if (darkBackground) lum > 18 else lum < 250
-            if (mode == "BLACK & WHITE" || mode == "SHADING" ||
-                mode == "SKETCH" || mode == "COMIC") {
+            if (twelveShadeMode) {
                 // Preserve tonal texture; draw it with grayscale pen strokes.
                 return if (darkBackground) lum > 8 else lum < 248
             }
@@ -288,24 +288,20 @@ object VyroxStrokePlanner {
             }
             strokes.sortBy { paletteOrder[it.color] ?: Int.MAX_VALUE }
         } else {
-            // Centre-out block ordering prevents every job starting at the
-            // upper-left corner; nearby image regions are visited in chunks.
-            val blockSize = 32f
-            val centerX = width / 2f
-            val centerY = height / 2f
-            strokes.sortWith(compareBy<VyroxStroke> {
-                val sx = it.x1 * width
-                val sy = it.y * height
-                val bx = kotlin.math.floor(sx / blockSize) * blockSize + blockSize / 2f
-                val by = kotlin.math.floor(sy / blockSize) * blockSize + blockSize / 2f
-                val dx = bx - centerX
-                val dy = by - centerY
-                dx * dx + dy * dy
-            }.thenBy {
-                val sx = (it.x1 * width).toInt()
-                val sy = (it.y * height).toInt()
-                ((sx * 73856093) xor (sy * 19349663)) and 0x7fffffff
-            })
+            // Scatter the route across tiny 12px micro-blocks throughout the
+            // canvas; this avoids a top-to-bottom continuous sweep.
+            val microBlock = 12
+            fun blockKey(stroke: VyroxStroke): Long {
+                val bx = (stroke.x1 * width).toInt().coerceAtLeast(0) / microBlock
+                val by = (stroke.y * height).toInt().coerceAtLeast(0) / microBlock
+                var value = bx.toLong() * 73856093L
+                value = value xor (by.toLong() * 19349663L)
+                value = value xor ((bx.toLong() shl 32) or by.toLong())
+                return value and 0x7fffffffffffffffL
+            }
+            strokes.sortWith(compareBy<VyroxStroke> { blockKey(it) }
+                .thenBy { (it.y * height).toInt() % microBlock }
+                .thenBy { (it.x1 * width).toInt() % microBlock })
         }
 
         return VyroxStrokePlan(width, height, strokes)
