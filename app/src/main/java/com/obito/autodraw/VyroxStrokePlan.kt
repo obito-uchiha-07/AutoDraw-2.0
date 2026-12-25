@@ -194,6 +194,12 @@ object VyroxStrokePlanner {
                 }
             }
         }
+        // In COLOR mode, draw all runs belonging to one exact palette swatch
+        // together. This gives one manual colour prompt per swatch instead of
+        // repeatedly asking for the same colour in separate scan tiles.
+        if (preserveExactColors) {
+            result.sortBy { ColorPalette.indexOfColor(it.color) }
+        }
         return VyroxStrokePlan(targetWidth, targetHeight, result)
     }
 }
