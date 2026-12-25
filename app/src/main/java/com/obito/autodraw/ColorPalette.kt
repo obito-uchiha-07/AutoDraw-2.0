@@ -153,6 +153,76 @@ object ColorPalette {
         return table
     }
 
+    /**
+     * Coroutine-aware COLOR conversion. Checks cancellation while building the
+     * RGB lookup table and while mapping source pixels, so replacing an image
+     * does not leave a long, stale colour-quantization job running.
+     */
+    suspend fun applyIfLoadedCancellable(source: Bitmap): Bitmap {
+        val width = source.width
+        val height = source.height
+        require(width > 0 && height > 0 && width.toLong() * height.toLong() <= 1_100_000L) {
+            "Image exceeds the safe processing budget"
+        }
+        currentCoroutineContext().ensureActive()
+        if (!isLoaded) return source.copy(Bitmap.Config.ARGB_8888, false)
+
+        val palette = swatches
+        val table = lookup ?: buildLookupCancellable(palette).let { built ->
+            synchronized(this) {
+                if (lookup == null) lookup = built
+                lookup!!
+            }
+        }
+        currentCoroutineContext().ensureActive()
+        val pixels = IntArray(width * height)
+        source.getPixels(pixels, 0, width, 0, 0, width, height)
+        for (i in pixels.indices) {
+            if ((i and 4095) == 0) currentCoroutineContext().ensureActive()
+            val p = pixels[i]
+            val alpha = (p ushr 24) and 255
+            val key = if (alpha < 128) {
+                (31 shl 10) or (31 shl 5) or 31
+            } else {
+                val r = (p ushr 16) and 255
+                val g = (p ushr 8) and 255
+                val b = p and 255
+                ((r ushr 3) shl 10) or ((g ushr 3) shl 5) or (b ushr 3)
+            }
+            pixels[i] = (0xFF shl 24) or table[key]
+        }
+        currentCoroutineContext().ensureActive()
+        return Bitmap.createBitmap(width, height, Bitmap.Config.ARGB_8888).apply {
+            setPixels(pixels, 0, width, 0, 0, width, height)
+        }
+    }
+
+    private suspend fun buildLookupCancellable(palette: IntArray): IntArray {
+        val table = IntArray(32 * 32 * 32)
+        for (ri in 0 until 32) {
+            currentCoroutineContext().ensureActive()
+            for (gi in 0 until 32) for (bi in 0 until 32) {
+                val r = ri * 8 + 4
+                val g = gi * 8 + 4
+                val b = bi * 8 + 4
+                var best = palette[0]
+                var bestDistance = Int.MAX_VALUE
+                for (candidate in palette) {
+                    val dr = r - ((candidate ushr 16) and 255)
+                    val dg = g - ((candidate ushr 8) and 255)
+                    val db = b - (candidate and 255)
+                    val distance = dr * dr + dg * dg + db * db
+                    if (distance < bestDistance) {
+                        bestDistance = distance
+                        best = candidate
+                    }
+                }
+                table[(ri shl 10) or (gi shl 5) or bi] = best and 0x00FFFFFF
+            }
+        }
+        return table
+    }
+
     fun applyIfLoaded(source: Bitmap): Bitmap {
         if (!isLoaded) return source.copy(Bitmap.Config.ARGB_8888, false)
         val palette = swatches
