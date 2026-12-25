@@ -198,7 +198,10 @@ object VyroxStrokePlanner {
         // together. This gives one manual colour prompt per swatch instead of
         // repeatedly asking for the same colour in separate scan tiles.
         if (preserveExactColors) {
-            result.sortBy { ColorPalette.indexOfColor(it.color) }
+            val paletteOrder = (0 until ColorPalette.SLOT_COUNT).associate { index ->
+                (ColorPalette.swatchAt(index) ?: 0) to index
+            }
+            result.sortBy { paletteOrder[it.color] ?: Int.MAX_VALUE }
         }
         return VyroxStrokePlan(targetWidth, targetHeight, result)
     }
