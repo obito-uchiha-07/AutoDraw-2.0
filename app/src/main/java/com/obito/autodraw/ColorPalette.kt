@@ -68,7 +68,50 @@ object ColorPalette {
 
     fun slotLabel(index: Int): String {
         require(index in 0 until SLOT_COUNT)
-        return if (index == BLACK_FIRST_INDEX) "COLOUR 1 · BLACK" else "COLOUR ${index + 1}"
+        return if (index == BLACK_FIRST_INDEX) "COLOUR 1" else "COLOUR ${index + 1}"
+    }
+
+    /** Human-readable guidance name; the stored RGB/HEX remains the exact source swatch. */
+    fun colorNameAt(index: Int): String? {
+        val color = swatchAt(index) ?: return null
+        if (index == BLACK_FIRST_INDEX) return "BLACK"
+        val hsv = FloatArray(3)
+        Color.colorToHSV(color, hsv)
+        val hue = hsv[0]
+        val saturation = hsv[1]
+        val value = hsv[2]
+        if (value < 0.16f) return "NEAR BLACK"
+        if (saturation < 0.12f) return when {
+            value > 0.92f -> "WHITE"
+            value > 0.72f -> "LIGHT GREY"
+            value > 0.42f -> "GREY"
+            else -> "DARK GREY"
+        }
+        if (value < 0.38f) return when {
+            hue < 18f || hue >= 345f -> "DARK RED"
+            hue < 48f -> "DARK ORANGE"
+            hue < 75f -> "OLIVE"
+            hue < 165f -> "DARK GREEN"
+            hue < 205f -> "DARK CYAN"
+            hue < 260f -> "DARK BLUE"
+            hue < 300f -> "DARK PURPLE"
+            else -> "DARK PINK"
+        }
+        return when {
+            hue < 12f || hue >= 350f -> if (value > 0.82f) "LIGHT RED" else "RED"
+            hue < 32f -> "ORANGE"
+            hue < 48f -> "GOLD"
+            hue < 68f -> "YELLOW"
+            hue < 88f -> "LIME"
+            hue < 155f -> "GREEN"
+            hue < 185f -> "TEAL"
+            hue < 205f -> "CYAN"
+            hue < 250f -> "BLUE"
+            hue < 275f -> "VIOLET"
+            hue < 310f -> "PURPLE"
+            hue < 340f -> "MAGENTA"
+            else -> "PINK"
+        }
     }
 
     fun swatchAt(index: Int): Int? = if (isLoaded && index in 0 until SLOT_COUNT) swatches[index] else null
