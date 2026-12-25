@@ -219,10 +219,10 @@ class VyroxFloatingService : Service() {
                 Toast.makeText(this@VyroxFloatingService, VyroxDrawingSession.status, Toast.LENGTH_LONG).show()
             }
         }
-        controls.addView(toggle, LinearLayout.LayoutParams(-1, dp(46)))
-        panel.addView(controls, LinearLayout.LayoutParams(-1, dp(52)))
-        panel.addView(stats, LinearLayout.LayoutParams(-1, dp(24)))
-        panel.addView(statusLine, LinearLayout.LayoutParams(-1, dp(30)))
+        controls.addView(toggle, LinearLayout.LayoutParams(-1, dp(40)))
+        panel.addView(controls, LinearLayout.LayoutParams(-1, dp(44)))
+        panel.addView(stats, LinearLayout.LayoutParams(-1, dp(20)))
+        panel.addView(statusLine, LinearLayout.LayoutParams(-1, dp(24)))
 
         // Colour-only manual palette prompt. The target app's own swatch must
         // still be tapped by the user; this popup identifies the matching cell.
@@ -293,18 +293,18 @@ class VyroxFloatingService : Service() {
                     setOnClickListener { paletteGrid.visibility = View.GONE }
                 }
                 paletteCells.add(index to cell)
-                swatchRow.addView(cell, LinearLayout.LayoutParams(0, dp(11), 1f).apply {
+                swatchRow.addView(cell, LinearLayout.LayoutParams(0, dp(8), 1f).apply {
                     setMargins(dp(1), dp(1), dp(1), dp(1))
                 })
             }
-            paletteGrid.addView(swatchRow, LinearLayout.LayoutParams(-1, dp(13)))
+            paletteGrid.addView(swatchRow, LinearLayout.LayoutParams(-1, dp(10)))
         }
         colourPrompt.addView(paletteGrid)
         showPalette.setOnClickListener {
             paletteGrid.visibility = if (paletteGrid.visibility == View.VISIBLE) View.GONE else View.VISIBLE
             val lp = params
             if (lp != null) {
-                lp.height = if (paletteGrid.visibility == View.VISIBLE) dp(276) else dp(190)
+                lp.height = if (paletteGrid.visibility == View.VISIBLE) dp(350) else dp(230)
                 runCatching { wm.updateViewLayout(panel, lp) }
             }
         }
@@ -371,8 +371,8 @@ class VyroxFloatingService : Service() {
                     if (lp != null) {
                         val desired = when {
                             !VyroxDrawingSession.awaitingColor -> dp(194)
-                            paletteGrid.visibility == View.VISIBLE -> dp(276)
-                            else -> dp(190)
+                            paletteGrid.visibility == View.VISIBLE -> dp(350)
+                            else -> dp(230)
                         }
                         val screenHeight = (resources.displayMetrics.heightPixels - dp(72)).coerceAtLeast(dp(140))
                         val safeHeight = desired.coerceAtMost(screenHeight)
@@ -417,7 +417,7 @@ class VyroxFloatingService : Service() {
 
         val screenW = resources.displayMetrics.widthPixels
         val w = prefs.getInt("panel_width", (screenW * 0.94f).toInt()).coerceIn(dp(190), (screenW * 0.94f).toInt())
-        val h = prefs.getInt("panel_height", dp(190)).coerceAtLeast(dp(150))
+        val h = prefs.getInt("panel_height", dp(230)).coerceAtLeast(dp(150))
         addOverlay(panel, w, h, header)
         header.setOnTouchListener { _, event ->
             val lp = params ?: return@setOnTouchListener false
