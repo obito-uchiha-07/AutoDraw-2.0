@@ -1,5 +1,12 @@
 package com.obito.autodraw
 
+import android.app.Activity
+import android.content.Context
+import android.content.Intent
+import android.media.projection.MediaProjectionManager
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -14,6 +21,9 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.asImageBitmap
+import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -28,10 +38,22 @@ fun VyroxLiveCenter(
     events: List<String>, sessionActive: Boolean, currentMode: String, currentSubMode: String,
     processing: Boolean, sessionMessage: String, onStart: () -> Unit, onPauseResume: () -> Unit, onStop: () -> Unit
 ) {
+    val context = LocalContext.current
     var tab by remember { mutableStateOf("PREVIEW") }
     val total = plan?.strokes?.size ?: 0
     val actualExecution = VyroxDrawingSession.service != null && (VyroxDrawingSession.running || VyroxDrawingSession.completed > 0)
     val visibleCompleted = if (actualExecution) VyroxDrawingSession.completed else completedStrokes
+    val captureLauncher = rememberLauncherForActivityResult(ActivityResultContracts.StartActivityForResult()) { result ->
+        val data = result.data
+        if (result.resultCode == Activity.RESULT_OK && data != null) {
+            val serviceIntent = Intent(context, VyroxScreenMirrorService::class.java)
+                .putExtra(VyroxScreenMirrorService.EXTRA_RESULT_CODE, result.resultCode)
+                .putExtra(VyroxScreenMirrorService.EXTRA_RESULT_DATA, data)
+            if (android.os.Build.VERSION.SDK_INT >= 26) context.startForegroundService(serviceIntent)
+            else context.startService(serviceIntent)
+        }
+    }
+
     Column(
         Modifier.fillMaxWidth()
             .background(Color(0xEE05070B), RoundedCornerShape(4.dp))
@@ -66,13 +88,58 @@ fun VyroxLiveCenter(
                 if (plan != null) VyroxStrokeCanvas(plan, total, Modifier.fillMaxSize())
                 else Text("SELECT AN IMAGE", color = LiveMuted, fontSize = 10.sp)
             } else {
-                if (plan != null) VyroxStrokeCanvas(plan, visibleCompleted, Modifier.fillMaxSize())
-                else Text("WAITING FOR DRAWING", color = LiveMuted, fontSize = 10.sp)
+                val frame = VyroxScreenMirror.latestFrame
+                if (frame != null) {
+                    Image(
+                        bitmap = frame.asImageBitmap(),
+                        contentDescription = "Live capture of the device screen",
+                        modifier = Modifier.fillMaxSize(),
+                        contentScale = ContentScale.Fit
+                    )
+                } else {
+                    Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                        Text(
+                            if (VyroxScreenMirror.active) "WAITING FOR SCREEN FRAME" else "SCREEN CAPTURE NOT STARTED",
+                            color = LiveMuted, fontSize = 10.sp
+                        )
+                        Text(
+                            "START SCREEN MIRROR",
+                            color = LiveNeon, fontSize = 10.sp, fontWeight = FontWeight.Bold,
+                            modifier = Modifier
+                                .background(Color(0xFF07151B), RoundedCornerShape(4.dp))
+                                .border(1.dp, LiveNeon, RoundedCornerShape(4.dp))
+                                .clickable {
+                                    val manager = context.getSystemService(Context.MEDIA_PROJECTION_SERVICE) as MediaProjectionManager
+                                    captureLauncher.launch(manager.createScreenCaptureIntent())
+                                }
+                                .padding(horizontal = 14.dp, vertical = 10.dp)
+                        )
+                    }
+                }
             }
-            if (processing) LinearProgressIndicator(
+            if (processing && tab == "PREVIEW") LinearProgressIndicator(
                 Modifier.align(Alignment.BottomCenter).fillMaxWidth(),
                 color = LiveCyan, trackColor = LiveMuted.copy(alpha = .2f)
             )
+        }
+        if (tab == "LIVE MIRROR") {
+            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
+                Text(
+                    if (VyroxScreenMirror.active) "LOCAL SCREEN MIRROR ACTIVE" else "CONSENT REQUIRED · LOCAL ONLY",
+                    color = if (VyroxScreenMirror.active) LiveNeon else LiveMuted,
+                    fontSize = 9.sp, fontWeight = FontWeight.Bold
+                )
+                if (VyroxScreenMirror.active) {
+                    Text(
+                        "STOP",
+                        color = LiveNeon, fontSize = 9.sp, fontWeight = FontWeight.Bold,
+                        modifier = Modifier.clickable {
+                            context.startService(Intent(context, VyroxScreenMirrorService::class.java).setAction(VyroxScreenMirrorService.ACTION_STOP))
+                        }.padding(6.dp)
+                    )
+                }
+            }
+            Text("Android will ask permission before mirroring. Switch to the drawing app after allowing capture.", color = LiveMuted, fontSize = 9.sp)
         }
         Text("MODE  ·  $currentMode", color = LiveNeon, fontSize = 10.sp, fontWeight = FontWeight.Bold)
         Text("STYLE  ·  $currentSubMode", color = LiveMuted, fontSize = 9.sp)
@@ -83,10 +150,10 @@ fun VyroxLiveCenter(
                 progress = { visibleCompleted.toFloat() / total.toFloat() },
                 modifier = Modifier.fillMaxWidth(), color = LiveNeon, trackColor = LiveMuted.copy(alpha = .2f)
             )
-            Text("$percent% COMPLETE · $visibleCompleted / $total STROKES", color = LiveNeon, fontSize = 9.sp, fontWeight = FontWeight.Bold)
+            Text("$percent% DRAWING PROGRESS · $visibleCompleted / $total STROKES", color = LiveNeon, fontSize = 9.sp, fontWeight = FontWeight.Bold)
             Text(
                 if (actualExecution) "EST. REMAINING · ${remaining / 60}m ${remaining % 60}s"
-                else "ETA · WAITING FOR LIVE DRAWING",
+                else "ETA · WAITING FOR DRAWING",
                 color = LiveMuted, fontSize = 9.sp
             )
         }
