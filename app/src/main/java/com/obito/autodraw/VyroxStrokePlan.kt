@@ -281,23 +281,25 @@ object VyroxStrokePlanner {
             }
         }
 
+        // Deterministic scattered order in tiny 12px micro-blocks. Colour
+        // modes keep pen changes grouped, but still hop between distant blocks
+        // within each selected colour rather than sweeping the full frame.
+        val microBlock = 12
+        fun blockKey(stroke: VyroxStroke): Long {
+            val bx = (stroke.x1 * width).toInt().coerceAtLeast(0) / microBlock
+            val by = (stroke.y * height).toInt().coerceAtLeast(0) / microBlock
+            var value = bx.toLong() * 73856093L
+            value = value xor (by.toLong() * 19349663L)
+            value = value xor ((bx.toLong() shl 32) or by.toLong())
+            return value and 0x7fffffffffffffffL
+        }
         if (colorMode || twelveShadeMode) {
             val paletteOrder = (0 until ColorPalette.SLOT_COUNT).associate { index ->
                 (ColorPalette.swatchAt(index) ?: 0) to index
             }
-            strokes.sortBy { paletteOrder[it.color] ?: Int.MAX_VALUE }
+            strokes.sortWith(compareBy<VyroxStroke> { paletteOrder[it.color] ?: Int.MAX_VALUE }
+                .thenBy { blockKey(it) })
         } else {
-            // Scatter the route across tiny 12px micro-blocks throughout the
-            // canvas; this avoids a top-to-bottom continuous sweep.
-            val microBlock = 12
-            fun blockKey(stroke: VyroxStroke): Long {
-                val bx = (stroke.x1 * width).toInt().coerceAtLeast(0) / microBlock
-                val by = (stroke.y * height).toInt().coerceAtLeast(0) / microBlock
-                var value = bx.toLong() * 73856093L
-                value = value xor (by.toLong() * 19349663L)
-                value = value xor ((bx.toLong() shl 32) or by.toLong())
-                return value and 0x7fffffffffffffffL
-            }
             strokes.sortWith(compareBy<VyroxStroke> { blockKey(it) }
                 .thenBy { (it.y * height).toInt() % microBlock }
                 .thenBy { (it.x1 * width).toInt() % microBlock })
