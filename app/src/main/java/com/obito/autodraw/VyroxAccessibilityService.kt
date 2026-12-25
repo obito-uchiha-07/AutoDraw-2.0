@@ -225,7 +225,7 @@ object VyroxDrawingSession {
         }
         awaitingColor = false
         requiredColorIndex = -1
-        status = "DRAWING · STARTED"
+        status = "SENDING SINGLE-TOUCH DRAWING STROKES"
         connected.hideFrameOverlay()
         connected.dispatchNextStroke()
         return true
@@ -283,7 +283,7 @@ object VyroxDrawingSession {
         lastResumeAtMs = SystemClock.elapsedRealtime()
         running = true
         paused = false
-        status = if (mode == "COLOR") "COLOUR CONFIRMED · SENDING GESTURES" else "SENDING DRAWING GESTURES"
+        status = if (mode == "COLOR") "COLOUR CONFIRMED · SENDING SINGLE-TOUCH STROKES" else "SENDING SINGLE-TOUCH DRAWING STROKES"
         connected.hideFrameOverlay()
         connected.dispatchNextStroke()
     }
@@ -548,15 +548,15 @@ class VyroxAccessibilityService : AccessibilityService() {
                 powerManager.isPowerSaveMode || moderateMemoryPressure -> 10
             else -> 20
         }
-        // Android delivers these as sequential touch paths. Drawing apps often
-        // debounce very short accessibility gestures; 35 ms taps were being
-        // acknowledged by Android while some canvases rendered no visible ink.
-        // Give each micro-path a reliable touch-down interval and a clear gap.
+        // IMPORTANT: never overlap strokes in one GestureDescription.
+        // Overlapping paths become multi-touch pointers; many drawing apps
+        // interpret that as pinch/zoom and ignore the entire drawing gesture.
+        // Queue short single-touch paths one after another for compatibility.
         val batchSize = if (VyroxDrawingSession.mode == "COLOR") 1 else minOf(
             safeBatchLimit, remaining, GestureDescription.getMaxStrokeCount()
         )
-        val gestureDuration = 100L
-        val interStrokeGap = 16L
+        val gestureDuration = 45L
+        val interStrokeGap = 5L
         val builder = GestureDescription.Builder()
         for (index in 0 until batchSize) {
             val item = plan.strokes[VyroxDrawingSession.completed + index]
@@ -597,6 +597,7 @@ class VyroxAccessibilityService : AccessibilityService() {
                     }
                 }
             }
+            // Non-overlapping touch intervals: exactly one finger is down at a time.
             val strokeStartTime = index.toLong() * (gestureDuration + interStrokeGap)
             builder.addStroke(
                 GestureDescription.StrokeDescription(path, strokeStartTime, gestureDuration)
