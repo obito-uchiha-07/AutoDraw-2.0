@@ -99,7 +99,7 @@ class VyroxFloatingService : Service() {
         // Android 12+ blocks touches passing through an opaque application
         // overlay. Keep combined obscuring opacity safely below 0.8 while
         // drawing; restore the normal opacity when the controller is touchable.
-        lp.alpha = if (shouldPassTouches) 0.65f else 1f
+        lp.alpha = if (shouldPassTouches) 0.45f else 1f
         root?.let { view -> runCatching { wm.updateViewLayout(view, lp) } }
         controllerTouchThrough = shouldPassTouches
     }
