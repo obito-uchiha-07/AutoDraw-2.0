@@ -533,7 +533,7 @@ fun VyroxDashboard() {
                                 }
                                 Text("Selected point $drawingPoint. Choose the same brush point in the drawing app; VYROX cannot change the other app's brush automatically.", color = Muted, fontSize = 9.sp)
                             }
-                            PanelCard("LIVE MIRROR", "PREVIEW AND LIVE STROKE POSITION") {
+                            PanelCard("DRAWING VIEW", "SEE YOUR DRAWING AS IT IS DRAWN") {
                                 VyroxLiveCenter(
                                     plan = strokePlan, completedStrokes = completedStrokes, drawingActive = drawingActive,
                                     paused = drawingPaused, events = emptyList(), sessionActive = imageUri != null || strokePlan != null,
