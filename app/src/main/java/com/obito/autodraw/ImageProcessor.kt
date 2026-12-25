@@ -54,7 +54,6 @@ object ImageProcessor {
             val nb = (b + (b - avgB) * amount).toInt().coerceIn(0, 255)
             output[i] = (center and -0x1000000) or (nr shl 16) or (ng shl 8) or nb
         }
-        currentCoroutineContext().ensureActive()
         return Bitmap.createBitmap(width, height, Bitmap.Config.ARGB_8888).apply {
             setPixels(output, 0, width, 0, 0, width, height)
         }
