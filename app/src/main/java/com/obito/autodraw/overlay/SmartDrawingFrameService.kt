@@ -12,6 +12,7 @@ import android.view.Gravity
 import android.view.MotionEvent
 import android.view.View
 import android.view.WindowManager
+import android.util.DisplayMetrics
 import com.obito.autodraw.VyroxDrawingSession
 import com.obito.autodraw.ColorPalette
 import kotlin.math.max
@@ -56,8 +57,9 @@ class SmartDrawingFrameService : Service() {
         val prefs = getSharedPreferences(PREFS, MODE_PRIVATE)
         prefs.edit().putBoolean("enabled", true).apply()
         val density = resources.displayMetrics.density
-        val screenW = resources.displayMetrics.widthPixels
-        val screenH = resources.displayMetrics.heightPixels
+        val displayMetrics = DisplayMetrics().also { manager.defaultDisplay.getRealMetrics(it) }
+        val screenW = displayMetrics.widthPixels
+        val screenH = displayMetrics.heightPixels
         val width = prefs.getInt("width", (screenW * .72f).toInt()).coerceIn((140 * density).toInt(), screenW)
         val height = prefs.getInt("height", (screenH * .48f).toInt()).coerceIn((140 * density).toInt(), screenH)
         val x = prefs.getInt("x", (screenW - width) / 2).coerceIn(0, max(0, screenW - width))
@@ -128,8 +130,9 @@ class SmartDrawingFrameService : Service() {
                 MotionEvent.ACTION_MOVE -> {
                     val dx = (event.rawX - downX).toInt()
                     val dy = (event.rawY - downY).toInt()
-                    val sw = resources.displayMetrics.widthPixels
-                    val sh = resources.displayMetrics.heightPixels
+                    val displayMetrics = DisplayMetrics().also { manager.defaultDisplay.getRealMetrics(it) }
+                    val sw = displayMetrics.widthPixels
+                    val sh = displayMetrics.heightPixels
                     val minSize = (140f * density).toInt()
                     if (isMove) {
                         frameLp.x = (startX + dx).coerceIn(0, max(0, sw - frameLp.width))
@@ -228,8 +231,9 @@ class SmartDrawingFrameService : Service() {
                 MotionEvent.ACTION_MOVE -> {
                     val dx = (event.rawX - downRawX).toInt()
                     val dy = (event.rawY - downRawY).toInt()
-                    val sw = resources.displayMetrics.widthPixels
-                    val sh = resources.displayMetrics.heightPixels
+                    val displayMetrics = DisplayMetrics().also { manager.defaultDisplay.getRealMetrics(it) }
+                    val sw = displayMetrics.widthPixels
+                    val sh = displayMetrics.heightPixels
                     val minSize = (140 * density).toInt()
                     if (resizing) {
                         lp.width = (startW + dx).coerceIn(minSize, max(minSize, sw - startX))
@@ -272,7 +276,7 @@ class SmartDrawingFrameService : Service() {
     override fun onConfigurationChanged(newConfig: Configuration) {
         super.onConfigurationChanged(newConfig)
         val frameParams = params ?: return
-        val metrics = resources.displayMetrics
+        val metrics = DisplayMetrics().also { manager.defaultDisplay.getRealMetrics(it) }
         val screenW = metrics.widthPixels.coerceAtLeast(1)
         val screenH = metrics.heightPixels.coerceAtLeast(1)
         val requestedMin = (140f * metrics.density).toInt()
