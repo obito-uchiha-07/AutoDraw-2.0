@@ -14,7 +14,7 @@ This section is the current source-of-truth status. Older checklist notes have b
    - 20-stroke gesture batches on normal conditions, reduced adaptively for thermal/battery constraints; COLOR dispatches one stroke at a time.
    - Device-only checks for zero-gap coverage, target-app line continuity, brush-width calibration and curve appearance are all tracked exclusively in Point 13. Current paths are polylines, not Bezier curves.
 
-2. **Image processing — source implementation complete; build verification pending**
+2. **Image processing — source implementation and CI build verified**
    - Seven image modes, device-memory-aware working resolution, modern-format ImageDecoder fallback, EXIF orientation, mirror transforms, serialized processing and bitmap cleanup.
    - Hard safe pixel-budget guard applies to every mode, including COLOR.
    - Added cancellation checkpoints to source-pixel conversion, mode output loops, denoise/edge passes, contrast mapping, background flood-fill and COLOR palette lookup/mapping.
@@ -36,7 +36,7 @@ This section is the current source-of-truth status. Older checklist notes have b
    - The source still assumes the supplied artwork's grayscale-strip position and 12×10 colour-grid geometry. The original palette image is not present in the current project files, so exact row/column alignment and all 120 sampled HEX values cannot honestly be certified or recalibrated yet.
    - VYROX does not claim to change another app's brush colour automatically. Device colour accuracy remains a Point 13 check.
 
-5. **Accessibility drawing executor — source implementation complete; latest build pending**
+5. **Accessibility drawing executor — source implementation and CI build verified**
    - Android AccessibilityService gesture dispatch, sequential strokes, pause/resume, target-app foreground guard and checkpoint recovery.
    - Foreground tracking reacts only to window-state changes, so VYROX overlay changes are not mistaken for target-app switches; switching into VYROX pauses the active target-app session.
    - Gesture dispatch exceptions/rejections and cancellation preserve the last confirmed checkpoint for safe retry.
@@ -98,5 +98,6 @@ Point 13 is only complete after these checks are performed on the physical phone
 
 ## Build status
 
-- [x] Build latest source including cancellation, palette sampling and saved-plan validation updates: run `51729117441` succeeded; Debug APK artifact `AutoDraw-Debug-APK` uploaded.
+- [x] Build before the latest palette-sampler hardening: run `51729117441` succeeded; Debug APK artifact `AutoDraw-Debug-APK` uploaded.
+- [ ] Rebuild after the palette-sampler hardening commit; latest run `51729815195` is queued.
 - APK build success confirms compilation and packaging only; it does not confirm physical-device drawing quality.
