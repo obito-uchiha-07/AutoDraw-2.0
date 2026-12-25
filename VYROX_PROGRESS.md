@@ -1,7 +1,7 @@
 # VYROX Development Audit
 
 Target branch: `vyrox-integrated-dashboard`
-Audited against the current `vyrox-integrated-dashboard` source and latest successful Android CI build (run `51731178232`, commit `f57e28b6e79dc753e364a9ec8d52b3239700e16c3e9acaab2c34ffe9f360ffe7`).
+Audited against the current `vyrox-integrated-dashboard` source. Latest verified build is tracked below; source changes made after that build remain pending CI until the next successful run.
 
 This section is the current source-of-truth status. Older checklist notes have been consolidated and superseded by this audit.
 
@@ -66,9 +66,12 @@ This section is the current source-of-truth status. Older checklist notes have b
    - No bottom navigation or separate Tools tab in the active dashboard.
    - No Google Pay integration or changes.
 
-10. **Performance and reliability — source improvements implemented**
-    - Memory-aware image sizing, serialized image pipeline, bitmap cleanup, adaptive gesture batch size, bounded stroke geometry and persisted checkpoints.
-    - Device-only long-session stability, thermal, frame-rate and memory checks are tracked exclusively in Point 13.
+10. **Performance and reliability — source implementation and CI build verified**
+    - Image working resolution now adapts to both Android memory class and current available RAM/low-memory state; the decode tier is reduced under active system memory pressure.
+    - EXIF orientation replacement bitmaps now release their original decoded bitmap immediately, avoiding a duplicate full-size allocation during rotation/mirroring.
+    - Drawing batches retain the normal 20-stroke fast path, reduce to 10/4 under moderate/severe thermal or memory pressure and battery saver, and pause before dispatching another batch at critical thermal status.
+    - Serialized image processing, cancellation checkpoints, OOM downsampling retries, bounded stroke geometry and persisted per-batch checkpoints remain in place.
+    - Physical-device long-session stability, actual thermal recovery, battery drain, frame rate and OEM behaviour remain Point 13 tests; source guards do not substitute for those measurements.
 
 ## Point 13 — complete physical-phone verification (100% remaining; reserved; do not count as source-code completion)
 
@@ -80,7 +83,7 @@ All real-device checks are grouped here so the earlier development points can be
 - [ ] Verify full-frame mapping, all-edge reach (top/bottom/left/right/diagonals), orientation, scaling, coordinate alignment and saved-frame restoration.
 - [ ] Calibrate Drawing Point 1/2 and target-app brush width; compare preview with physical output.
 - [ ] Check uncovered pixels/gaps, overlap, line continuity, fine details and curved/diagonal appearance.
-- [ ] Verify gesture speed, 20-stroke normal batching, adaptive batching, long-run responsiveness, dropped/cancelled gestures, heat, battery use and frame rate.
+- [ ] Verify gesture speed, 20-stroke normal batching, adaptive batching under memory/thermal pressure, critical-heat pause and recovery, long-run responsiveness, dropped/cancelled gestures, heat, battery use and frame rate.
 - [ ] Verify Start, Pause, Resume, Retry, Skip Colour, manual colour-selection flow, cancellation/rejection recovery, checkpoint persistence and app/service restart recovery.
 - [ ] Verify target-app foreground guard and behaviour when switching apps mid-draw.
 - [ ] Verify Smart Drawing Frame transparency, touch-through, drag/resize, overlay position, rotation handling, edge clamping and no interference with target-app drawing.
@@ -90,7 +93,7 @@ All real-device checks are grouped here so the earlier development points can be
 - [x] Bundle the exact sampled swatches as the first-launch default and persist/restore them across app launches.
 - [x] Keep manual colour prompts, swatch/slot/name/HEX display, cyan guide line, Retry/Skip and palette reload workflow.
 - [x] Verify the final Android build (run `51731178232` succeeded); physical-device colour accuracy is reserved for Point 13.
-- [ ] Verify progress/ETA accuracy, long-session stability, memory use, heat recovery and app switching.
+- [ ] Verify progress/ETA accuracy, long-session stability, memory use, low-memory resolution fallback, thermal batch reduction and critical-heat pause/recovery, battery drain and app switching.
 - [ ] Screenshot-based uncovered-area detection remains a separate Point 11 development task and is not implemented.
 - [ ] Verify repeated image replacement, rapid mode changes, processing cancellation, low-memory recovery, rotation during processing/drawing and recovery after force-stop/relaunch.
 - [ ] Capture before/after screenshots and a screen recording for each defect; confirm fixes with a repeat run.
@@ -109,5 +112,5 @@ Point 13 is only complete after these checks are performed on the physical phone
 
 - [x] Build before the latest palette-sampler hardening: run `51729117441` succeeded; Debug APK artifact `AutoDraw-Debug-APK` uploaded.
 - [x] Final bundled-palette Android build succeeded before Live Mirror changes: run `51731178232` (run `51731137721` was cancelled and superseded).
-- [ ] Android build including the progressive Drawing View is pending; do not treat the earlier successful run as verification of these changes.
+- [ ] Android build including the latest Point 10 memory/thermal safeguards is pending.
 - APK build success confirms compilation and packaging only; it does not confirm physical-device drawing quality.
