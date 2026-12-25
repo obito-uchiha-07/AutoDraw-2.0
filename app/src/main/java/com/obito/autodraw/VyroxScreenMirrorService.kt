@@ -26,8 +26,9 @@ import kotlin.math.max
 import kotlin.math.min
 
 object VyroxScreenMirror {
-    @Volatile var active = false
-    @Volatile var latestFrame by androidx.compose.runtime.mutableStateOf<Bitmap?>(null)
+    var active by androidx.compose.runtime.mutableStateOf(false)
+        private set
+    var latestFrame by androidx.compose.runtime.mutableStateOf<Bitmap?>(null)
         private set
 
     internal fun publish(frame: Bitmap) {
