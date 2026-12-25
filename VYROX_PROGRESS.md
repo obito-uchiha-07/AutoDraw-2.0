@@ -55,10 +55,11 @@ This section is the current source-of-truth status. Older checklist notes have b
    - Floating launcher/controller, persisted position, resize handling, Start and Pause/Resume, drawing progress and colour workflow support.
    - Device-only overlay, OEM background restriction and rotation checks are tracked exclusively in Point 13.
 
-8. **Preview and Live Mirror — source implemented**
-   - Shared stroke plan and incremental preview rendering with live completion/remaining-time reporting.
-   - Preview is not proof that the target app physically drew every pixel.
-   - Device-only preview parity checks are tracked exclusively in Point 13.
+8. **Preview and Live Mirror — source implementation added; CI build pending**
+   - Preview renders the shared stroke plan and incremental drawing progress.
+   - LIVE MIRROR now requests Android MediaProjection consent, starts a dedicated foreground media-projection service, and displays a downscaled live device-screen capture locally in the dashboard.
+   - Capture is user-consented, on-device only, and can be stopped from the Live Mirror panel. Android may block capture of secure/protected windows.
+   - The mirror shows the device display; it does not certify that every target-app pixel matches the planned preview. Actual mirror stability, orientation, privacy prompts and target-app parity remain Point 13 device checks.
 
 9. **Dashboard and branding — source implemented**
    - Single scrollable dashboard, AMOLED dark theme, cyan accents, seven modes, image selection, Drawing Point, Live Mirror, Quick Controls, Matrix Rain and Obito branding.
@@ -89,7 +90,9 @@ All real-device checks are grouped here so the earlier development points can be
 - [x] Bundle the exact sampled swatches as the first-launch default and persist/restore them across app launches.
 - [x] Keep manual colour prompts, swatch/slot/name/HEX display, cyan guide line, Retry/Skip and palette reload workflow.
 - [x] Verify the final Android build (run `51731178232` succeeded); physical-device colour accuracy is reserved for Point 13.
-- [ ] Verify Live Mirror/preview parity, progress/ETA accuracy, long-session stability, memory use, heat recovery, app switching and screenshot-based uncovered-area detection (detection itself is not implemented yet and remains a separate development task).
+- [ ] Verify the new MediaProjection Live Mirror consent flow, foreground notification, live frame updates, stop/restart, orientation changes, protected-window behaviour and preview/target-app parity.
+- [ ] Verify progress/ETA accuracy, long-session stability, memory use, heat recovery and app switching.
+- [ ] Screenshot-based uncovered-area detection remains a separate Point 11 development task and is not implemented.
 - [ ] Verify repeated image replacement, rapid mode changes, processing cancellation, low-memory recovery, rotation during processing/drawing and recovery after force-stop/relaunch.
 - [ ] Capture before/after screenshots and a screen recording for each defect; confirm fixes with a repeat run.
 
@@ -101,10 +104,11 @@ Point 13 is only complete after these checks are performed on the physical phone
 - [ ] (Point 11 · 100% remaining) Implement screenshot-based uncovered-area detection and correction; this is not implemented yet.
 - [ ] (Point 12 · 100% remaining; optional) If desired, integrate a bundled offline learned enhancement model. Current enhancement is deterministic image processing, not generative/learned AI.
 
-**Tracking rule:** Every physical-phone test, visual-quality check, performance benchmark, permission/OEM compatibility check and real-target-app verification for every development point belongs only in Point 13. Do not add device verification checkboxes to Points 1–10. Close Point 13 only after the full phone run and fixes are complete.
+**Tracking rule:** Every physical-phone test, visual-quality check, performance benchmark, permission/OEM compatibility check and real-target-app verification for every development point belongs only in Point 13. Do not add device verification checkboxes to Points 1–10. Close Point 13 only after the full phone run and fixes are complete. The new Live Mirror source code is not considered build-verified until the CI run for this commit succeeds.
 
 ## Build status
 
 - [x] Build before the latest palette-sampler hardening: run `51729117441` succeeded; Debug APK artifact `AutoDraw-Debug-APK` uploaded.
-- [x] Final bundled-palette Android build succeeded: run `51731178232` (run `51731137721` was cancelled and superseded).
+- [x] Final bundled-palette Android build succeeded before Live Mirror changes: run `51731178232` (run `51731137721` was cancelled and superseded).
+- [ ] Android build including the new MediaProjection Live Mirror service is pending; do not treat the earlier successful run as verification of these changes.
 - APK build success confirms compilation and packaging only; it does not confirm physical-device drawing quality.
