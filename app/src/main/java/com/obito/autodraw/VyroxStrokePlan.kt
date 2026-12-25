@@ -56,144 +56,125 @@ data class VyroxStrokePlan(
 object VyroxStrokePlanner {
     private const val TARGET_WIDTH = 480
     private const val MAX_HEIGHT = 720
-    private const val MONO_BLOCK = 2
-    private const val VERTICAL_REINFORCEMENT_STEP = 8
+    private const val MAX_STROKES = 420_000
 
-    fun build(bitmap: Bitmap, preserveExactColors: Boolean = false): VyroxStrokePlan {
+    /**
+     * Pixel classifier adapted from the supplied VYROX HTML algorithm.
+     * The processed bitmap remains the source of truth for each mode; Sobel
+     * edges are used to protect/segment contours while horizontal runs cover
+     * the image without the old periodic vertical reinforcement artifacts.
+     */
+    fun build(
+        bitmap: Bitmap,
+        preserveExactColors: Boolean = false,
+        mode: String = "OUTLINE"
+    ): VyroxStrokePlan {
         require(bitmap.width > 0 && bitmap.height > 0) { "Image is empty" }
         val fitScale = minOf(TARGET_WIDTH.toFloat() / bitmap.width, MAX_HEIGHT.toFloat() / bitmap.height)
         val targetWidth = max(1, (bitmap.width * fitScale).toInt())
         val targetHeight = max(1, (bitmap.height * fitScale).toInt())
-        val scaled = Bitmap.createScaledBitmap(bitmap, targetWidth, targetHeight, !preserveExactColors)
+        // Nearest-neighbour sampling avoids introducing extra blended pixels
+        // before the pixel classifier. The decoded image is already bounded
+        // by Dashboard's device-memory profile.
+        val scaled = Bitmap.createScaledBitmap(bitmap, targetWidth, targetHeight, false)
         val pixels = IntArray(targetWidth * targetHeight)
         scaled.getPixels(pixels, 0, targetWidth, 0, 0, targetWidth, targetHeight)
         if (scaled !== bitmap) scaled.recycle()
 
-        val strokes = ArrayList<VyroxStroke>()
+        val total = pixels.size
+        val gray = IntArray(total)
+        for (i in pixels.indices) {
+            val color = pixels[i]
+            gray[i] = (android.graphics.Color.red(color) * 299 +
+                android.graphics.Color.green(color) * 587 +
+                android.graphics.Color.blue(color) * 114) / 1000
+        }
+
+        val edgeThreshold = when (mode) {
+            "BLACK & WHITE" -> 128f
+            "COMIC" -> 70f
+            "OUTLINE" -> 80f
+            "SKETCH" -> 95f
+            "SHADING" -> 90f
+            "COLOR" -> 90f
+            else -> 90f
+        }
+        val edgeMap = FloatArray(total)
+        if (targetWidth >= 3 && targetHeight >= 3) {
+            for (y in 1 until targetHeight - 1) {
+                val row = y * targetWidth
+                for (x in 1 until targetWidth - 1) {
+                    val p = row + x
+                    val gx = -gray[p - targetWidth - 1] - 2 * gray[p - 1] - gray[p + targetWidth - 1] +
+                        gray[p - targetWidth + 1] + 2 * gray[p + 1] + gray[p + targetWidth + 1]
+                    val gy = -gray[p - targetWidth - 1] - 2 * gray[p - targetWidth] - gray[p - targetWidth + 1] +
+                        gray[p + targetWidth - 1] + 2 * gray[p + targetWidth] + gray[p + targetWidth + 1]
+                    edgeMap[p] = sqrt((gx * gx + gy * gy).toFloat())
+                }
+            }
+        }
+
         fun quantizedKey(color: Int): Int {
             val r = android.graphics.Color.red(color) shr 5
             val g = android.graphics.Color.green(color) shr 5
-            val blue = android.graphics.Color.blue(color) shr 5
-            return (r shl 6) or (g shl 3) or blue
+            val b = android.graphics.Color.blue(color) shr 5
+            return (r shl 6) or (g shl 3) or b
         }
 
-        // Scan every horizontal row edge-to-edge, then add full-height vertical
-        // reinforcement lines. No 32px tile boundaries or skipped tile areas.
-        fun emitFullLine(horizontal: Boolean, fixed: Int, reverse: Boolean) {
-            val length = if (horizontal) targetWidth else targetHeight
-            val block = if (preserveExactColors) 1 else MONO_BLOCK
-            var cursor = if (reverse) length - 1 else 0
-            val step = if (reverse) -1 else 1
-            var runStart = cursor
-            var runKey = Int.MIN_VALUE
-            var runColor = 0
-            var red = 0
-            var green = 0
-            var blue = 0
-            var samples = 0
-
-            fun readPixel(position: Int): Int {
-                val px = if (horizontal) position else fixed
-                val py = if (horizontal) fixed else position
-                return pixels[py * targetWidth + px]
-            }
-            fun flush(end: Int) {
-                if (samples == 0) return
-                val color = if (preserveExactColors) runColor else
-                    android.graphics.Color.rgb(red / samples, green / samples, blue / samples)
-                val luminance = (android.graphics.Color.red(color) * 299 +
-                    android.graphics.Color.green(color) * 587 +
-                    android.graphics.Color.blue(color) * 114) / 1000
-                if (luminance < 250) {
-                    val x1 = if (horizontal) runStart else fixed
-                    val y1 = if (horizontal) fixed else runStart
-                    val x2 = if (horizontal) end else fixed
-                    val y2 = if (horizontal) fixed else end
-                    strokes.add(VyroxStroke(
-                        x1.toFloat() / targetWidth,
-                        y1.toFloat() / targetHeight,
-                        x2.toFloat() / targetWidth,
-                        color,
-                        y2.toFloat() / targetHeight
-                    ))
+        val strokes = ArrayList<VyroxStroke>(minOf(total / 3, MAX_STROKES))
+        // One horizontal pass: every non-background pixel is covered. A run
+        // ends at either a colour boundary or an edge/fill boundary, retaining
+        // contours as small independent marks without adding vertical stripes.
+        for (y in 0 until targetHeight) {
+            var x = 0
+            while (x < targetWidth) {
+                val index = y * targetWidth + x
+                val sourceColor = pixels[index]
+                val luminance = gray[index]
+                val isEdge = edgeMap[index] >= edgeThreshold
+                val isVisible = isEdge || luminance < 250
+                if (!isVisible) {
+                    x++
+                    continue
                 }
-            }
 
-            while (if (step > 0) cursor < length else cursor >= 0) {
-                val blockEnd = if (step > 0) minOf(length - 1, cursor + block - 1)
-                    else max(0, cursor - block + 1)
-                var localRed = 0
-                var localGreen = 0
-                var localBlue = 0
-                var localCount = 0
-                var samplePosition = cursor
-                while (if (step > 0) samplePosition <= blockEnd else samplePosition >= blockEnd) {
-                    val px = readPixel(samplePosition)
-                    localRed += android.graphics.Color.red(px)
-                    localGreen += android.graphics.Color.green(px)
-                    localBlue += android.graphics.Color.blue(px)
-                    localCount++
-                    samplePosition += step
+                val edgeInk = isEdge && mode != "COLOR" && mode != "SHADING"
+                val runColor = if (edgeInk) android.graphics.Color.BLACK else sourceColor
+                val runKey = if (preserveExactColors) runColor else quantizedKey(runColor)
+                val runEdge = isEdge
+                val startX = x
+                x++
+
+                while (x < targetWidth) {
+                    val nextIndex = y * targetWidth + x
+                    val nextLuminance = gray[nextIndex]
+                    val nextEdge = edgeMap[nextIndex] >= edgeThreshold
+                    val nextVisible = nextEdge || nextLuminance < 250
+                    if (!nextVisible) break
+                    val nextEdgeInk = nextEdge && mode != "COLOR" && mode != "SHADING"
+                    val nextColor = if (nextEdgeInk) android.graphics.Color.BLACK else pixels[nextIndex]
+                    val nextKey = if (preserveExactColors) nextColor else quantizedKey(nextColor)
+                    if (nextEdge != runEdge || nextKey != runKey) break
+                    x++
                 }
-                val average = android.graphics.Color.rgb(
-                    localRed / localCount, localGreen / localCount, localBlue / localCount
+
+                if (strokes.size >= MAX_STROKES) {
+                    // The fixed 480×720 planner normally remains below this
+                    // ceiling. Fail loudly rather than silently dropping pixels.
+                    throw IllegalStateException("Pixel detail exceeds safe stroke limit")
+                }
+
+                val endX = x - 1
+                strokes.add(
+                    VyroxStroke(
+                        startX.toFloat() / targetWidth,
+                        y.toFloat() / targetHeight,
+                        endX.toFloat() / targetWidth,
+                        runColor,
+                        y.toFloat() / targetHeight
+                    )
                 )
-                val key = if (preserveExactColors) average else quantizedKey(average)
-                if (samples > 0 && key != runKey) {
-                    flush(if (step > 0) cursor - 1 else cursor + 1)
-                    red = 0
-                    green = 0
-                    blue = 0
-                    samples = 0
-                }
-                if (samples == 0) {
-                    runStart = cursor
-                    runKey = key
-                    runColor = average
-                }
-                red += localRed
-                green += localGreen
-                blue += localBlue
-                samples += localCount
-                cursor = if (step > 0) blockEnd + 1 else blockEnd - 1
             }
-            flush(if (step > 0) length - 1 else 0)
-        }
-
-        // Artist-like roaming route: visit rows from the centre outward,
-        // alternating above/below the centre instead of sweeping top-to-bottom.
-        // Each row reverses direction, so the route snakes across the full frame.
-        val rowOrder = ArrayList<Int>(targetHeight)
-        val middleY = targetHeight / 2
-        rowOrder.add(middleY)
-        for (distance in 1..max(middleY, targetHeight - middleY)) {
-            val upper = middleY - distance
-            val lower = middleY + distance
-            if (upper >= 0) rowOrder.add(upper)
-            if (lower < targetHeight) rowOrder.add(lower)
-        }
-        rowOrder.forEachIndexed { index, y ->
-            emitFullLine(horizontal = true, fixed = y, reverse = index % 2 == 1)
-        }
-
-        // Cross-frame vertical passes also roam from the centre outwards.
-        // This gives the drawing multiple directions without leaving tile gaps.
-        val columnOrder = ArrayList<Int>()
-        val middleX = targetWidth / 2
-        columnOrder.add(middleX)
-        for (distance in VERTICAL_REINFORCEMENT_STEP..max(middleX, targetWidth - middleX)
-            step VERTICAL_REINFORCEMENT_STEP) {
-            val left = middleX - distance
-            val right = middleX + distance
-            if (left >= 0) columnOrder.add(left)
-            if (right < targetWidth) columnOrder.add(right)
-        }
-        columnOrder.forEachIndexed { index, x ->
-            emitFullLine(
-                horizontal = false,
-                fixed = x,
-                reverse = index % 2 == 1
-            )
         }
 
         if (preserveExactColors) {
