@@ -555,8 +555,10 @@ class VyroxAccessibilityService : AccessibilityService() {
         val batchSize = if (VyroxDrawingSession.mode == "COLOR") 1 else minOf(
             safeBatchLimit, remaining, GestureDescription.getMaxStrokeCount()
         )
-        val gestureDuration = 45L
-        val interStrokeGap = 5L
+        // High-speed single-pointer dispatch: each touch is released before the next begins.
+        // 12 ms keeps short paths responsive while avoiding simultaneous pointers.
+        val gestureDuration = 12L
+        val interStrokeGap = 1L
         val builder = GestureDescription.Builder()
         for (index in 0 until batchSize) {
             val item = plan.strokes[VyroxDrawingSession.completed + index]
