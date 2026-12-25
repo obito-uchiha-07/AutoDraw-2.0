@@ -49,6 +49,7 @@ object ImageProcessor {
             val nb = (b + (b - avgB) * amount).toInt().coerceIn(0, 255)
             output[i] = (center and -0x1000000) or (nr shl 16) or (ng shl 8) or nb
         }
+        currentCoroutineContext().ensureActive()
         return Bitmap.createBitmap(width, height, Bitmap.Config.ARGB_8888).apply {
             setPixels(output, 0, width, 0, 0, width, height)
         }
@@ -68,12 +69,14 @@ object ImageProcessor {
         }
         val input = IntArray(width * height)
         source.getPixels(input, 0, width, 0, 0, width, height)
-        val gray = IntArray(input.size) { i ->
-            val c = input[i]
-            val r = (c ushr 16) and 255
-            val g = (c ushr 8) and 255
-            val b = c and 255
-            (0.299 * r + 0.587 * g + 0.114 * b).toInt()
+        val gray = IntArray(input.size)
+        for (i in input.indices) {
+            if ((i and 4095) == 0) currentCoroutineContext().ensureActive()
+            val pixel = input[i]
+            val r = (pixel ushr 16) and 255
+            val g = (pixel ushr 8) and 255
+            val b = pixel and 255
+            gray[i] = (0.299 * r + 0.587 * g + 0.114 * b).toInt()
         }
         currentCoroutineContext().ensureActive()
         val styleFactor = when (subMode) {
@@ -95,6 +98,7 @@ object ImageProcessor {
         }
         val strength = (detail * styleFactor).coerceIn(0f, 100f) / 100f
         val faceMask = if (mode in listOf("OUTLINE", "BLACK & WHITE", "SKETCH", "COMIC")) detectFaceMask(source) else BooleanArray(0)
+        currentCoroutineContext().ensureActive()
         var working = gray
 
         // Edge-aware noise cleaning leaves high-contrast boundaries and detected face regions intact.
@@ -111,6 +115,7 @@ object ImageProcessor {
 
         currentCoroutineContext().ensureActive()
         val output = IntArray(input.size) { -0x1000000 or 0xFFFFFF }
+        currentCoroutineContext().ensureActive()
         when (mode) {
             "OUTLINE" -> {
                 val edges = edgeMap(working, width, height)
@@ -120,14 +125,14 @@ object ImageProcessor {
                     "INNER" -> (baseThreshold - 18f).coerceAtLeast(18f)
                     else -> baseThreshold
                 }
-                for (i in output.indices) output[i] = opaqueGray(if (edges[i] > threshold) 0 else 255)
+                for (i in output.indices) { if ((i and 4095) == 0) currentCoroutineContext().ensureActive(); output[i] = opaqueGray(if (edges[i] > threshold) 0 else 255) }
             }
             "BLACK & WHITE" -> {
                 if (subMode == "GRAYSCALE") {
-                    for (i in working.indices) output[i] = opaqueGray(working[i])
+                    for (i in working.indices) { if ((i and 4095) == 0) currentCoroutineContext().ensureActive(); output[i] = opaqueGray(working[i]) }
                 } else {
                     val threshold = (190f - strength * 100f).coerceIn(45f, 210f)
-                    for (i in working.indices) output[i] = opaqueGray(if (working[i] < threshold) 0 else 255)
+                    for (i in working.indices) { if ((i and 4095) == 0) currentCoroutineContext().ensureActive(); output[i] = opaqueGray(if (working[i] < threshold) 0 else 255) }
                 }
             }
             "SHADING" -> {
@@ -135,6 +140,7 @@ object ImageProcessor {
                 val contrast = 1.15f + strength * 1.35f
                 val gamma = 0.85f + (1f - strength) * 0.45f
                 for (i in working.indices) {
+                    if ((i and 4095) == 0) currentCoroutineContext().ensureActive()
                     val normalized = contrasted[i] / 255f
                     val curved = Math.pow(normalized.toDouble(), gamma.toDouble()).toFloat() * 255f
                     output[i] = opaqueGray(((curved - 128f) * contrast + 128f).toInt().coerceIn(0, 255))
@@ -144,6 +150,7 @@ object ImageProcessor {
                 val edges = edgeMap(working, width, height)
                 val threshold = 24f + (1f - strength) * 34f
                 for (i in working.indices) {
+                    if ((i and 4095) == 0) currentCoroutineContext().ensureActive()
                     val pencil = (255f - edges[i] * 0.82f - (255 - working[i]) * 0.12f).toInt()
                     output[i] = opaqueGray(if (edges[i] > threshold) pencil.coerceIn(20, 235) else 248)
                 }
@@ -154,6 +161,7 @@ object ImageProcessor {
                 val step = 256 / levels
                 val threshold = 62f - strength * 22f
                 for (i in working.indices) {
+                    if ((i and 4095) == 0) currentCoroutineContext().ensureActive()
                     val poster = ((working[i] / step) * step + step / 2).coerceIn(0, 255)
                     output[i] = opaqueGray(if (edges[i] > threshold) 12 else poster)
                 }
@@ -176,6 +184,7 @@ object ImageProcessor {
                 }
             }
             else -> for (i in working.indices) {
+                if ((i and 4095) == 0) currentCoroutineContext().ensureActive()
                 val value = ((working[i] - 128) * (1f + strength) + 128).toInt().coerceIn(0, 255)
                 output[i] = opaqueGray(value)
             }
@@ -206,9 +215,13 @@ object ImageProcessor {
         return result
     }
 
-    private fun autoContrast(gray: IntArray): IntArray {
+    private suspend fun autoContrast(gray: IntArray): IntArray {
+        val context = currentCoroutineContext()
         val histogram = IntArray(256)
-        gray.forEach { histogram[it.coerceIn(0, 255)]++ }
+        for (i in gray.indices) {
+            if ((i and 4095) == 0) context.ensureActive()
+            histogram[gray[i].coerceIn(0, 255)]++
+        }
         val lowTarget = (gray.size * 0.01f).toInt()
         val highTarget = (gray.size * 0.99f).toInt()
         var cumulative = 0
@@ -225,7 +238,12 @@ object ImageProcessor {
         }
         if (high <= low + 1) return gray
         val range = (high - low).toFloat()
-        return IntArray(gray.size) { i -> (((gray[i] - low) * 255f / range).toInt()).coerceIn(0, 255) }
+        val stretched = IntArray(gray.size)
+        for (i in gray.indices) {
+            if ((i and 4095) == 0) context.ensureActive()
+            stretched[i] = (((gray[i] - low) * 255f / range).toInt()).coerceIn(0, 255)
+        }
+        return stretched
     }
 
     private suspend fun removeUniformLightBackground(gray: IntArray, width: Int, height: Int): IntArray {
@@ -248,6 +266,7 @@ object ImageProcessor {
         for (y in 0 until height) { enqueue(y * width); enqueue(y * width + width - 1) }
         val result = gray.copyOf()
         while (head < tail) {
+            if ((head and 4095) == 0) currentCoroutineContext().ensureActive()
             val index = queue[head++]
             result[index] = 255
             val x = index % width
