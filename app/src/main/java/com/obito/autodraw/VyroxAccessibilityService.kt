@@ -497,10 +497,24 @@ class VyroxAccessibilityService : AccessibilityService() {
         // COLOR stays single-stroke for its manual palette-selection workflow.
         val remaining = plan.strokes.size - VyroxDrawingSession.completed
         val powerManager = getSystemService(POWER_SERVICE) as PowerManager
-        val thermalStatus = runCatching { powerManager.currentThermalStatus }.getOrDefault(PowerManager.THERMAL_STATUS_NONE)
+        val thermalStatus = runCatching { powerManager.currentThermalStatus }
+            .getOrDefault(PowerManager.THERMAL_STATUS_NONE)
+        // Critical/emergency thermal states stop new gestures entirely. The
+        // current batch has already completed before this next dispatch check.
+        if (thermalStatus >= PowerManager.THERMAL_STATUS_CRITICAL) {
+            VyroxDrawingSession.pause()
+            VyroxDrawingSession.status = "DEVICE TOO HOT · DRAWING PAUSED TO PROTECT PHONE"
+            persistSessionProgress()
+            return
+        }
+        val activityManager = getSystemService(ACTIVITY_SERVICE) as android.app.ActivityManager
+        val memoryInfo = android.app.ActivityManager.MemoryInfo().also(activityManager::getMemoryInfo)
+        val memoryPressure = memoryInfo.lowMemory || memoryInfo.availMem < 192L * 1024L * 1024L
+        val moderateMemoryPressure = memoryInfo.availMem < 384L * 1024L * 1024L
         val safeBatchLimit = when {
-            thermalStatus >= PowerManager.THERMAL_STATUS_SEVERE -> 4
-            thermalStatus >= PowerManager.THERMAL_STATUS_MODERATE || powerManager.isPowerSaveMode -> 10
+            thermalStatus >= PowerManager.THERMAL_STATUS_SEVERE || memoryPressure -> 4
+            thermalStatus >= PowerManager.THERMAL_STATUS_MODERATE ||
+                powerManager.isPowerSaveMode || moderateMemoryPressure -> 10
             else -> 20
         }
         // Android delivers strokes in one GestureDescription as separate pointers.
