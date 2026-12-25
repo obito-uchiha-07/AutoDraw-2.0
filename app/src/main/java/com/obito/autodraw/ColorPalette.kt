@@ -69,24 +69,50 @@ object ColorPalette {
         val chromaticLeft = (bitmap.width * 0.009f).toInt().coerceIn(0, bitmap.width - 1)
         val chromaticWidth = (bitmap.width - chromaticLeft).toFloat()
         val chromaticCellW = chromaticWidth / 12f
-        val cellH = (bitmap.height - stripHeight).toFloat() / 9f
-        val grayY = (stripHeight * 0.5f).toInt().coerceIn(0, bitmap.height - 1)
 
-        // Keep slot 1 as exact black for the drawing workflow. Slots 2–12
-        // preserve the remaining grayscale cells in their original order.
+        // The supplied palette may be captured with the grayscale strip at
+        // either edge. Detect the neutral band instead of assuming it is top.
+        fun neutralBandScore(atTop: Boolean): Float {
+            val y = if (atTop) stripHeight / 2 else bitmap.height - stripHeight / 2
+            var saturation = 0f
+            var sum = 0f
+            var sumSq = 0f
+            for (col in 0 until 12) {
+                val x = ((col + 0.5f) * cellW).toInt().coerceIn(0, bitmap.width - 1)
+                val c = bitmap.getPixel(x, y)
+                val r = Color.red(c).toFloat()
+                val g = Color.green(c).toFloat()
+                val b = Color.blue(c).toFloat()
+                val hi = maxOf(r, g, b)
+                val lo = minOf(r, g, b)
+                saturation += if (hi <= 0f) 0f else (hi - lo) / hi
+                val lum = 0.299f * r + 0.587f * g + 0.114f * b
+                sum += lum
+                sumSq += lum * lum
+            }
+            val mean = sum / 12f
+            val variance = (sumSq / 12f - mean * mean).coerceAtLeast(0f)
+            return variance - saturation * 180f
+        }
+        val grayAtTop = neutralBandScore(true) >= neutralBandScore(false)
+        val grayStartY = if (grayAtTop) 0 else bitmap.height - stripHeight
+        val chromaticStartY = if (grayAtTop) stripHeight else 0
+        val cellH = (bitmap.height - stripHeight).toFloat() / 9f
+        val grayY = (grayStartY + stripHeight / 2).coerceIn(0, bitmap.height - 1)
+
+        // Slot 1 is canonical black; slots 2–12 retain the other grayscale cells.
         colors[BLACK_FIRST_INDEX] = Color.BLACK
         for (col in 0 until 11) {
             val x = ((col + 0.5f) * cellW).toInt().coerceIn(0, bitmap.width - 1)
-            colors[1 + col] = sampleCellColor(bitmap, x, grayY, cellW, maxOf(1f, stripHeight.toFloat()))
+            colors[1 + col] = sampleCellColor(bitmap, x, grayY, cellW, stripHeight.toFloat())
         }
-        // The twelfth grayscale cell is the black swatch already represented
-        // by slot 1. Append all 108 colour cells in row-major order.
+        // All 108 chromatic swatches are sampled from the region opposite the gray strip.
         for (row in 0 until 9) {
             for (col in 0 until 12) {
                 val index = 12 + row * 12 + col
                 val x = (chromaticLeft + (col + 0.5f) * chromaticCellW).toInt().coerceIn(0, bitmap.width - 1)
-                val y = (stripHeight + (row + 0.5f) * cellH).toInt().coerceIn(0, bitmap.height - 1)
-                colors[index] = sampleCellColor(bitmap, x, y, cellW, cellH)
+                val y = (chromaticStartY + (row + 0.5f) * cellH).toInt().coerceIn(0, bitmap.height - 1)
+                colors[index] = sampleCellColor(bitmap, x, y, chromaticCellW, cellH)
             }
         }
         loadExactSwatches(colors)
