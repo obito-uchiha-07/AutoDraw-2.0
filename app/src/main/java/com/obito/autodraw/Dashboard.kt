@@ -171,7 +171,7 @@ fun VyroxDashboard() {
     var drawingPoint by remember { mutableIntStateOf(context.getSharedPreferences("vyrox_session", android.content.Context.MODE_PRIVATE).getInt("drawing_point", 1).coerceIn(1, 2)) }
     var accessibilityEnabled by remember { mutableStateOf(isVyroxAccessibilityEnabled(context)) }
     var paletteUri by remember { mutableStateOf<Uri?>(null) }
-    var paletteMessage by remember { mutableStateOf("PALETTE NOT LOADED · SELECT ORIGINAL 12×10 IMAGE") }
+    var paletteMessage by remember { mutableStateOf("120-COLOUR PALETTE NOT LOADED") }
     var processedPreview by remember { mutableStateOf<Bitmap?>(null) }
     var strokePlan by remember { mutableStateOf<VyroxStrokePlan?>(null) }
     var completedStrokes by remember { mutableIntStateOf(0) }
@@ -234,7 +234,7 @@ fun VyroxDashboard() {
     }
 
     LaunchedEffect(Unit) {
-        paletteMessage = if (ColorPalette.restore(context)) "EXACT 120-COLOUR PALETTE RESTORED" else "PALETTE NOT LOADED · SELECT ORIGINAL 12×10 IMAGE"
+        paletteMessage = if (ColorPalette.restore(context)) "EXACT 120-COLOUR PALETTE RESTORED" else if (ColorPalette.loadBundledDefault(context)) "ORIGINAL 120-COLOUR PALETTE READY · BUNDLED" else "PALETTE LOAD FAILED"
         if (VyroxDrawingSession.restorePlan(context)) {
             strokePlan = VyroxDrawingSession.plan
             completedStrokes = VyroxDrawingSession.completed
@@ -501,7 +501,7 @@ fun VyroxDashboard() {
                                 if (mode == "COLOR") {
                                     Text(
                                         if (ColorPalette.isLoaded) "120 / 120 SWATCHES LOADED · RGB + HEX STORED LOCALLY"
-                                        else "COLOR MODE NEEDS THE ORIGINAL 12×10 PALETTE IMAGE.",
+                                        else "120-COLOUR PALETTE IS NOT LOADED.",
                                         color = if (ColorPalette.isLoaded) Cyan else Muted, fontSize = 9.sp
                                     )
                                     if (ColorPalette.isLoaded) {
