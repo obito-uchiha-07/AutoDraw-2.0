@@ -34,7 +34,9 @@ object ColorPalette {
      * The 120 chromatic swatches retain their original row/column order.
      */
     fun loadFromBitmap(context: Context, bitmap: Bitmap): Boolean {
-        if (bitmap.width < 12 || bitmap.height < 10) return false
+        // Require enough source pixels to sample the interior of every cell;
+        // tiny thumbnails cannot provide trustworthy 120-colour values.
+        if (bitmap.width < 36 || bitmap.height < 30) return false
         val colors = IntArray(SLOT_COUNT)
         val cellW = bitmap.width.toFloat() / 12f
         val gridTop = (bitmap.height * 0.097f).toInt().coerceIn(1, bitmap.height - 1)
@@ -42,7 +44,15 @@ object ColorPalette {
         val blackX = (11.5f * cellW).toInt().coerceIn(0, bitmap.width - 1)
         val grayY = (gridTop * 0.5f).toInt().coerceIn(0, bitmap.height - 1)
         colors[BLACK_FIRST_INDEX] = sampleCellColor(bitmap, blackX, grayY, cellW, maxOf(1f, gridTop.toFloat()))
-        if (colors[BLACK_FIRST_INDEX] != Color.BLACK) return false
+        // The reference artwork may be JPEG-compressed or antialiased. Accept
+        // only a genuinely near-black sample, then canonicalize slot 1 to exact
+        // #000000 so compression noise cannot create a fake dark-grey entry.
+        val blackSample = colors[BLACK_FIRST_INDEX]
+        val blackDeviation = maxOf(
+            Color.red(blackSample), Color.green(blackSample), Color.blue(blackSample)
+        )
+        if (blackDeviation > 24) return false
+        colors[BLACK_FIRST_INDEX] = Color.BLACK
         val cellH = gridHeight.toFloat() / 10f
         for (row in 0 until 10) {
             for (col in 0 until 12) {
@@ -68,22 +78,30 @@ object ColorPalette {
     private fun sampleCellColor(bitmap: Bitmap, centerX: Int, centerY: Int, cellW: Float, cellH: Float): Int {
         val radiusX = minOf(2, ((cellW * 0.12f).toInt()).coerceAtLeast(0))
         val radiusY = minOf(2, ((cellH * 0.12f).toInt()).coerceAtLeast(0))
-        var red = 0L
-        var green = 0L
-        var blue = 0L
-        var samples = 0
+        val red = ArrayList<Int>(25)
+        val green = ArrayList<Int>(25)
+        val blue = ArrayList<Int>(25)
         for (dy in -radiusY..radiusY) {
             for (dx in -radiusX..radiusX) {
                 val x = (centerX + dx).coerceIn(0, bitmap.width - 1)
                 val y = (centerY + dy).coerceIn(0, bitmap.height - 1)
                 val pixel = bitmap.getPixel(x, y)
-                red += (pixel ushr 16) and 255
-                green += (pixel ushr 8) and 255
-                blue += pixel and 255
-                samples++
+                val alpha = Color.alpha(pixel)
+                // Flatten transparent artwork pixels over white, matching the
+                // visible palette cell instead of accidentally sampling hidden RGB.
+                val inverseAlpha = 255 - alpha
+                red += (((Color.red(pixel) * alpha) + (255 * inverseAlpha)) / 255)
+                green += (((Color.green(pixel) * alpha) + (255 * inverseAlpha)) / 255)
+                blue += (((Color.blue(pixel) * alpha) + (255 * inverseAlpha)) / 255)
             }
         }
-        return Color.rgb((red / samples).toInt(), (green / samples).toInt(), (blue / samples).toInt())
+        // Median rejects thin grid borders, compression ringing and isolated
+        // antialiased pixels better than a simple average around the cell centre.
+        red.sort()
+        green.sort()
+        blue.sort()
+        val middle = red.size / 2
+        return Color.rgb(red[middle], green[middle], blue[middle])
     }
 
     @Synchronized
