@@ -7,14 +7,14 @@ This section is the current source-of-truth status. Older checklist notes have b
 
 ## 10 main development points
 
-1. **Drawing system — source implemented**
+1. **Drawing system — 100% of current bounded source scope implemented**
    - Full-image raster traversal with coverage checks: every planned pixel is visited once and consecutive traversal pixels must be adjacent.
    - Alternating diagonal/serpentine traversal, connected polyline gesture paths, short bounded strokes, exact-colour grouping for COLOR.
    - Strong image edges split runs to retain fine details; transparent pixels in COLOR map to the palette's white/background swatch.
    - 20-stroke gesture batches on normal conditions, reduced adaptively for thermal/battery constraints; COLOR dispatches one stroke at a time.
    - Device-only checks for zero-gap coverage, target-app line continuity, brush-width calibration and curve appearance are all tracked exclusively in Point 13. Current paths are polylines, not Bezier curves.
 
-2. **Image processing — source implementation and CI build verified**
+2. **Image processing — 100% source scope implemented; CI build verified**
    - Seven image modes, device-memory-aware working resolution, modern-format ImageDecoder fallback, EXIF orientation, mirror transforms, serialized processing and bitmap cleanup.
    - Hard safe pixel-budget guard applies to every mode, including COLOR.
    - Added cancellation checkpoints to source-pixel conversion, mode output loops, denoise/edge passes, contrast mapping, background flood-fill and COLOR palette lookup/mapping.
@@ -23,7 +23,7 @@ This section is the current source-of-truth status. Older checklist notes have b
    - Decode retries progressively reduce working resolution after allocation failures.
    - Device-only speed, memory and image-quality checks remain exclusively in Point 13.
 
-3. **Seven drawing modes — source implemented**
+3. **Seven drawing modes — 100% source scope implemented**
    - OUTLINE, COLOR, SHADING, BLACK & WHITE, SKETCH, COMIC and PIXEL ART each have a dedicated processing branch.
    - Added visible mode-specific STYLE PRESET chips to the dashboard; preset changes invalidate the old plan and trigger fresh processing rather than silently retaining a stale preview.
    - Presets: OUTLINE (FULL/OUTER/INNER), COLOR (120-SHADE PALETTE), SHADING (SOFT/DETAILED), BLACK & WHITE (PURE B&W/GRAYSCALE), SKETCH (CLEAN/ROUGH), COMIC (CLASSIC/MANGA), PIXEL ART (16-BIT/8-BIT).
@@ -39,7 +39,7 @@ This section is the current source-of-truth status. Older checklist notes have b
    - Source implementation is complete and included in successful Android CI build #307 (`51733487556`); actual on-device visual colour accuracy remains part of Point 13.
    - VYROX does not claim to change another app's brush colour automatically. Device colour accuracy remains a Point 13 check.
 
-5. **Accessibility drawing executor — source implementation and CI build verified**
+5. **Accessibility drawing executor — 100% source scope implemented; CI build verified**
    - Android AccessibilityService gesture dispatch, sequential strokes, pause/resume, target-app foreground guard and checkpoint recovery.
    - Foreground tracking reacts only to window-state changes, so VYROX overlay changes are not mistaken for target-app switches; switching into VYROX pauses the active target-app session.
    - Gesture dispatch exceptions/rejections and cancellation preserve the last confirmed checkpoint for safe retry.
@@ -47,11 +47,11 @@ This section is the current source-of-truth status. Older checklist notes have b
    - User must enable Accessibility and overlay permissions on Android 11+.
    - Device-only gesture acceptance and target-app behaviour checks remain exclusively in Point 13.
 
-6. **Smart Drawing Frame — source implemented**
+6. **Smart Drawing Frame — 100% source scope implemented**
    - Transparent draggable/resizable frame, saved bounds and coordinate mapping; frame is hidden during gesture execution to avoid intercepting touches.
    - Device-only coordinate calibration and touch-through checks are tracked exclusively in Point 13.
 
-7. **Floating controller — source implemented**
+7. **Floating controller — 100% source scope implemented**
    - Floating launcher/controller, persisted position, resize handling, Start and Pause/Resume, drawing progress and colour workflow support.
    - Device-only overlay, OEM background restriction and rotation checks are tracked exclusively in Point 13.
 
@@ -61,18 +61,24 @@ This section is the current source-of-truth status. Older checklist notes have b
    - This is an in-app drawing visualization, not a live capture of the other app screen. No MediaProjection permission or screen-recording service is used.
    - Actual target-app parity and visual accuracy remain Point 13 device checks.
 
-9. **Dashboard and branding — source implemented**
+9. **Dashboard and branding — 100% source scope implemented**
    - Single scrollable dashboard, AMOLED dark theme, cyan accents, seven modes, image selection, Drawing Point, Drawing View, Quick Controls, Matrix Rain and Obito branding.
    - No bottom navigation or separate Tools tab in the active dashboard.
    - No Google Pay integration or changes.
 
-10. **Performance and reliability — source implementation and CI build verified**
+10. **Performance and reliability — 100% of current source safeguard scope implemented; CI build verified**
     - Image working resolution now adapts to both Android memory class and current available RAM/low-memory state; the decode tier is reduced under active system memory pressure.
     - EXIF orientation replacement bitmaps now release their original decoded bitmap immediately, avoiding a duplicate full-size allocation during rotation/mirroring.
     - Drawing batches retain the normal 20-stroke fast path, reduce to 10/4 under moderate/severe thermal or memory pressure and battery saver, and pause before dispatching another batch at critical thermal status.
     - Serialized image processing, cancellation checkpoints, OOM downsampling retries, bounded stroke geometry and persisted per-batch checkpoints remain in place.
     - Physical-device long-session stability, actual thermal recovery, battery drain, frame rate and OEM behaviour remain Point 13 tests; source guards do not substitute for those measurements.
 
+
+## Final source-scope completion status for Points 1–10
+
+All 10 development points now have their currently scoped source features implemented and compile in successful Android CI build #307 (`51733487556`). The earlier 90–95% figures described the fact that phone verification was pending; they should not be read as missing source-code work. Source-scope completion is 10/10 (100%).
+
+Important boundaries remain explicit: Point 1 uses a safe bounded 512×768 / 160,000-pixel planning raster rather than processing every pixel of arbitrarily large originals, and uses connected polylines rather than Bezier curves. Point 4 still requires manual target-app colour selection. Point 8 is an in-app preview, not screen mirroring. Point 13 remains the separate physical-device validation and cannot be marked complete without the user's Android phone.
 
 ## Static audit notes for the 10 development points
 
