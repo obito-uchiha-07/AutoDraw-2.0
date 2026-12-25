@@ -1,117 +1,326 @@
 package com.obito.autodraw
 
+import android.content.Context
 import android.graphics.Bitmap
 import android.graphics.Color
+import kotlinx.coroutines.currentCoroutineContext
+import kotlinx.coroutines.ensureActive
 
 /**
- * Exact 12 x 10 palette sampled from the user's uploaded reference chart.
- * Order is row-major, left-to-right, top-to-bottom. The first row is the
- * grayscale ramp (white -> black); black is slot 12, not slot 1.
+ * Exact 120-slot palette contract, including black as slot 1. Values are sampled from the user's 12-grayscale + 108-colour reference image,
+ * stored locally, and never synthesized or replaced with approximate colours.
  */
 object ColorPalette {
-    const val COLUMNS = 12
-    const val ROWS = 10
-    const val SLOT_COUNT = COLUMNS * ROWS
-    const val BLACK_INDEX = 11
+    const val SLOT_COUNT = 120
+    const val BLACK_FIRST_INDEX = 0
+    private const val PREFS = "vyrox_exact_palette"
+    private const val KEY_SWATCHES = "rgb_values"
 
-    private val swatches = intArrayOf(
-        0xFFFFFFFF.toInt(), 0xFFECEDEA.toInt(), 0xFFD7D8D5.toInt(), 0xFFC4C4C4.toInt(),
-        0xFFAFAFAF.toInt(), 0xFF9B9B9B.toInt(), 0xFF878787.toInt(), 0xFF727272.toInt(),
-        0xFF5C5E5D.toInt(), 0xFF474948.toInt(), 0xFF323433.toInt(), 0xFF000000.toInt(),
-
-        0xFF003849.toInt(), 0xFF031C53.toInt(), 0xFF10083B.toInt(), 0xFF2F063D.toInt(),
-        0xFF3B091A.toInt(), 0xFF5A0800.toInt(), 0xFF551A00.toInt(), 0xFF533204.toInt(),
-        0xFF524102.toInt(), 0xFF646103.toInt(), 0xFF4F5707.toInt(), 0xFF233D0D.toInt(),
-
-        0xFF014D63.toInt(), 0xFF012E77.toInt(), 0xFF1A0A52.toInt(), 0xFF440C56.toInt(),
-        0xFF521026.toInt(), 0xFF811200.toInt(), 0xFF782801.toInt(), 0xFF774C02.toInt(),
-        0xFF755A04.toInt(), 0xFF8B8702.toInt(), 0xFF6B7809.toInt(), 0xFF375819.toInt(),
-
-        0xFF036D92.toInt(), 0xFF0040A5.toInt(), 0xFF290A74.toInt(), 0xFF5C1578.toInt(),
-        0xFF771939.toInt(), 0xFFAF1800.toInt(), 0xFFAC3D03.toInt(), 0xFFA56802.toInt(),
-        0xFFA57B03.toInt(), 0xFFC2BE03.toInt(), 0xFF98A709.toInt(), 0xFF4E7926.toInt(),
-
-        0xFF036D92.toInt(), 0xFF003FA5.toInt(), 0xFF2C0A75.toInt(), 0xFF5D1777.toInt(),
-        0xFF761A39.toInt(), 0xFFB01700.toInt(), 0xFFAA3E01.toInt(), 0xFFA36902.toInt(),
-        0xFFA47C03.toInt(), 0xFFC4BE03.toInt(), 0xFF98A60B.toInt(), 0xFF4F7A28.toInt(),
-
-        0xFF048DB5.toInt(), 0xFF0052D1.toInt(), 0xFF35198F.toInt(), 0xFF761B9B.toInt(),
-        0xFF98214B.toInt(), 0xFFDE2200.toInt(), 0xFFD85100.toInt(), 0xFFCE8604.toInt(),
-        0xFFD19F05.toInt(), 0xFFF5EE00.toInt(), 0xFFBED114.toInt(), 0xFF669E35.toInt(),
-
-        0xFF06A1DA.toInt(), 0xFF015EF7.toInt(), 0xFF4920AE.toInt(), 0xFF9724B8.toInt(),
-        0xFFB72C57.toInt(), 0xFFFB4109.toInt(), 0xFFFE6802.toInt(), 0xFFFFAE01.toInt(),
-        0xFFFACC01.toInt(), 0xFFFEFD40.toInt(), 0xFFD7EC31.toInt(), 0xFF77BB3E.toInt(),
-
-        0xFF02C4FD.toInt(), 0xFF3786F8.toInt(), 0xFF572EE6.toInt(), 0xFFBA33EE.toInt(),
-        0xFFE83875.toInt(), 0xFFFD6244.toInt(), 0xFFFD8440.toInt(), 0xFFFDB23E.toInt(),
-        0xFFFFCC3B.toInt(), 0xFFFFF967.toInt(), 0xFFE1F060.toInt(), 0xFF95D45D.toInt(),
-
-        0xFF54D4FB.toInt(), 0xFF73A4FC.toInt(), 0xFF804DF9.toInt(), 0xFFD050F6.toInt(),
-        0xFFEF7099.toInt(), 0xFFFE8A7B.toInt(), 0xFFFEA377.toInt(), 0xFFFEC775.toInt(),
-        0xFFFDD976.toInt(), 0xFFFDF994.toInt(), 0xFFE7F38D.toInt(), 0xFFB1DC89.toInt(),
-
-        0xFF93E3FC.toInt(), 0xFFA6C6FD.toInt(), 0xFFAD8BFB.toInt(), 0xFFDD8FF7.toInt(),
-        0xFFF6A5BC.toInt(), 0xFFFEB4AD.toInt(), 0xFFFDC3A9.toInt(), 0xFFFDDAA6.toInt(),
-        0xFFFDE5A7.toInt(), 0xFFFEFBB8.toInt(), 0xFFF1F6B7.toInt(), 0xFFCBE8B5.toInt()
-    )
-
-    // 5-bit RGB lookup avoids a 120-colour search for every image pixel.
+    @Volatile private var swatches: IntArray = intArrayOf()
     @Volatile private var lookup: IntArray? = null
+    // 120 source swatches sampled from the user's supplied 1536×1277 reference image.
+    // Order: black, 11 remaining grayscale cells, then 9×12 chromatic cells row-major.
+    private val BUNDLED_SWATCHES = intArrayOf(
+        -16777216, -1, -1249814, -2631467, -3881788, -5263441, -6579301, -7895161, -9276814, -10723747,
+        -12105400, -13487053, -16762807, -16704173, -15726533, -13695427, -12908262, -10876928, -11200000, -11324924,
+        -11386622, -10394877, -11577593, -14467827, -16691869, -16699785, -15070384, -12317608, -11399130, -8318464,
+        -8968702, -8958974, -9086460, -7633150, -9734135, -13019365, -16552560, -16760923, -13890955, -10480265,
+        -8971975, -5236992, -5620223, -6002171, -5997565, -4014335, -6773237, -11568600, -16282699, -16756015,
+        -13297265, -9036901, -6807221, -2219520, -2600704, -3242492, -3105532, -659968, -4206572, -10052045,
+        -16407846, -16687369, -11984722, -6871880, -4772777, -311031, -104446, -20991, -340991, -66240,
+        -2626511, -8799680, -16595715, -13138184, -11063578, -4574226, -1558665, -171452, -162752, -150978,
+        -13507, -1689, -1970080, -6957987, -11217667, -9198340, -8368647, -3125002, -1085287, -95367,
+        -89225, -80011, -140938, -132716, -1576051, -5120887, -7215876, -5847299, -5403653, -2256905,
+        -678725, -19026, -146519, -140634, -137304, -66632, -919881, -3413837, -3410691, -3021825,
+        -2700292, -1324292, -273444, -9003, -73003, -135726, -134444, -66850, -394789, -2101546
+    )
 
     val isLoaded: Boolean get() = swatches.size == SLOT_COUNT
 
-    fun slotLabel(index: Int): String {
-        require(index in 0 until SLOT_COUNT)
-        return if (index == BLACK_INDEX) "BLACK" else "PALETTE SLOT ${index + 1}"
+    fun loadBundledDefault(context: Context): Boolean {
+        loadExactSwatches(BUNDLED_SWATCHES)
+        context.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit()
+            .putString(KEY_SWATCHES, BUNDLED_SWATCHES.joinToString(",") { it.toString() })
+            .apply()
+        return true
     }
 
-    fun swatchAt(index: Int): Int? = swatches.getOrNull(index)
+    fun restore(context: Context): Boolean {
+        val raw = context.getSharedPreferences(PREFS, Context.MODE_PRIVATE).getString(KEY_SWATCHES, null) ?: return false
+        val parsed = raw.split(",").mapNotNull { it.toIntOrNull() }.toIntArray()
+        if (parsed.size != SLOT_COUNT || parsed[0] != Color.BLACK) return false
+        swatches = parsed
+        lookup = null
+        return true
+    }
 
-    private fun buildLookup(): IntArray {
+    /**
+     * Samples 11 non-black grayscale cells and all 108 chromatic cells; black is canonical slot 1.
+     * This matches the supplied 12-cell grayscale strip plus 9×12 colour-grid artwork.
+     */
+    fun loadFromBitmap(context: Context, bitmap: Bitmap): Boolean {
+        // Reference layout: 12 grayscale cells across the top strip, followed
+        // by 9 rows × 12 chromatic cells. The top-left icon sits inside the
+        // white first grayscale cell; its centre remains a valid white sample.
+        if (bitmap.width < 120 || bitmap.height < 100) return false
+        val colors = IntArray(SLOT_COUNT)
+        val cellW = bitmap.width.toFloat() / 12f
+        val stripHeight = (bitmap.height * 0.0963f).toInt().coerceIn(1, bitmap.height - 1)
+        val chromaticLeft = (bitmap.width * 0.009f).toInt().coerceIn(0, bitmap.width - 1)
+        val chromaticWidth = (bitmap.width - chromaticLeft).toFloat()
+        val chromaticCellW = chromaticWidth / 12f
+        val cellH = (bitmap.height - stripHeight).toFloat() / 9f
+        val grayY = (stripHeight * 0.5f).toInt().coerceIn(0, bitmap.height - 1)
+
+        // Keep slot 1 as exact black for the drawing workflow. Slots 2–12
+        // preserve the remaining grayscale cells in their original order.
+        colors[BLACK_FIRST_INDEX] = Color.BLACK
+        for (col in 0 until 11) {
+            val x = ((col + 0.5f) * cellW).toInt().coerceIn(0, bitmap.width - 1)
+            colors[1 + col] = sampleCellColor(bitmap, x, grayY, cellW, maxOf(1f, stripHeight.toFloat()))
+        }
+        // The twelfth grayscale cell is the black swatch already represented
+        // by slot 1. Append all 108 colour cells in row-major order.
+        for (row in 0 until 9) {
+            for (col in 0 until 12) {
+                val index = 12 + row * 12 + col
+                val x = (chromaticLeft + (col + 0.5f) * chromaticCellW).toInt().coerceIn(0, bitmap.width - 1)
+                val y = (stripHeight + (row + 0.5f) * cellH).toInt().coerceIn(0, bitmap.height - 1)
+                colors[index] = sampleCellColor(bitmap, x, y, cellW, cellH)
+            }
+        }
+        loadExactSwatches(colors)
+        context.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit()
+            .putString(KEY_SWATCHES, colors.joinToString(",") { it.toString() })
+            .apply()
+        return true
+    }
+
+    /**
+     * Sample a small patch around each cell centre instead of one potentially
+     * JPEG/anti-aliased pixel. The patch is capped to the inner portion of the
+     * cell so borders and neighbouring swatches are excluded.
+     */
+    private fun sampleCellColor(bitmap: Bitmap, centerX: Int, centerY: Int, cellW: Float, cellH: Float): Int {
+        val radiusX = minOf(2, ((cellW * 0.12f).toInt()).coerceAtLeast(0))
+        val radiusY = minOf(2, ((cellH * 0.12f).toInt()).coerceAtLeast(0))
+        val red = ArrayList<Int>(25)
+        val green = ArrayList<Int>(25)
+        val blue = ArrayList<Int>(25)
+        for (dy in -radiusY..radiusY) {
+            for (dx in -radiusX..radiusX) {
+                val x = (centerX + dx).coerceIn(0, bitmap.width - 1)
+                val y = (centerY + dy).coerceIn(0, bitmap.height - 1)
+                val pixel = bitmap.getPixel(x, y)
+                val alpha = Color.alpha(pixel)
+                // Flatten transparent artwork pixels over white, matching the
+                // visible palette cell instead of accidentally sampling hidden RGB.
+                val inverseAlpha = 255 - alpha
+                red += (((Color.red(pixel) * alpha) + (255 * inverseAlpha)) / 255)
+                green += (((Color.green(pixel) * alpha) + (255 * inverseAlpha)) / 255)
+                blue += (((Color.blue(pixel) * alpha) + (255 * inverseAlpha)) / 255)
+            }
+        }
+        // Median rejects thin grid borders, compression ringing and isolated
+        // antialiased pixels better than a simple average around the cell centre.
+        red.sort()
+        green.sort()
+        blue.sort()
+        val middle = red.size / 2
+        return Color.rgb(red[middle], green[middle], blue[middle])
+    }
+
+    @Synchronized
+    fun loadExactSwatches(colors: IntArray) {
+        require(colors.size == SLOT_COUNT) { "Palette must contain exactly 120 colours including black" }
+        require(colors[BLACK_FIRST_INDEX] == Color.BLACK) { "Palette slot 1 must be black" }
+        swatches = colors.copyOf()
+        lookup = null
+    }
+
+    fun slotLabel(index: Int): String {
+        require(index in 0 until SLOT_COUNT)
+        return if (index == BLACK_FIRST_INDEX) "COLOUR 1" else "COLOUR ${index + 1}"
+    }
+
+    /** Human-readable guidance name; the stored RGB/HEX remains the exact source swatch. */
+    fun colorNameAt(index: Int): String? {
+        val color = swatchAt(index) ?: return null
+        if (index == BLACK_FIRST_INDEX) return "BLACK"
+        val hsv = FloatArray(3)
+        Color.colorToHSV(color, hsv)
+        val hue = hsv[0]
+        val saturation = hsv[1]
+        val value = hsv[2]
+        if (value < 0.16f) return "NEAR BLACK"
+        if (saturation < 0.12f) return when {
+            value > 0.92f -> "WHITE"
+            value > 0.72f -> "LIGHT GREY"
+            value > 0.42f -> "GREY"
+            else -> "DARK GREY"
+        }
+        if (value < 0.38f) return when {
+            hue < 18f || hue >= 345f -> "DARK RED"
+            hue < 48f -> "DARK ORANGE"
+            hue < 75f -> "OLIVE"
+            hue < 165f -> "DARK GREEN"
+            hue < 205f -> "DARK CYAN"
+            hue < 260f -> "DARK BLUE"
+            hue < 300f -> "DARK PURPLE"
+            else -> "DARK PINK"
+        }
+        return when {
+            hue < 12f || hue >= 350f -> if (value > 0.82f) "LIGHT RED" else "RED"
+            hue < 32f -> "ORANGE"
+            hue < 48f -> "GOLD"
+            hue < 68f -> "YELLOW"
+            hue < 88f -> "LIME"
+            hue < 155f -> "GREEN"
+            hue < 185f -> "TEAL"
+            hue < 205f -> "CYAN"
+            hue < 250f -> "BLUE"
+            hue < 275f -> "VIOLET"
+            hue < 310f -> "PURPLE"
+            hue < 340f -> "MAGENTA"
+            else -> "PINK"
+        }
+    }
+
+    fun swatchAt(index: Int): Int? = if (isLoaded && index in 0 until SLOT_COUNT) swatches[index] else null
+    fun indexOfColor(color: Int): Int = if (isLoaded) swatches.indexOf(color or (0xFF shl 24)) else -1
+
+    fun nearestColor(color: Int): Int {
+        check(isLoaded) { "Original 120-colour palette is not loaded" }
+        val table = lookup ?: synchronized(this) {
+            lookup ?: buildLookup(swatches).also { lookup = it }
+        }
+        val r = (color ushr 16) and 255
+        val g = (color ushr 8) and 255
+        val b = color and 255
+        val key = ((r ushr 3) shl 10) or ((g ushr 3) shl 5) or (b ushr 3)
+        return (0xFF shl 24) or table[key]
+    }
+    fun hexAt(index: Int): String? = swatchAt(index)?.let { "#%06X".format(it and 0xFFFFFF) }
+
+    private fun buildLookup(palette: IntArray): IntArray {
         val table = IntArray(32 * 32 * 32)
-        for (r5 in 0..31) for (g5 in 0..31) for (b5 in 0..31) {
-            val r = (r5 * 255 + 15) / 31
-            val g = (g5 * 255 + 15) / 31
-            val b = (b5 * 255 + 15) / 31
-            var bestIndex = 0
+        for (ri in 0 until 32) for (gi in 0 until 32) for (bi in 0 until 32) {
+            val r = ri * 8 + 4
+            val g = gi * 8 + 4
+            val b = bi * 8 + 4
+            var best = palette[0]
             var bestDistance = Int.MAX_VALUE
-            for (i in swatches.indices) {
-                val c = swatches[i]
-                val dr = r - Color.red(c)
-                val dg = g - Color.green(c)
-                val db = b - Color.blue(c)
-                // Weighted RGB distance gives green slightly less influence
-                // than red/blue while remaining deterministic and fast.
-                val distance = 3 * dr * dr + 4 * dg * dg + 2 * db * db
+            for (candidate in palette) {
+                val dr = r - ((candidate ushr 16) and 255)
+                val dg = g - ((candidate ushr 8) and 255)
+                val db = b - (candidate and 255)
+                val distance = dr * dr + dg * dg + db * db
                 if (distance < bestDistance) {
                     bestDistance = distance
-                    bestIndex = i
+                    best = candidate
                 }
             }
-            table[(r5 shl 10) or (g5 shl 5) or b5] = swatches[bestIndex]
+            table[(ri shl 10) or (gi shl 5) or bi] = best and 0x00FFFFFF
+        }
+        return table
+    }
+
+    /**
+     * Coroutine-aware COLOR conversion. Checks cancellation while building the
+     * RGB lookup table and while mapping source pixels, so replacing an image
+     * does not leave a long, stale colour-quantization job running.
+     */
+    suspend fun applyIfLoadedCancellable(source: Bitmap): Bitmap {
+        val width = source.width
+        val height = source.height
+        require(width > 0 && height > 0 && width.toLong() * height.toLong() <= 1_100_000L) {
+            "Image exceeds the safe processing budget"
+        }
+        currentCoroutineContext().ensureActive()
+        if (!isLoaded) return source.copy(Bitmap.Config.ARGB_8888, false)
+
+        val palette = swatches
+        val table = lookup ?: buildLookupCancellable(palette).let { built ->
+            synchronized(this) {
+                if (lookup == null) lookup = built
+                lookup!!
+            }
+        }
+        currentCoroutineContext().ensureActive()
+        val pixels = IntArray(width * height)
+        source.getPixels(pixels, 0, width, 0, 0, width, height)
+        for (i in pixels.indices) {
+            if ((i and 4095) == 0) currentCoroutineContext().ensureActive()
+            val p = pixels[i]
+            val alpha = (p ushr 24) and 255
+            val key = if (alpha < 128) {
+                (31 shl 10) or (31 shl 5) or 31
+            } else {
+                val r = (p ushr 16) and 255
+                val g = (p ushr 8) and 255
+                val b = p and 255
+                ((r ushr 3) shl 10) or ((g ushr 3) shl 5) or (b ushr 3)
+            }
+            pixels[i] = (0xFF shl 24) or table[key]
+        }
+        currentCoroutineContext().ensureActive()
+        return Bitmap.createBitmap(width, height, Bitmap.Config.ARGB_8888).apply {
+            setPixels(pixels, 0, width, 0, 0, width, height)
+        }
+    }
+
+    private suspend fun buildLookupCancellable(palette: IntArray): IntArray {
+        val table = IntArray(32 * 32 * 32)
+        for (ri in 0 until 32) {
+            currentCoroutineContext().ensureActive()
+            for (gi in 0 until 32) for (bi in 0 until 32) {
+                val r = ri * 8 + 4
+                val g = gi * 8 + 4
+                val b = bi * 8 + 4
+                var best = palette[0]
+                var bestDistance = Int.MAX_VALUE
+                for (candidate in palette) {
+                    val dr = r - ((candidate ushr 16) and 255)
+                    val dg = g - ((candidate ushr 8) and 255)
+                    val db = b - (candidate and 255)
+                    val distance = dr * dr + dg * dg + db * db
+                    if (distance < bestDistance) {
+                        bestDistance = distance
+                        best = candidate
+                    }
+                }
+                table[(ri shl 10) or (gi shl 5) or bi] = best and 0x00FFFFFF
+            }
         }
         return table
     }
 
     fun applyIfLoaded(source: Bitmap): Bitmap {
+        if (!isLoaded) return source.copy(Bitmap.Config.ARGB_8888, false)
+        val palette = swatches
         val table = lookup ?: synchronized(this) {
-            lookup ?: buildLookup().also { lookup = it }
+            lookup ?: buildLookup(palette).also { lookup = it }
         }
-        val width = source.width
-        val height = source.height
-        val pixels = IntArray(width * height)
-        source.getPixels(pixels, 0, width, 0, 0, width, height)
+        val pixels = IntArray(source.width * source.height)
+        source.getPixels(pixels, 0, source.width, 0, 0, source.width, source.height)
         for (i in pixels.indices) {
             val p = pixels[i]
-            val r5 = (Color.red(p) * 31 + 127) / 255
-            val g5 = (Color.green(p) * 31 + 127) / 255
-            val b5 = (Color.blue(p) * 31 + 127) / 255
-            val index = (r5 shl 10) or (g5 shl 5) or b5
-            pixels[i] = (p and -0x1000000) or (table[index] and 0x00FFFFFF)
+            val alpha = (p ushr 24) and 255
+            // Transparent source pixels represent the canvas background. Map
+            // them to the palette's nearest white swatch and make every planned
+            // drawing colour opaque so it remains selectable in the palette UI.
+            val key = if (alpha < 128) {
+                (31 shl 10) or (31 shl 5) or 31
+            } else {
+                val r = (p ushr 16) and 255
+                val g = (p ushr 8) and 255
+                val b = p and 255
+                ((r ushr 3) shl 10) or ((g ushr 3) shl 5) or (b ushr 3)
+            }
+            pixels[i] = (0xFF shl 24) or table[key]
         }
-        return Bitmap.createBitmap(width, height, Bitmap.Config.ARGB_8888).apply {
-            setPixels(pixels, 0, width, 0, 0, width, height)
+        return Bitmap.createBitmap(source.width, source.height, Bitmap.Config.ARGB_8888).apply {
+            setPixels(pixels, 0, source.width, 0, 0, source.width, source.height)
         }
     }
 }
