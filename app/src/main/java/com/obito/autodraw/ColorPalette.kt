@@ -40,7 +40,10 @@ object ColorPalette {
         if (bitmap.width < 120 || bitmap.height < 100) return false
         val colors = IntArray(SLOT_COUNT)
         val cellW = bitmap.width.toFloat() / 12f
-        val stripHeight = (bitmap.height * 0.094f).toInt().coerceIn(1, bitmap.height - 1)
+        val stripHeight = (bitmap.height * 0.0963f).toInt().coerceIn(1, bitmap.height - 1)
+        val chromaticLeft = (bitmap.width * 0.009f).toInt().coerceIn(0, bitmap.width - 1)
+        val chromaticWidth = (bitmap.width - chromaticLeft).toFloat()
+        val chromaticCellW = chromaticWidth / 12f
         val cellH = (bitmap.height - stripHeight).toFloat() / 9f
         val grayY = (stripHeight * 0.5f).toInt().coerceIn(0, bitmap.height - 1)
 
@@ -56,7 +59,7 @@ object ColorPalette {
         for (row in 0 until 9) {
             for (col in 0 until 12) {
                 val index = 12 + row * 12 + col
-                val x = ((col + 0.5f) * cellW).toInt().coerceIn(0, bitmap.width - 1)
+                val x = (chromaticLeft + (col + 0.5f) * chromaticCellW).toInt().coerceIn(0, bitmap.width - 1)
                 val y = (stripHeight + (row + 0.5f) * cellH).toInt().coerceIn(0, bitmap.height - 1)
                 colors[index] = sampleCellColor(bitmap, x, y, cellW, cellH)
             }
