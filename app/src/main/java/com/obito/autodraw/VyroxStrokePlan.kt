@@ -54,203 +54,81 @@ data class VyroxStrokePlan(
  * Collinear points are removed: only stroke starts, turns and ends are stored.\n * Strokes span up to 64 source pixels so they remain long enough to be\n * recognised as drawing movement after fitting the image into a phone frame.
  */
 object VyroxStrokePlanner {
-    private const val MAX_PLAN_WIDTH = 512
-    private const val MAX_PLAN_HEIGHT = 768
-    private const val MAX_PLAN_PIXELS = 160_000
-    private const val MAX_PIXELS_PER_STROKE = 64
-    private const val COLOR_TOLERANCE_SQUARED = 22 * 22 * 3
+    // Restored from the first Android drawing engine: a compact 240px raster,
+    // sampled every 2px and emitted as long horizontal row segments.
+    private const val TARGET_WIDTH = 240
+    private const val MAX_HEIGHT = 360
+    private const val ROW_STEP = 2
+    private const val X_STEP = 2
 
     fun build(bitmap: Bitmap, preserveExactColors: Boolean = false): VyroxStrokePlan {
         require(bitmap.width > 0 && bitmap.height > 0) { "Image is empty" }
-        val pixelScale = sqrt(
-            MAX_PLAN_PIXELS.toFloat() / (bitmap.width.toLong() * bitmap.height.toLong()).coerceAtLeast(1L)
-        )
-        val scale = minOf(
-            1f,
-            MAX_PLAN_WIDTH.toFloat() / bitmap.width.coerceAtLeast(1),
-            MAX_PLAN_HEIGHT.toFloat() / bitmap.height.coerceAtLeast(1),
-            pixelScale
-        )
-        val targetWidth = max(1, (bitmap.width * scale).toInt())
-        val targetHeight = max(1, (bitmap.height * scale).toInt())
-        val scaled = Bitmap.createScaledBitmap(bitmap, targetWidth, targetHeight, true)
-        val pixels = IntArray(targetWidth * targetHeight)
-        scaled.getPixels(pixels, 0, targetWidth, 0, 0, targetWidth, targetHeight)
+        val targetHeight = max(1, (bitmap.height.toFloat() * TARGET_WIDTH / bitmap.width)
+            .toInt().coerceAtMost(MAX_HEIGHT))
+        val scaled = Bitmap.createScaledBitmap(bitmap, TARGET_WIDTH, targetHeight, true)
+        val pixels = IntArray(TARGET_WIDTH * targetHeight)
+        scaled.getPixels(pixels, 0, TARGET_WIDTH, 0, 0, TARGET_WIDTH, targetHeight)
         if (scaled !== bitmap) scaled.recycle()
 
         val result = ArrayList<VyroxStroke>()
-        var startX = 0
-        var startY = 0
-        var endX = 0
-        var endY = 0
-        var previousX = 0
-        var previousY = 0
-        var previousDx = 0
-        var previousDy = 0
-        var red = 0
-        var green = 0
-        var blue = 0
-        var count = 0
-        var firstColor = 0
-        var points = ArrayList<Float>(12)
-        // A compact coverage map enforces that every planned pixel is visited
-        // once, never skipped or visited twice by a sweep transition.
-        val visited = ByteArray(pixels.size)
-        var visitedCount = 0
-        var lastVisitedX = -1
-        var lastVisitedY = -1
+        for (y in 0 until targetHeight step ROW_STEP) {
+            // One long, continuous row traversal. Alternate direction each row
+            // so the finger path naturally snakes left/right without jumps.
+            val reverse = ((y / ROW_STEP) and 1) == 1
+            val firstX = if (reverse) TARGET_WIDTH - 1 else 0
+            val lastX = if (reverse) 0 else TARGET_WIDTH - 1
+            val step = if (reverse) -X_STEP else X_STEP
+            var segmentStart = firstX
+            var segmentColor = pixels[y * TARGET_WIDTH + firstX]
+            var red = 0
+            var green = 0
+            var blue = 0
+            var count = 0
 
-        fun appendPoint(x: Int, y: Int) {
-            val nx = x.toFloat() / targetWidth
-            val ny = y.toFloat() / targetHeight
-            val last = points.size
-            if (last < 2 || points[last - 2] != nx || points[last - 1] != ny) {
-                points.add(nx)
-                points.add(ny)
+            fun colorKey(color: Int): Int = if (preserveExactColors) color else {
+                val r = ((color ushr 16) and 255) shr 4
+                val g = ((color ushr 8) and 255) shr 4
+                val b = (color and 255) shr 4
+                (r shl 8) or (g shl 4) or b
             }
-        }
-        fun flush() {
-            if (count == 0) return
-            appendPoint(endX, endY)
-            check(points.size <= MAX_PIXELS_PER_STROKE * 2) {
-                "Stroke geometry exceeded the bounded point budget"
-            }
-            // COLOR plans arrive already quantized by ImageProcessor. Preserve
-            // the exact palette swatch; a second nearest-colour lookup can move a
-            // valid swatch to a neighbour when both fall in the same 5-bit RGB bin.
-            val outColor = if (preserveExactColors) firstColor else
-                android.graphics.Color.rgb(red / count, green / count, blue / count)
-            // Straight and single-pixel runs use the compact x/y fields;
-            // allocate a polyline array only when the stroke contains real turns.
-            val path = if (points.size > 4) points.toFloatArray() else floatArrayOf()
-            result.add(
-                VyroxStroke(
-                    startX.toFloat() / targetWidth,
-                    startY.toFloat() / targetHeight,
-                    endX.toFloat() / targetWidth,
-                    outColor,
-                    endY.toFloat() / targetHeight,
-                    path
+
+            fun flush(endX: Int) {
+                if (count == 0) return
+                val outColor = if (preserveExactColors) segmentColor else
+                    android.graphics.Color.rgb(red / count, green / count, blue / count)
+                result.add(
+                    VyroxStroke(
+                        segmentStart.toFloat() / TARGET_WIDTH,
+                        y.toFloat() / targetHeight,
+                        endX.toFloat() / TARGET_WIDTH,
+                        outColor,
+                        y.toFloat() / targetHeight
+                    )
                 )
-            )
-            points = ArrayList(128)
-            count = 0
-            red = 0
-            green = 0
-            blue = 0
-            previousDx = 0
-            previousDy = 0
-        }
-
-        fun visit(x: Int, y: Int) {
-            val pixelIndex = y * targetWidth + x
-            check(visited[pixelIndex].toInt() == 0) { "Drawing sweep visited a pixel twice" }
-            if (visitedCount > 0) {
-                val stepX = abs(x - lastVisitedX)
-                val stepY = abs(y - lastVisitedY)
-                check(max(stepX, stepY) == 1) { "Drawing sweep contains a disconnected jump" }
-            }
-            visited[pixelIndex] = 1
-            visitedCount++
-            lastVisitedX = x
-            lastVisitedY = y
-            val color = pixels[pixelIndex]
-            val r = (color ushr 16) and 255
-            val g = (color ushr 8) and 255
-            val b = color and 255
-
-            // COLOR mode must never merge two distinct palette swatches,
-            // even when their RGB distance is small. Other modes can safely
-            // smooth tiny pixel variations into short, bounded runs.
-            if (preserveExactColors) {
-                if (count > 0 && (color != firstColor || count >= MAX_PIXELS_PER_STROKE)) flush()
-            } else if (count > 0) {
-                val avgR = red / count
-                val avgG = green / count
-                val avgB = blue / count
-                val dr = r - avgR
-                val dg = g - avgG
-                val db = b - avgB
-                val distance = dr * dr + dg * dg + db * db
-                // Split immediately at a strong edge, even if the current run
-                // is only one pixel long. This prevents small eyes, thin lines,
-                // and sharp corners from being averaged into their neighbours.
-                if (distance > COLOR_TOLERANCE_SQUARED || count >= MAX_PIXELS_PER_STROKE) flush()
             }
 
-            if (count == 0) {
-                firstColor = color
-                startX = x
-                startY = y
-                endX = x
-                endY = y
-                previousX = x
-                previousY = y
-                appendPoint(x, y)
-            } else {
-                val dx = x - previousX
-                val dy = y - previousY
-                if ((previousDx != 0 || previousDy != 0) &&
-                    (dx != previousDx || dy != previousDy)
-                ) {
-                    appendPoint(previousX, previousY)
+            var x = firstX
+            while (if (step > 0) x <= lastX else x >= lastX) {
+                val color = pixels[y * TARGET_WIDTH + x]
+                if (count > 0 && colorKey(color) != colorKey(segmentColor)) {
+                    flush(x - step)
+                    segmentStart = x
+                    segmentColor = color
+                    red = 0
+                    green = 0
+                    blue = 0
+                    count = 0
                 }
-                previousDx = dx
-                previousDy = dy
-                previousX = x
-                previousY = y
-                endX = x
-                endY = y
+                red += (color ushr 16) and 255
+                green += (color ushr 8) and 255
+                blue += color and 255
+                count++
+                x += step
             }
-
-            red += r
-            green += g
-            blue += b
-            count++
+            flush(lastX)
         }
-
-        // Visit the canvas on alternating anti-diagonals. Each pixel is
-        // visited exactly once and every move is to an adjacent pixel, but the
-        // path turns across both axes instead of producing horizontal scan rows
-        // or a top-to-bottom column sweep. Pick a mirrored starting corner from
-        // the image content so different images do not all start in one corner.
-        val orientation = (pixels.first() xor pixels.last()) and 3
-        val flipX = (orientation and 1) != 0
-        val flipY = (orientation and 2) != 0
-        for (diagonal in 0 until (targetWidth + targetHeight - 1)) {
-            val lowX = max(0, diagonal - (targetHeight - 1))
-            val highX = minOf(targetWidth - 1, diagonal)
-            if ((diagonal and 1) == 0) {
-                for (rawX in lowX..highX) {
-                    val rawY = diagonal - rawX
-                    val x = if (flipX) targetWidth - 1 - rawX else rawX
-                    val y = if (flipY) targetHeight - 1 - rawY else rawY
-                    visit(x, y)
-                }
-            } else {
-                for (rawX in highX downTo lowX) {
-                    val rawY = diagonal - rawX
-                    val x = if (flipX) targetWidth - 1 - rawX else rawX
-                    val y = if (flipY) targetHeight - 1 - rawY else rawY
-                    visit(x, y)
-                }
-            }
-        }
-        flush()
-        check(visitedCount == pixels.size) {
-            "Drawing sweep missed " + (pixels.size - visitedCount) + " pixels"
-        }
-
-        if (preserveExactColors && ColorPalette.isLoaded) {
-            val rank = (0 until ColorPalette.SLOT_COUNT)
-                .associate { ColorPalette.swatchAt(it)!! to it }
-            // Kotlin's stable sort preserves Hilbert traversal order within
-            // each colour group. Do not re-sort by y/x: that recreates stripes.
-            result.sortBy { rank[it.color] ?: Int.MAX_VALUE }
-        }
-        return VyroxStrokePlan(targetWidth, targetHeight, result)
+        return VyroxStrokePlan(TARGET_WIDTH, targetHeight, result)
     }
-
 }
 
 /**
