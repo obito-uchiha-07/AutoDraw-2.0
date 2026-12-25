@@ -54,10 +54,10 @@ data class VyroxStrokePlan(
  * Collinear points are removed: only stroke starts, turns and ends are stored.\n * Strokes span up to 64 source pixels so they remain long enough to be\n * recognised as drawing movement after fitting the image into a phone frame.
  */
 object VyroxStrokePlanner {
-    private const val TARGET_WIDTH = 320
-    private const val MAX_HEIGHT = 480
-    private const val MONO_BLOCK = 6
-    private const val VERTICAL_REINFORCEMENT_STEP = 4
+    private const val TARGET_WIDTH = 480
+    private const val MAX_HEIGHT = 720
+    private const val MONO_BLOCK = 2
+    private const val VERTICAL_REINFORCEMENT_STEP = 8
 
     fun build(bitmap: Bitmap, preserveExactColors: Boolean = false): VyroxStrokePlan {
         require(bitmap.width > 0 && bitmap.height > 0) { "Image is empty" }
@@ -218,7 +218,7 @@ private class StrokePreviewCache(val plan: VyroxStrokePlan) {
         style = Paint.Style.STROKE
         strokeCap = Paint.Cap.ROUND
         strokeJoin = Paint.Join.ROUND
-        strokeWidth = 1.15f
+        strokeWidth = 0.85f
     }
     var renderedCount: Int = 0
         private set
