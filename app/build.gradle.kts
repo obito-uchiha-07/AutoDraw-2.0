@@ -12,8 +12,10 @@ android {
         applicationId = "com.obito.autodraw"
         minSdk = 30
         targetSdk = 35
-        versionCode = 1
-        versionName = "1.0"
+        // GitHub Actions run numbers increase monotonically so Android accepts each build as an update.
+        val buildNumber = System.getenv("GITHUB_RUN_NUMBER")?.toIntOrNull() ?: 1
+        versionCode = buildNumber
+        versionName = "1.0.$buildNumber"
     }
 
     buildFeatures {
