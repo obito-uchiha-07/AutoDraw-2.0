@@ -513,8 +513,14 @@ class VyroxAccessibilityService : AccessibilityService() {
         // Clamp persisted frame bounds to the current display. Rotation,
         // display cutouts and stale saved dimensions must never create
         // negative, zero-sized or off-screen gesture coordinates.
-        val displayW = resources.displayMetrics.widthPixels.coerceAtLeast(1).toFloat()
-        val displayH = resources.displayMetrics.heightPixels.coerceAtLeast(1).toFloat()
+        // GestureDescription uses physical display coordinates. Use the same
+        // real-display coordinate space as the Smart Frame overlay, not the
+        // app-content metrics that may exclude system bars.
+        val physicalMetrics = android.util.DisplayMetrics().also {
+            (getSystemService(WINDOW_SERVICE) as android.view.WindowManager).defaultDisplay.getRealMetrics(it)
+        }
+        val displayW = physicalMetrics.widthPixels.coerceAtLeast(1).toFloat()
+        val displayH = physicalMetrics.heightPixels.coerceAtLeast(1).toFloat()
         val frameX = prefs.getInt("x", 0).toFloat().coerceIn(0f, displayW - 1f)
         val frameY = prefs.getInt("y", 0).toFloat().coerceIn(0f, displayH - 1f)
         val frameW = prefs.getInt("width", displayW.toInt()).toFloat()
