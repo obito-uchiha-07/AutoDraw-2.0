@@ -1,7 +1,7 @@
 # VYROX Development Audit
 
 Target branch: `vyrox-integrated-dashboard`
-Audited against source changes through the palette sampler hardening commit (build verification follows).
+Audited against the current `vyrox-integrated-dashboard` source and latest successful Android CI build (run `51731178232`, commit `f57e28b6e79dc753e364a9ec8d52b3239700e16c3e9acaab2c34ffe9f360ffe7`).
 
 This section is the current source-of-truth status. Older checklist notes have been consolidated and superseded by this audit.
 
@@ -29,7 +29,7 @@ This section is the current source-of-truth status. Older checklist notes have b
    - Presets: OUTLINE (FULL/OUTER/INNER), COLOR (120-SHADE PALETTE), SHADING (SOFT/DETAILED), BLACK & WHITE (PURE B&W/GRAYSCALE), SKETCH (CLEAN/ROUGH), COMIC (CLASSIC/MANGA), PIXEL ART (16-BIT/8-BIT).
    - Device-only output checks for every mode are tracked exclusively in Point 13.
 
-4. **120-colour palette — 100% source implementation complete; latest Android build pending**
+4. **120-colour palette — 100% source implementation complete; latest Android build successful**
    - Preserves 120 slots (black plus 119 colour cells), local RGB storage, COLOR-mode gating, per-colour prompts, swatch/slot/name/HEX guidance, cyan guide line, manual target-app selection, Retry and Skip.
    - Sampling now uses a per-channel median from a small cell-centre patch, composites transparent pixels over white, and rejects undersized thumbnails. This reduces border/JPEG/anti-aliasing contamination.
    - The separate black slot accepts only a near-black sample and is normalized to exact #000000; it no longer rejects harmless JPEG noise.
@@ -88,7 +88,7 @@ All real-device checks are grouped here so the earlier development points can be
 - [x] Calibrate the sampler to the 12-cell grayscale strip and 9×12 chromatic grid, including the artwork's left inset.
 - [x] Bundle the exact sampled swatches as the first-launch default and persist/restore them across app launches.
 - [x] Keep manual colour prompts, swatch/slot/name/HEX display, cyan guide line, Retry/Skip and palette reload workflow.
-- [ ] Verify the final Android build; physical-device colour accuracy is reserved for Point 13.
+- [x] Verify the final Android build (run `51731178232` succeeded); physical-device colour accuracy is reserved for Point 13.
 - [ ] Verify Live Mirror/preview parity, progress/ETA accuracy, long-session stability, memory use, heat recovery, app switching and screenshot-based uncovered-area detection (detection itself is not implemented yet and remains a separate development task).
 - [ ] Verify repeated image replacement, rapid mode changes, processing cancellation, low-memory recovery, rotation during processing/drawing and recovery after force-stop/relaunch.
 - [ ] Capture before/after screenshots and a screen recording for each defect; confirm fixes with a repeat run.
@@ -106,5 +106,5 @@ Point 13 is only complete after these checks are performed on the physical phone
 ## Build status
 
 - [x] Build before the latest palette-sampler hardening: run `51729117441` succeeded; Debug APK artifact `AutoDraw-Debug-APK` uploaded.
-- [ ] Verify the final bundled-palette build; run `51731137721` is pending.
+- [x] Final bundled-palette Android build succeeded: run `51731178232` (run `51731137721` was cancelled and superseded).
 - APK build success confirms compilation and packaging only; it does not confirm physical-device drawing quality.
