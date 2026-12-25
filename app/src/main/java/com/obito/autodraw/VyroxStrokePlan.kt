@@ -124,9 +124,12 @@ object VyroxStrokePlanner {
         fun isDrawable(color: Int, x: Int, y: Int): Boolean {
             if (android.graphics.Color.alpha(color) < 128) return false
             if (colorMode) {
-                // COLOR uses the actual loaded palette: paper-white is skipped,
-                // all non-white palette marks remain available to the route.
-                return android.graphics.Color.red(color) < 250 ||
+                // Exclude the canvas paper/background according to the border
+                // polarity. The previous white-only rule treated a dark source
+                // background as a huge black drawing region in COLOR mode.
+                val lum = luminance(color)
+                return if (darkBackground) lum > 18
+                else android.graphics.Color.red(color) < 250 ||
                     android.graphics.Color.green(color) < 250 ||
                     android.graphics.Color.blue(color) < 250
             }
