@@ -75,7 +75,7 @@ object VyroxDrawingSession {
         val temp = File(context.filesDir, "vyrox-stroke-plan.tmp")
         runCatching {
             DataOutputStream(BufferedOutputStream(FileOutputStream(temp))).use { out ->
-                out.writeInt(0x5659525B) // VYR4 pixel-row-run plan format marker
+                out.writeInt(0x5659525C) // VYR5 continuous orthogonal serpentine plan format marker
                 out.writeInt(current.width)
                 out.writeInt(current.height)
                 out.writeUTF(mode)
@@ -107,9 +107,9 @@ object VyroxDrawingSession {
         return runCatching {
             DataInputStream(BufferedInputStream(FileInputStream(file))).use { input ->
                 val first = input.readInt()
-                // Only restore VYR4 plans. Older VYR2/VYR3 files contain the
-                // superseded Sobel/serpentine route and must be regenerated.
-                require(first == 0x5659525B) {
+                // Only restore VYR5 plans. Older formats use the row-run planner and
+                // must be regenerated so preview and execution share the new route.
+                require(first == 0x5659525C) {
                     "Saved route uses an older planner; regenerate the drawing plan"
                 }
                 val isPathPlan = true
@@ -137,7 +137,7 @@ object VyroxDrawingSession {
                     val pathPoints = if (isPathPlan) {
                         val pointCount = input.readInt()
                         // VYR4 retains the existing path field for file-layout compatibility.
-                        val maxPoints = 64
+                        val maxPoints = 4096
                         require(pointCount in 0..maxPoints)
                         FloatArray(pointCount * 2) { input.readFloat() }.also { points ->
                             require(points.all { it.isFinite() && it in 0f..1f }) {
@@ -596,7 +596,7 @@ class VyroxAccessibilityService : AccessibilityService() {
             } else {
                 kotlin.math.abs(item.x2 - item.x1) * contentW
             }
-            val gestureDuration = (55L + (pathLengthPx * 0.18f).toLong()).coerceIn(55L, 220L)
+            val gestureDuration = (45L + (pathLengthPx * 0.22f).toLong()).coerceIn(45L, 1_400L)
             val path = Path().apply {
                 if (item.pathPoints.size >= 4) {
                     moveTo(
