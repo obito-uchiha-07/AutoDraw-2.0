@@ -93,15 +93,37 @@ object VyroxStrokePlanner {
         val threshold = thresholdFor(mode)
         val strokes = ArrayList<VyroxStroke>(minOf(width * height / 4, MAX_STROKES))
 
+        // Infer paper/background polarity from the image border rather than
+        // assuming every uploaded image has a black or white background.
+        // A median is less sensitive than a four-corner average to a logo touching
+        // one corner or a single dark/bright mark on the border.
+        val borderSamples = ArrayList<Int>(512)
+        val sampleStepX = (width / 128).coerceAtLeast(1)
+        val sampleStepY = (height / 128).coerceAtLeast(1)
+        for (x in 0 until width step sampleStepX) {
+            borderSamples.add(luminance(pixels[x]))
+            borderSamples.add(luminance(pixels[(height - 1) * width + x]))
+        }
+        for (y in 0 until height step sampleStepY) {
+            borderSamples.add(luminance(pixels[y * width]))
+            borderSamples.add(luminance(pixels[y * width + width - 1]))
+        }
+        borderSamples.sort()
+        val borderMedian = borderSamples.getOrElse(borderSamples.size / 2) { 255 }
+        val darkBackground = borderMedian < 128
+
         fun isDrawable(color: Int): Boolean {
             if (android.graphics.Color.alpha(color) < 128) return false
             if (colorMode) {
-                // COLOR's white canvas is paper; retain every non-white palette pixel.
+                // COLOR uses the actual loaded palette: paper-white is skipped,
+                // all non-white palette marks remain available to the route.
                 return android.graphics.Color.red(color) < 250 ||
                     android.graphics.Color.green(color) < 250 ||
                     android.graphics.Color.blue(color) < 250
             }
-            return luminance(color) < threshold
+            val lum = luminance(color)
+            // Dark paper -> bright foreground; light paper -> dark foreground.
+            return if (darkBackground) lum > threshold else lum < threshold
         }
 
         fun routeColor(color: Int): Int =
