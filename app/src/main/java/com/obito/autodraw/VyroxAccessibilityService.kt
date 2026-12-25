@@ -577,7 +577,7 @@ class VyroxAccessibilityService : AccessibilityService() {
                 // never silently mark a cancelled gesture as successful.
                 VyroxDrawingSession.pause()
                 VyroxDrawingSession.status =
-                    "GESTURE CANCELLED · [object Object]CHECK TARGET APP/FRAME · RESUME TO RETRY UNCONFIRMED BATCH"
+                    "GESTURE CANCELLED · CHECK TARGET APP/FRAME · RESUME TO RETRY UNCONFIRMED BATCH"
                 persistSessionProgress()
             }
         }, null)
