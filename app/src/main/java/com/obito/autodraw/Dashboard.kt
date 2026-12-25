@@ -514,10 +514,10 @@ fun VyroxDashboard() {
                                         }
                                     }
                                 }
-                                if (mode == "COLOR") {
+                                if (mode == "COLOR" || mode == "12-SHADE") {
                                     Text(
-                                        if (ColorPalette.isLoaded) "120 / 120 SWATCHES LOADED · RGB + HEX STORED LOCALLY"
-                                        else "120-COLOUR PALETTE IS NOT LOADED.",
+                                        if (ColorPalette.isLoaded) (if (mode == "12-SHADE") "12 GREYSCALE PENS READY · FIRST 12 PALETTE SLOTS" else "120 / 120 SWATCHES LOADED · RGB + HEX STORED LOCALLY")
+                                        else "LOAD THE ORIGINAL 120-COLOUR PALETTE FIRST.",
                                         color = if (ColorPalette.isLoaded) Cyan else Muted, fontSize = 9.sp
                                     )
                                     if (ColorPalette.isLoaded) {
