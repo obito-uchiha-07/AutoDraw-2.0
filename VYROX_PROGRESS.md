@@ -16,7 +16,7 @@ This section is the current source-of-truth status. Older checklist notes have b
 
 2. **Image processing — source implemented**
    - Seven image modes, device-memory-aware working resolution, modern-format ImageDecoder fallback, EXIF orientation, mirror transforms, serialized processing and bitmap cleanup.
-   - Added a hard safe pixel-budget guard and coroutine cancellation checkpoints during expensive row-based denoise/edge passes and background flood-fill, so changing images can stop stale CPU work sooner.
+   - Added a hard safe pixel-budget guard to every mode, including COLOR, plus coroutine cancellation checkpoints during expensive row-based denoise/edge passes, background flood-fill, COLOR lookup-table construction and per-pixel palette mapping, so changing images can stop stale CPU work sooner.
    - Decode retries progressively reduce working resolution after allocation failures.
    - Device-only checks for processing speed, memory use and image quality are tracked exclusively in Point 13. Latest branch build is confirmed below.
 
