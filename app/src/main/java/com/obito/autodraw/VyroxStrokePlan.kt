@@ -54,156 +54,134 @@ data class VyroxStrokePlan(
  * Collinear points are removed: only stroke starts, turns and ends are stored.\n * Strokes span up to 64 source pixels so they remain long enough to be\n * recognised as drawing movement after fitting the image into a phone frame.
  */
 object VyroxStrokePlanner {
-    // A denser raster improves facial features, thin contours and small details.
-    // Tiles alternate scan direction so the route moves horizontally and vertically
-    // across the complete image instead of repeatedly sweeping only horizontal rows.
     private const val TARGET_WIDTH = 320
     private const val MAX_HEIGHT = 480
-    private const val TILE_SIZE = 32
+    private const val MONO_BLOCK = 6
+    private const val VERTICAL_REINFORCEMENT_STEP = 4
 
     fun build(bitmap: Bitmap, preserveExactColors: Boolean = false): VyroxStrokePlan {
         require(bitmap.width > 0 && bitmap.height > 0) { "Image is empty" }
         val fitScale = minOf(TARGET_WIDTH.toFloat() / bitmap.width, MAX_HEIGHT.toFloat() / bitmap.height)
         val targetWidth = max(1, (bitmap.width * fitScale).toInt())
         val targetHeight = max(1, (bitmap.height * fitScale).toInt())
-        // Fit within the detail budget without stretching portrait or landscape images.
-        // Nearest-neighbour scaling is essential for COLOR: filtered scaling
-        // invents blended RGB values that are not members of the exact 120 swatches.
         val scaled = Bitmap.createScaledBitmap(bitmap, targetWidth, targetHeight, !preserveExactColors)
         val pixels = IntArray(targetWidth * targetHeight)
         scaled.getPixels(pixels, 0, targetWidth, 0, 0, targetWidth, targetHeight)
         if (scaled !== bitmap) scaled.recycle()
 
-        val result = ArrayList<VyroxStroke>()
-        fun colorKey(color: Int): Int = if (preserveExactColors) color else {
-            val r = ((color ushr 16) and 255) shr 4
-            val g = ((color ushr 8) and 255) shr 4
-            val bl = (color and 255) shr 4
-            (r shl 8) or (g shl 4) or bl
+        val strokes = ArrayList<VyroxStroke>()
+        fun quantizedKey(color: Int): Int {
+            val r = android.graphics.Color.red(color) shr 5
+            val g = android.graphics.Color.green(color) shr 5
+            val blue = android.graphics.Color.blue(color) shr 5
+            return (r shl 6) or (g shl 3) or blue
         }
 
-        // fixed is the row for a horizontal scan or column for a vertical scan.
-        // from/to are inclusive and may run in either direction.
-        fun emitScanLine(fixed: Int, from: Int, to: Int, horizontal: Boolean) {
-            val step = if (to >= from) 1 else -1
-            var position = from
-            var segmentStart = from
-            var previousPosition = from
-            var segmentColor = 0
-            var segmentKey = 0
+        // Scan every horizontal row edge-to-edge, then add full-height vertical
+        // reinforcement lines. No 32px tile boundaries or skipped tile areas.
+        fun emitFullLine(horizontal: Boolean, fixed: Int, reverse: Boolean) {
+            val length = if (horizontal) targetWidth else targetHeight
+            val block = if (preserveExactColors) 1 else MONO_BLOCK
+            var cursor = if (reverse) length - 1 else 0
+            val step = if (reverse) -1 else 1
+            var runStart = cursor
+            var runKey = Int.MIN_VALUE
+            var runColor = 0
             var red = 0
             var green = 0
             var blue = 0
-            var count = 0
+            var samples = 0
 
-            fun flush(endPosition: Int) {
-                if (count <= 0) return
-                val outputColor = if (preserveExactColors) segmentColor else
-                    android.graphics.Color.rgb(red / count, green / count, blue / count)
-                if (!preserveExactColors) {
-                    val luminance = (
-                        android.graphics.Color.red(outputColor) * 299 +
-                            android.graphics.Color.green(outputColor) * 587 +
-                            android.graphics.Color.blue(outputColor) * 114
-                        ) / 1000
-                    // Ignore only near-white paper; keep pale details and highlights.
-                    if (luminance >= 250) return
-                }
-                val startX = if (horizontal) segmentStart else fixed
-                val startY = if (horizontal) fixed else segmentStart
-                val endX = if (horizontal) endPosition else fixed
-                val endY = if (horizontal) fixed else endPosition
-                result.add(
-                    VyroxStroke(
-                        startX.toFloat() / targetWidth,
-                        startY.toFloat() / targetHeight,
-                        endX.toFloat() / targetWidth,
-                        outputColor,
-                        endY.toFloat() / targetHeight
-                    )
-                )
-            }
-
-            while (if (step > 0) position <= to else position >= to) {
+            fun readPixel(position: Int): Int {
                 val px = if (horizontal) position else fixed
                 val py = if (horizontal) fixed else position
-                val color = pixels[py * targetWidth + px]
-                val key = colorKey(color)
-                if (count > 0 && key != segmentKey) {
-                    flush(previousPosition)
-                    segmentStart = position
-                    segmentColor = color
-                    segmentKey = key
+                return pixels[py * targetWidth + px]
+            }
+            fun flush(end: Int) {
+                if (samples == 0) return
+                val color = if (preserveExactColors) runColor else
+                    android.graphics.Color.rgb(red / samples, green / samples, blue / samples)
+                val luminance = (android.graphics.Color.red(color) * 299 +
+                    android.graphics.Color.green(color) * 587 +
+                    android.graphics.Color.blue(color) * 114) / 1000
+                if (luminance < 250) {
+                    val x1 = if (horizontal) runStart else fixed
+                    val y1 = if (horizontal) fixed else runStart
+                    val x2 = if (horizontal) end else fixed
+                    val y2 = if (horizontal) fixed else end
+                    strokes.add(VyroxStroke(
+                        x1.toFloat() / targetWidth,
+                        y1.toFloat() / targetHeight,
+                        x2.toFloat() / targetWidth,
+                        color,
+                        y2.toFloat() / targetHeight
+                    ))
+                }
+            }
+
+            while (if (step > 0) cursor < length else cursor >= 0) {
+                val blockEnd = if (step > 0) minOf(length - 1, cursor + block - 1)
+                    else max(0, cursor - block + 1)
+                var localRed = 0
+                var localGreen = 0
+                var localBlue = 0
+                var localCount = 0
+                var samplePosition = cursor
+                while (if (step > 0) samplePosition <= blockEnd else samplePosition >= blockEnd) {
+                    val px = readPixel(samplePosition)
+                    localRed += android.graphics.Color.red(px)
+                    localGreen += android.graphics.Color.green(px)
+                    localBlue += android.graphics.Color.blue(px)
+                    localCount++
+                    samplePosition += step
+                }
+                val average = android.graphics.Color.rgb(
+                    localRed / localCount, localGreen / localCount, localBlue / localCount
+                )
+                val key = if (preserveExactColors) average else quantizedKey(average)
+                if (samples > 0 && key != runKey) {
+                    flush(if (step > 0) cursor - 1 else cursor + 1)
                     red = 0
                     green = 0
                     blue = 0
-                    count = 0
-                } else if (count == 0) {
-                    segmentStart = position
-                    segmentColor = color
-                    segmentKey = key
+                    samples = 0
                 }
-                red += (color ushr 16) and 255
-                green += (color ushr 8) and 255
-                blue += color and 255
-                count++
-                previousPosition = position
-                position += step
+                if (samples == 0) {
+                    runStart = cursor
+                    runKey = key
+                    runColor = average
+                }
+                red += localRed
+                green += localGreen
+                blue += localBlue
+                samples += localCount
+                cursor = if (step > 0) blockEnd + 1 else blockEnd - 1
             }
-            flush(previousPosition)
+            flush(if (step > 0) length - 1 else 0)
         }
 
-        val tileRows = (targetHeight + TILE_SIZE - 1) / TILE_SIZE
-        val tileColumns = (targetWidth + TILE_SIZE - 1) / TILE_SIZE
-        for (tileRow in 0 until tileRows) {
-            val top = tileRow * TILE_SIZE
-            val bottom = minOf(targetHeight - 1, top + TILE_SIZE - 1)
-            val tileColumnOrder = if (tileRow % 2 == 0) 0 until tileColumns else (tileColumns - 1 downTo 0)
-            for (tileColumn in tileColumnOrder) {
-                val left = tileColumn * TILE_SIZE
-                val right = minOf(targetWidth - 1, left + TILE_SIZE - 1)
-                val horizontal = (tileRow + tileColumn) % 2 == 0
-                val reverseTile = (tileRow % 2) == 1
-
-                if (horizontal) {
-                    val rows = if (reverseTile) bottom downTo top else top..bottom
-                    var rowOrder = 0
-                    for (y in rows) {
-                        val reverseLine = (rowOrder % 2 == 1) xor reverseTile
-                        emitScanLine(
-                            y,
-                            if (reverseLine) right else left,
-                            if (reverseLine) left else right,
-                            true
-                        )
-                        rowOrder++
-                    }
-                } else {
-                    val columns = if (reverseTile) right downTo left else left..right
-                    var columnOrder = 0
-                    for (x in columns) {
-                        val reverseLine = (columnOrder % 2 == 1) xor reverseTile
-                        emitScanLine(
-                            x,
-                            if (reverseLine) bottom else top,
-                            if (reverseLine) top else bottom,
-                            false
-                        )
-                        columnOrder++
-                    }
-                }
-            }
+        // Dense horizontal coverage is the primary pass; alternate direction
+        // row-by-row so the route snakes over the entire image.
+        for (y in 0 until targetHeight) {
+            emitFullLine(horizontal = true, fixed = y, reverse = y % 2 == 1)
         }
-        // In COLOR mode, draw all runs belonging to one exact palette swatch
-        // together. This gives one manual colour prompt per swatch instead of
-        // repeatedly asking for the same colour in separate scan tiles.
+        // Vertical reinforcement crosses the whole frame and fills narrow
+        // vertical features without returning to isolated tile scans.
+        for (x in 0 until targetWidth step VERTICAL_REINFORCEMENT_STEP) {
+            emitFullLine(
+                horizontal = false,
+                fixed = x,
+                reverse = (x / VERTICAL_REINFORCEMENT_STEP) % 2 == 1
+            )
+        }
+
         if (preserveExactColors) {
             val paletteOrder = (0 until ColorPalette.SLOT_COUNT).associate { index ->
                 (ColorPalette.swatchAt(index) ?: 0) to index
             }
-            result.sortBy { paletteOrder[it.color] ?: Int.MAX_VALUE }
+            strokes.sortBy { paletteOrder[it.color] ?: Int.MAX_VALUE }
         }
-        return VyroxStrokePlan(targetWidth, targetHeight, result)
+        return VyroxStrokePlan(targetWidth, targetHeight, strokes)
     }
 }
 
