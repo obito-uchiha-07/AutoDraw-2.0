@@ -215,7 +215,7 @@ object VyroxDrawingSession {
         selectedColorIndex = -1
         if (mode == "COLOR") {
             requestColorForCurrentStroke()
-            connected.showFrameOverlay()
+            connected.hideFrameOverlay()
             Toast.makeText(connected, status, Toast.LENGTH_LONG).show()
             return true
         }
@@ -311,12 +311,12 @@ object VyroxDrawingSession {
             paused = false
             awaitingColor = false
             status = "COLOUR WORKFLOW COMPLETE"
-            service?.showFrameOverlay()
+            service?.hideFrameOverlay()
             service?.persistSessionProgress()
         } else {
             requestColorForCurrentStroke()
             service?.persistSessionProgress()
-            service?.showFrameOverlay()
+            service?.hideFrameOverlay()
         }
     }
 
@@ -447,7 +447,7 @@ class VyroxAccessibilityService : AccessibilityService() {
 
     internal fun showFrameOverlay() {
         val enabled = getSharedPreferences("vyrox_frame_bounds", MODE_PRIVATE).getBoolean("enabled", false)
-        if (enabled || VyroxDrawingSession.awaitingColor) {
+        if (enabled && !VyroxDrawingSession.awaitingColor) {
             startService(Intent(this, SmartDrawingFrameService::class.java).setAction(SmartDrawingFrameService.ACTION_SHOW))
         }
     }
@@ -470,7 +470,10 @@ class VyroxAccessibilityService : AccessibilityService() {
         }
         if (VyroxDrawingSession.needsColorSelection(stroke)) {
             if (VyroxDrawingSession.awaitingColor) {
-                showFrameOverlay()
+                // Colour selection happens in the target app. Keep the Smart
+                // Frame hidden while prompting so it never reopens over the
+                // palette or intercepts the user's colour tap.
+                hideFrameOverlay()
                 Toast.makeText(this, VyroxDrawingSession.status, Toast.LENGTH_LONG).show()
             }
             return
