@@ -308,18 +308,7 @@ class VyroxFloatingService : Service() {
                 runCatching { wm.updateViewLayout(panel, lp) }
             }
         }
-        val continueColour = controlButton("CONTINUE DRAWING")
-        continueColour.setOnClickListener {
-            VyroxDrawingSession.resume()
-            paletteGrid.visibility = View.GONE
-            val lp = params
-            if (lp != null) { lp.height = dp(164); runCatching { wm.updateViewLayout(panel, lp) } }
-            toggle.text = if (VyroxDrawingSession.running && !VyroxDrawingSession.paused) "PAUSE" else "RESUME"
-            stats.text = progressText()
-        }
-        // The main START/RESUME control above is the single Continue action.
-        // A second duplicate button made the overlay taller and pushed actions
-        // off-screen on compact devices.
+        // The main START/RESUME control above is the only Continue action.
         val colourActions = LinearLayout(this).apply {
             orientation = LinearLayout.HORIZONTAL
             gravity = Gravity.CENTER
