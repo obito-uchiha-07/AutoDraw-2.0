@@ -1,7 +1,7 @@
 # VYROX Development Audit
 
 Target branch: `vyrox-integrated-dashboard`
-Audited against source changes through `95946cd84843bb6dfdc21412cc1dda170a1e100b6f66fd8b56959388557fc1fd` (progress-document commit/build follows).
+Audited against source changes through the palette sampler hardening commit (build verification follows).
 
 This section is the current source-of-truth status. Older checklist notes have been consolidated and superseded by this audit.
 
@@ -31,7 +31,8 @@ This section is the current source-of-truth status. Older checklist notes have b
 
 4. **120-colour palette — Partial; original palette calibration required**
    - Preserves 120 slots (black plus 119 colour cells), local RGB storage, COLOR-mode gating, per-colour prompts, swatch/slot/name/HEX guidance, cyan guide line, manual target-app selection, Retry and Skip.
-   - Sampling now averages a small patch around each cell centre to reduce single-pixel JPEG/anti-aliasing errors.
+   - Sampling now uses a per-channel median from a small cell-centre patch, composites transparent pixels over white, and rejects undersized thumbnails. This reduces border/JPEG/anti-aliasing contamination.
+   - The separate black slot accepts only a near-black sample and is normalized to exact #000000; it no longer rejects harmless JPEG noise.
    - The source still assumes the supplied artwork's grayscale-strip position and 12×10 colour-grid geometry. The original palette image is not present in the current project files, so exact row/column alignment and all 120 sampled HEX values cannot honestly be certified or recalibrated yet.
    - VYROX does not claim to change another app's brush colour automatically. Device colour accuracy remains a Point 13 check.
 
@@ -97,6 +98,5 @@ Point 13 is only complete after these checks are performed on the physical phone
 
 ## Build status
 
-- [ ] Build the latest post-audit source head after Points 2, 4 and 5 updates.
-- The earlier run `51727468446` succeeded for commit `df50255e25ce566e92fbbee515bc3d0503ce01684551fe3fca12eb991867915b`, before the current cancellation, sampling and restore-validation updates.
+- [x] Build latest source including cancellation, palette sampling and saved-plan validation updates: run `51729117441` succeeded; Debug APK artifact `AutoDraw-Debug-APK` uploaded.
 - APK build success confirms compilation and packaging only; it does not confirm physical-device drawing quality.
