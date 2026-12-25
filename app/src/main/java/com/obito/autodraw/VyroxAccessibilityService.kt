@@ -523,14 +523,13 @@ class VyroxAccessibilityService : AccessibilityService() {
             else -> 20
         }
         // Android delivers strokes in one GestureDescription as separate pointers.
-        // Keep a visible touch-down interval and a small lift gap between strokes;
-        // ultra-short 15ms taps can be dropped by real drawing canvases such as WePlay.
-        // Sequential timing also avoids apps interpreting simultaneous pointers as pinch/zoom.
+        // Fast sequential taps with enough touch-down time for real drawing canvases.
+        // Avoid ultra-short taps: some apps drop them or treat overlapping pointers as gestures.
         val batchSize = if (VyroxDrawingSession.mode == "COLOR") 1 else minOf(
             safeBatchLimit, remaining, GestureDescription.getMaxStrokeCount()
         )
-        val gestureDuration = 55L
-        val interStrokeGap = 12L
+        val gestureDuration = 35L
+        val interStrokeGap = 6L
         val builder = GestureDescription.Builder()
         for (index in 0 until batchSize) {
             val item = plan.strokes[VyroxDrawingSession.completed + index]
