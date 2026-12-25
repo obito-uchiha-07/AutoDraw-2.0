@@ -3,6 +3,8 @@ package com.obito.autodraw
 import android.content.Context
 import android.graphics.Bitmap
 import android.graphics.Color
+import kotlinx.coroutines.currentCoroutineContext
+import kotlinx.coroutines.ensureActive
 
 /**
  * Exact 120-slot palette contract, including black as slot 1. Values are sampled from the user's 12x10 image,
