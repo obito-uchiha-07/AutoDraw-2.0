@@ -291,19 +291,34 @@ object VyroxDrawingSession {
         connected.dispatchNextStroke()
     }
 
-    fun retryCurrentColor() {
+    // Return to the immediately preceding colour run in the exact planned route.
+    // Repeated presses walk backwards one colour run at a time, all the way to
+    // the first stroke, without deleting the drawing plan.
+    fun backToPreviousColor() {
         val currentPlan = plan ?: return
-        if (mode != "COLOR" || requiredColorIndex !in 0 until ColorPalette.SLOT_COUNT) return
-        val first = currentPlan.strokes.indexOfFirst { ColorPalette.indexOfColor(it.color) == requiredColorIndex }
-        if (first >= 0) {
-            completed = first
-            selectedColorIndex = -1
-            awaitingColor = true
-            paused = true
-            running = true
-            status = "RETRY · " + colorPrompt(requiredColorIndex)
-            service?.persistSessionProgress()
+        if (mode != "COLOR" || !awaitingColor) return
+        if (completed <= 0) {
+            status = "ALREADY AT THE FIRST COLOUR"
+            return
         }
+        var previousStart = completed - 1
+        val previousColor = ColorPalette.indexOfColor(currentPlan.strokes[previousStart].color)
+        if (previousColor !in 0 until ColorPalette.SLOT_COUNT) {
+            status = "PREVIOUS COLOUR IS NOT IN THE 120-SWATCH PALETTE"
+            return
+        }
+        while (previousStart > 0 &&
+            ColorPalette.indexOfColor(currentPlan.strokes[previousStart - 1].color) == previousColor
+        ) previousStart--
+
+        completed = previousStart
+        selectedColorIndex = -1
+        requiredColorIndex = previousColor
+        awaitingColor = true
+        paused = true
+        running = true
+        status = "BACK · " + colorPrompt(previousColor)
+        service?.persistSessionProgress()
     }
 
     fun skipCurrentColor() {
@@ -544,7 +559,14 @@ class VyroxAccessibilityService : AccessibilityService() {
             persistSessionProgress()
             return
         }
-        val batchSize = 1
+        // Up to eight sequential (never overlapping) strokes share one Android
+        // gesture dispatch. COLOR remains one-at-a-time for manual swatch changes.
+        val remainingStrokes = (plan.strokes.size - VyroxDrawingSession.completed).coerceAtLeast(0)
+        val batchSize = if (VyroxDrawingSession.mode == "COLOR") 1 else minOf(8, remainingStrokes)
+        if (batchSize <= 0) {
+            VyroxDrawingSession.stop()
+            return
+        }
         val gestureDuration = 55L
         val interStrokeGap = 0L
         val builder = GestureDescription.Builder()
