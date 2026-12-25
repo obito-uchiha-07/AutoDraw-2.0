@@ -1,7 +1,7 @@
 # VYROX Development Audit
 
 Target branch: `vyrox-integrated-dashboard`
-Audited against source head: `bfa7c6b3c6ebf0a25e776b1e600b397d75c1ab7cebff68936a1ff2db8e3af8a2`
+Audited against source head: `08ba568e938f803d0d14c709e0ae1badb87647fe8ccabcf2540ed4d0e6384865`
 
 This section is the current source-of-truth status. Older checklist notes have been consolidated and superseded by this audit.
 
@@ -15,8 +15,10 @@ This section is the current source-of-truth status. Older checklist notes have b
    - **Not yet verified:** physical zero-gap coverage, target-app line continuity, brush-width calibration and true smooth-curve appearance. Current paths are polylines, not Bezier curves.
 
 2. **Image processing — source implemented**
-   - Seven image modes, device-memory-aware working resolution, image decoding fallback for modern formats, EXIF orientation, cancellation and memory-pressure handling.
-   - **Not yet verified:** performance and image quality across representative real devices and source images.
+   - Seven image modes, device-memory-aware working resolution, modern-format ImageDecoder fallback, EXIF orientation, mirror transforms, serialized processing and bitmap cleanup.
+   - Added a hard safe pixel-budget guard and coroutine cancellation checkpoints during expensive row-based denoise/edge passes and background flood-fill, so changing images can stop stale CPU work sooner.
+   - Decode retries progressively reduce working resolution after allocation failures.
+   - **Not yet verified:** build for this exact source revision, performance and image quality across representative real devices and source images.
 
 3. **Seven drawing modes — source implemented**
    - OUTLINE, COLOR, SHADING, BLACK & WHITE, SKETCH, COMIC and PIXEL ART with mode-specific style choices.
