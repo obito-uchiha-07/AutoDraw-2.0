@@ -132,11 +132,14 @@ object ImageProcessor {
                 for (i in output.indices) { if ((i and 4095) == 0) currentCoroutineContext().ensureActive(); output[i] = opaqueGray(if (edges[i] > threshold) 0 else 255) }
             }
             "BLACK & WHITE" -> {
-                if (subMode == "GRAYSCALE") {
-                    for (i in working.indices) { if ((i and 4095) == 0) currentCoroutineContext().ensureActive(); output[i] = opaqueGray(working[i]) }
-                } else {
-                    val threshold = (190f - strength * 100f).coerceIn(45f, 210f)
-                    for (i in working.indices) { if ((i and 4095) == 0) currentCoroutineContext().ensureActive(); output[i] = opaqueGray(if (working[i] < threshold) 0 else 255) }
+                // Preserve the complete tonal range for every B&W preset.
+                // The stroke planner maps these values to the 12 grayscale
+                // palette slots, so shading is drawn with pen lines, not fills.
+                val contrasted = autoContrast(working)
+                val contrast = if (subMode == "PURE B&W") 1.08f else 1.0f
+                for (i in contrasted.indices) {
+                    if ((i and 4095) == 0) currentCoroutineContext().ensureActive()
+                    output[i] = opaqueGray(((contrasted[i] - 128f) * contrast + 128f).toInt().coerceIn(0, 255))
                 }
             }
             "SHADING" -> {
