@@ -129,7 +129,14 @@ object VyroxStrokePlanner {
         fun routeColor(color: Int): Int =
             if (colorMode) color else android.graphics.Color.BLACK
 
+        data class Run(val left: Int, val right: Int, val color: Int)
+        val rows = ArrayList<MutableList<Run>>(height)
+
+        // Extract every drawable run first. Rows alternate direction so the
+        // route naturally forms a block-like serpentine instead of restarting
+        // at the left edge on every row.
         for (y in 0 until height) {
+            val rowRuns = ArrayList<Run>()
             var x = 0
             while (x < width) {
                 val first = pixels[y * width + x]
@@ -137,31 +144,77 @@ object VyroxStrokePlanner {
                     x++
                     continue
                 }
-
-                val runStart = x
+                val left = x
                 val runColor = routeColor(first)
                 x++
-
                 while (x < width) {
                     val next = pixels[y * width + x]
                     if (!isDrawable(next) || routeColor(next) != runColor) break
                     x++
                 }
+                rowRuns.add(Run(left, x - 1, runColor))
+            }
+            if (y % 2 == 1) rowRuns.reverse()
+            rows.add(rowRuns)
+        }
+
+        // Join adjacent scan rows into one orthogonal polyline only when the
+        // next run actually touches the current endpoint column. This avoids
+        // drawing connector marks across blank/background regions.
+        val used = Array(height) { BooleanArray(rows[it].size) }
+        val maxPathVertices = 2048
+        for (y in 0 until height) {
+            for (runIndex in rows[y].indices) {
+                if (used[y][runIndex]) continue
+                val firstRun = rows[y][runIndex]
+                used[y][runIndex] = true
+                val points = ArrayList<Float>(64)
+                val firstStartX = if (y % 2 == 0) firstRun.left else firstRun.right
+                val firstEndX = if (y % 2 == 0) firstRun.right else firstRun.left
+                points.add(firstStartX.toFloat() / width)
+                points.add(y.toFloat() / height)
+                points.add(firstEndX.toFloat() / width)
+                points.add(y.toFloat() / height)
+
+                var currentY = y
+                var currentEndX = firstEndX
+                var currentColor = firstRun.color
+                while (currentY + 1 < height && points.size / 2 < maxPathVertices - 2) {
+                    val nextY = currentY + 1
+                    val nextIndex = rows[nextY].indices.firstOrNull { candidate ->
+                        if (used[nextY][candidate]) false else {
+                            val nextRun = rows[nextY][candidate]
+                            nextRun.color == currentColor &&
+                                currentEndX in nextRun.left..nextRun.right
+                        }
+                    } ?: break
+                    val nextRun = rows[nextY][nextIndex]
+                    used[nextY][nextIndex] = true
+                    val nextEndX = if (nextY % 2 == 0) nextRun.right else nextRun.left
+                    // Turn vertically at the shared column, then continue
+                    // horizontally across the next scan band.
+                    points.add(currentEndX.toFloat() / width)
+                    points.add(nextY.toFloat() / height)
+                    points.add(nextEndX.toFloat() / width)
+                    points.add(nextY.toFloat() / height)
+                    currentY = nextY
+                    currentEndX = nextEndX
+                }
 
                 if (strokes.size >= MAX_STROKES) {
                     throw IllegalStateException(
-                        "Image creates more than $MAX_STROKES separate pen strokes; use a lower detail setting"
+                        "Image creates more than $MAX_STROKES separate pen paths; use a lower detail setting"
                     )
                 }
-
-                val runEnd = x - 1
+                val path = points.toFloatArray()
                 strokes.add(
                     VyroxStroke(
-                        x1 = runStart.toFloat() / width,
-                        y = y.toFloat() / height,
-                        x2 = runEnd.toFloat() / width,
-                        color = runColor,
-                        y2 = y.toFloat() / height
+                        x1 = path[0],
+                        y = path[1],
+                        x2 = path[path.size - 2],
+                        color = currentColor,
+                        y2 = path[path.size - 1],
+                        pathPoints = if (path.size > 4) path else floatArrayOf()
                     )
                 )
             }
