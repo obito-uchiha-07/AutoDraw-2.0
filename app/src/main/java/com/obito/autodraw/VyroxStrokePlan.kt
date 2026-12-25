@@ -209,44 +209,32 @@ object VyroxStrokePlanner {
             count++
         }
 
-        // Traverse the complete canvas with a Hilbert space-filling curve.
-        // Unlike row/column sweeps, this continuously turns through the whole
-        // board in both axes, avoiding repeated horizontal scan-line artifacts.
-        // The curve is generated on a power-of-two square and mapped to the
-        // working rectangle. Duplicate mapped pixels are skipped; every
-        // remaining step stays adjacent and every source pixel is covered.
-        var side = 1
-        while (side < max(targetWidth, targetHeight)) side = side shl 1
-        fun hilbertPoint(distance: Int): Pair<Int, Int> {
-            var t = distance
-            var x = 0
-            var y = 0
-            var scale = 1
-            while (scale < side) {
-                val rx = 1 and (t / 2)
-                val ry = 1 and (t xor rx)
-                if (ry == 0) {
-                    if (rx == 1) {
-                        x = scale - 1 - x
-                        y = scale - 1 - y
-                    }
-                    val swap = x
-                    x = y
-                    y = swap
+        // Visit the canvas on alternating anti-diagonals. Each pixel is
+        // visited exactly once and every move is to an adjacent pixel, but the
+        // path turns across both axes instead of producing horizontal scan rows
+        // or a top-to-bottom column sweep. Pick a mirrored starting corner from
+        // the image content so different images do not all start in one corner.
+        val orientation = (pixels.first() xor pixels.last()) and 3
+        val flipX = (orientation and 1) != 0
+        val flipY = (orientation and 2) != 0
+        for (diagonal in 0 until (targetWidth + targetHeight - 1)) {
+            val lowX = max(0, diagonal - (targetHeight - 1))
+            val highX = minOf(targetWidth - 1, diagonal)
+            if ((diagonal and 1) == 0) {
+                for (rawX in lowX..highX) {
+                    val rawY = diagonal - rawX
+                    val x = if (flipX) targetWidth - 1 - rawX else rawX
+                    val y = if (flipY) targetHeight - 1 - rawY else rawY
+                    visit(x, y)
                 }
-                x += scale * rx
-                y += scale * ry
-                t /= 4
-                scale *= 2
+            } else {
+                for (rawX in highX downTo lowX) {
+                    val rawY = diagonal - rawX
+                    val x = if (flipX) targetWidth - 1 - rawX else rawX
+                    val y = if (flipY) targetHeight - 1 - rawY else rawY
+                    visit(x, y)
+                }
             }
-            return x to y
-        }
-        for (distance in 0 until side * side) {
-            val (curveX, curveY) = hilbertPoint(distance)
-            val x = (curveX.toLong() * targetWidth / side).toInt().coerceIn(0, targetWidth - 1)
-            val y = (curveY.toLong() * targetHeight / side).toInt().coerceIn(0, targetHeight - 1)
-            val pixelIndex = y * targetWidth + x
-            if (visited[pixelIndex].toInt() == 0) visit(x, y)
         }
         flush()
         check(visitedCount == pixels.size) {
