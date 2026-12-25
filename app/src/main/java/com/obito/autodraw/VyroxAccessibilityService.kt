@@ -103,7 +103,7 @@ object VyroxDrawingSession {
     fun restorePlan(context: Context): Boolean {
         if (plan != null) return true
         val file = File(context.filesDir, "vyrox-stroke-plan.bin")
-        if (!file.exists()) return false
+        if (!file.exists() || file.length() !in 1L..(64L * 1024L * 1024L)) return false
         return runCatching {
             DataInputStream(BufferedInputStream(FileInputStream(file))).use { input ->
                 val first = input.readInt()
@@ -127,7 +127,9 @@ object VyroxDrawingSession {
                     }
                     val pathPoints = if (isPathPlan) {
                         val pointCount = input.readInt()
-                        require(pointCount in 0..2048)
+                        // The planner caps each stroke at 10 image pixels, so a
+                        // restored polyline can never legitimately need >10 points.
+                        require(pointCount in 0..10)
                         FloatArray(pointCount * 2) { input.readFloat() }.also { points ->
                             require(points.all { it.isFinite() && it in 0f..1f }) {
                                 "Saved polyline contains invalid frame coordinates"
@@ -399,13 +401,16 @@ class VyroxAccessibilityService : AccessibilityService() {
     }
 
     override fun onAccessibilityEvent(event: AccessibilityEvent?) {
-        val pkg = event?.packageName?.toString() ?: return
-        if (pkg == packageName) return
+        // Window-state changes identify the newly foreground activity. Ignore
+        // generic windows-changed events: our own floating/frame overlays also
+        // generate those and must not be mistaken for an app switch.
+        if (event?.eventType != AccessibilityEvent.TYPE_WINDOW_STATE_CHANGED) return
+        val pkg = event.packageName?.toString() ?: return
         foregroundPackage = pkg
         val target = targetPackage
         if (VyroxDrawingSession.running && target != null && pkg != target) {
             VyroxDrawingSession.pause()
-            VyroxDrawingSession.status = "TARGET APP CHANGED · PAUSED · RETURN TO WEPLAY"
+            VyroxDrawingSession.status = "TARGET APP CHANGED · PAUSED · RETURN TO DRAWING APP"
         }
     }
 
@@ -549,7 +554,7 @@ class VyroxAccessibilityService : AccessibilityService() {
         val gesture = builder.build()
         val planGeneration = VyroxDrawingSession.generation
         VyroxDrawingSession.inFlight = true
-        val accepted = dispatchGesture(gesture, object : GestureResultCallback() {
+        val accepted = runCatching { dispatchGesture(gesture, object : GestureResultCallback() {
             override fun onCompleted(gestureDescription: GestureDescription?) {
                 if (planGeneration != VyroxDrawingSession.generation) {
                     VyroxDrawingSession.inFlight = false
@@ -580,7 +585,7 @@ class VyroxAccessibilityService : AccessibilityService() {
                     "GESTURE CANCELLED · CHECK TARGET APP/FRAME · RESUME TO RETRY UNCONFIRMED BATCH"
                 persistSessionProgress()
             }
-        }, null)
+        }, null) }.getOrDefault(false)
         if (!accepted) {
             VyroxDrawingSession.inFlight = false
             // Android did not accept this dispatch, so keep the current
