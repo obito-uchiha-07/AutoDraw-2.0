@@ -58,10 +58,14 @@ private fun tuningFor(mode: String, profile: String = "BALANCED", context: andro
     // than assuming every Android phone can afford a 1024px multi-buffer pass.
     val activityManager = context.getSystemService(android.content.Context.ACTIVITY_SERVICE) as ActivityManager
     val memoryClassMb = activityManager.memoryClass
+    val memoryInfo = ActivityManager.MemoryInfo().also(activityManager::getMemoryInfo)
+    // Re-evaluate available RAM for each image/mode change. A phone can have a
+    // large memory class but still be under pressure from other foreground apps.
     val deviceLimit = when {
-        activityManager.isLowRamDevice || memoryClassMb <= 128 -> 512
-        memoryClassMb <= 192 -> 640
-        memoryClassMb <= 256 -> 768
+        activityManager.isLowRamDevice || memoryClassMb <= 128 ||
+            memoryInfo.lowMemory || memoryInfo.availMem < 256L * 1024L * 1024L -> 512
+        memoryClassMb <= 192 || memoryInfo.availMem < 384L * 1024L * 1024L -> 640
+        memoryClassMb <= 256 || memoryInfo.availMem < 640L * 1024L * 1024L -> 768
         else -> 1024
     }
     val base = when (mode) {
@@ -107,9 +111,13 @@ private fun applyExifOrientation(context: android.content.Context, uri: Uri, bit
         ExifInterface.ORIENTATION_ROTATE_270 -> matrix.setRotate(-90f)
         else -> return bitmap
     }
-    return runCatching {
+    val oriented = runCatching {
         Bitmap.createBitmap(bitmap, 0, 0, bitmap.width, bitmap.height, matrix, true)
     }.getOrDefault(bitmap)
+    // EXIF transforms allocate a replacement bitmap. Release the decoded source
+    // immediately once the oriented copy exists instead of retaining both.
+    if (oriented !== bitmap && !bitmap.isRecycled) bitmap.recycle()
+    return oriented
 }
 
 private fun decodeWorkingBitmap(
