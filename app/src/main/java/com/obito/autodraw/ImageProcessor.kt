@@ -99,7 +99,8 @@ object ImageProcessor {
             working = autoContrast(working)
         }
 
-        currentCoroutineContext().ensureActive()\n        val output = IntArray(input.size) { -0x1000000 or 0xFFFFFF }
+        currentCoroutineContext().ensureActive()
+        val output = IntArray(input.size) { -0x1000000 or 0xFFFFFF }
         when (mode) {
             "OUTLINE" -> {
                 val edges = edgeMap(working, width, height)
@@ -176,7 +177,9 @@ object ImageProcessor {
 
     private suspend fun edgeAwareDenoise(gray: IntArray, width: Int, height: Int, tolerance: Float, faceMask: BooleanArray): IntArray {
         val result = gray.copyOf()
-        for (y in 1 until height - 1) for (x in 1 until width - 1) {
+        for (y in 1 until height - 1) {
+            currentCoroutineContext().ensureActive()
+            for (x in 1 until width - 1) {
             val i = y * width + x
             if (faceMask.getOrNull(i) == true) continue
             val center = gray[i]
@@ -188,6 +191,7 @@ object ImageProcessor {
                 if (abs(value - center) <= tolerance) { sum += value; count++ }
             }
             result[i] = sum / count
+            }
         }
         return result
     }
@@ -285,11 +289,14 @@ object ImageProcessor {
 
     private suspend fun edgeMap(gray: IntArray, width: Int, height: Int): FloatArray {
         val edges = FloatArray(gray.size)
-        for (y in 1 until height - 1) for (x in 1 until width - 1) {
+        for (y in 1 until height - 1) {
+            currentCoroutineContext().ensureActive()
+            for (x in 1 until width - 1) {
             val i = y * width + x
             val gx = -gray[i - width - 1] + gray[i - width + 1] - 2 * gray[i - 1] + 2 * gray[i + 1] - gray[i + width - 1] + gray[i + width + 1]
             val gy = -gray[i - width - 1] - 2 * gray[i - width] - gray[i - width + 1] + gray[i + width - 1] + 2 * gray[i + width] + gray[i + width + 1]
             edges[i] = sqrt((gx * gx + gy * gy).toFloat())
+            }
         }
         return edges
     }
