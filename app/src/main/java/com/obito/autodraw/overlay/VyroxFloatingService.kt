@@ -272,26 +272,6 @@ class VyroxFloatingService : Service() {
         }
         // Black is the first drawing colour and comes from the separate
         // grayscale-strip sample; the 12x10 source grid below contributes 119 chromatic cells, for 120 total including black.
-        val blackRow = LinearLayout(this).apply {
-            orientation = LinearLayout.HORIZONTAL
-            gravity = Gravity.CENTER_VERTICAL
-            setPadding(dp(2), dp(2), dp(2), dp(4))
-        }
-        val blackCell = TextView(this).apply {
-            text = "01  BLACK  #000000"
-            textSize = 10f
-            setTextColor(Color.WHITE)
-            gravity = Gravity.CENTER_VERTICAL
-            setPadding(dp(8), 0, dp(8), 0)
-            background = GradientDrawable().apply {
-                setColor(Color.BLACK)
-                cornerRadius = dp(1).toFloat()
-                setStroke(dp(2), if (colourIndex == ColorPalette.BLACK_FIRST_INDEX) Color.WHITE else 0x66000000)
-            }
-            setOnClickListener { paletteGrid.visibility = View.GONE }
-        }
-        blackRow.addView(blackCell, LinearLayout.LayoutParams(-1, dp(26)))
-        paletteGrid.addView(blackRow, LinearLayout.LayoutParams(-1, dp(30)))
         val paletteCells = ArrayList<Pair<Int, View>>(119)
         // Match the supplied artwork exactly: grayscale strip first (white to
         // black, 12 cells), then nine chromatic rows of twelve cells.
@@ -379,12 +359,6 @@ class VyroxFloatingService : Service() {
                         setColor(ColorPalette.swatchAt(liveIndex) ?: Color.BLACK)
                         cornerRadius = dp(2).toFloat()
                         setStroke(dp(2), Color.WHITE)
-                    }
-                    blackCell.background = GradientDrawable().apply {
-                        setColor(Color.BLACK)
-                        cornerRadius = dp(1).toFloat()
-                        setStroke(dp(if (liveIndex == ColorPalette.BLACK_FIRST_INDEX) 2 else 1),
-                            if (liveIndex == ColorPalette.BLACK_FIRST_INDEX) Color.WHITE else 0x66000000)
                     }
                     paletteCells.forEach { (index, cell) ->
                         cell.background = GradientDrawable().apply {
