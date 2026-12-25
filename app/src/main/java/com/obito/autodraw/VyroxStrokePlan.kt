@@ -96,6 +96,18 @@ object VyroxStrokePlanner {
                 if (count == 0) return
                 val outColor = if (preserveExactColors) segmentColor else
                     android.graphics.Color.rgb(red / count, green / count, blue / count)
+                // In monochrome modes the target app keeps one manually chosen
+                // brush colour. Sending near-white background runs as gestures
+                // wastes touches and can paint the entire canvas solid. Keep
+                // actual ink/detail runs; COLOR mode still retains every swatch.
+                if (!preserveExactColors) {
+                    val luminance = (
+                        android.graphics.Color.red(outColor) * 299 +
+                            android.graphics.Color.green(outColor) * 587 +
+                            android.graphics.Color.blue(outColor) * 114
+                        ) / 1000
+                    if (luminance >= 246) return
+                }
                 result.add(
                     VyroxStroke(
                         segmentStart.toFloat() / TARGET_WIDTH,
