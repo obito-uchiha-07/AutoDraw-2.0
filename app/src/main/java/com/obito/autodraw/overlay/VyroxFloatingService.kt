@@ -30,7 +30,6 @@ class VyroxFloatingService : Service() {
     private val cyan = Color.rgb(0, 217, 255)
     private var pauseButton: TextView? = null
     private var controllerTouchThrough = false
-    private var calibrationTouchThrough = false
     private val prefs by lazy { getSharedPreferences(PREFS, MODE_PRIVATE) }
 
     override fun onCreate() {
@@ -88,8 +87,8 @@ class VyroxFloatingService : Service() {
      * touch-through while automated drawing is actively dispatching.
      */
     private fun syncControllerTouchThrough(force: Boolean? = null) {
-        val shouldPassTouches = force ?: (calibrationTouchThrough || (VyroxDrawingSession.running &&
-            !VyroxDrawingSession.paused && !VyroxDrawingSession.awaitingColor))
+        val shouldPassTouches = force ?: (VyroxDrawingSession.running &&
+            !VyroxDrawingSession.paused && !VyroxDrawingSession.awaitingColor)
         if (controllerTouchThrough == shouldPassTouches) return
         val lp = params ?: return
         lp.flags = if (shouldPassTouches) {
@@ -256,21 +255,6 @@ class VyroxFloatingService : Service() {
         controls.addView(toggle, LinearLayout.LayoutParams(-1, dp(40)))
         panel.addView(controls, LinearLayout.LayoutParams(-1, dp(44)))
 
-        val calibrationButton = controlButton("TEST TOUCH · DRAW ONE LINE")
-        calibrationButton.setOnClickListener {
-            calibrationTouchThrough = true
-            syncControllerTouchThrough(true)
-            val accepted = VyroxDrawingSession.service?.dispatchCalibrationTest() == true
-            if (!accepted) {
-                calibrationTouchThrough = false
-                syncControllerTouchThrough()
-                statusLine.text = VyroxDrawingSession.status
-                Toast.makeText(this@VyroxFloatingService, VyroxDrawingSession.status, Toast.LENGTH_LONG).show()
-            } else {
-                statusLine.text = VyroxDrawingSession.status
-            }
-        }
-        panel.addView(calibrationButton, LinearLayout.LayoutParams(-1, dp(34)))
         panel.addView(stats, LinearLayout.LayoutParams(-1, dp(20)))
         panel.addView(statusLine, LinearLayout.LayoutParams(-1, dp(24)))
 
@@ -354,7 +338,7 @@ class VyroxFloatingService : Service() {
             paletteGrid.visibility = if (paletteGrid.visibility == View.VISIBLE) View.GONE else View.VISIBLE
             val lp = params
             if (lp != null) {
-                lp.height = if (paletteGrid.visibility == View.VISIBLE) dp(350) else dp(230)
+                lp.height = if (paletteGrid.visibility == View.VISIBLE) dp(350) else dp(194)
                 runCatching { wm.updateViewLayout(panel, lp) }
             }
         }
@@ -388,9 +372,6 @@ class VyroxFloatingService : Service() {
         val refreshTask = object : Runnable {
             override fun run() {
                 if (root === panel) {
-                    if (calibrationTouchThrough && !VyroxDrawingSession.status.startsWith("CALIBRATION RUNNING")) {
-                        calibrationTouchThrough = false
-                    }
                     syncControllerTouchThrough()
                     stats.text = progressText()
                     statusLine.text = VyroxDrawingSession.status
@@ -413,9 +394,9 @@ class VyroxFloatingService : Service() {
                     val lp = params
                     if (lp != null) {
                         val desired = when {
-                            !VyroxDrawingSession.awaitingColor -> dp(230)
+                            !VyroxDrawingSession.awaitingColor -> dp(194)
                             paletteGrid.visibility == View.VISIBLE -> dp(350)
-                            else -> dp(230)
+                            else -> dp(194)
                         }
                         val screenHeight = (resources.displayMetrics.heightPixels - dp(72)).coerceAtLeast(dp(140))
                         val safeHeight = desired.coerceAtMost(screenHeight)
@@ -460,7 +441,7 @@ class VyroxFloatingService : Service() {
 
         val screenW = resources.displayMetrics.widthPixels
         val w = prefs.getInt("panel_width", (screenW * 0.94f).toInt()).coerceIn(dp(190), (screenW * 0.94f).toInt())
-        val h = prefs.getInt("panel_height", dp(230)).coerceAtLeast(dp(150))
+        val h = prefs.getInt("panel_height", dp(194)).coerceAtLeast(dp(150))
         addOverlay(panel, w, h, header)
         header.setOnTouchListener { _, event ->
             val lp = params ?: return@setOnTouchListener false
