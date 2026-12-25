@@ -29,6 +29,7 @@ class VyroxFloatingService : Service() {
     private val neon = Color.rgb(0, 217, 255)
     private val cyan = Color.rgb(0, 217, 255)
     private var pauseButton: TextView? = null
+    private var emergencyStop: View? = null
     private var controllerTouchThrough = false
     private val prefs by lazy { getSharedPreferences(PREFS, MODE_PRIVATE) }
 
@@ -38,6 +39,48 @@ class VyroxFloatingService : Service() {
         getSharedPreferences(PREFS, MODE_PRIVATE).edit().putBoolean("enabled", true).apply()
         wm = getSystemService(WINDOW_SERVICE) as WindowManager
         showBubble()
+        showEmergencyStop()
+    }
+
+    /**
+     * A separate fully opaque touch target remains clickable while the main
+     * controller passes drawing gestures through to the target canvas.
+     */
+    private fun showEmergencyStop() {
+        val type = if (Build.VERSION.SDK_INT >= 26) WindowManager.LayoutParams.TYPE_APPLICATION_OVERLAY else WindowManager.LayoutParams.TYPE_PHONE
+        val stop = TextView(this).apply {
+            text = "STOP  ×"
+            textSize = 12f
+            typeface = android.graphics.Typeface.DEFAULT_BOLD
+            setTextColor(Color.WHITE)
+            gravity = Gravity.CENTER
+            background = GradientDrawable().apply {
+                setColor(Color.rgb(120, 18, 35))
+                cornerRadius = dp(7).toFloat()
+                setStroke(dp(2), Color.rgb(255, 85, 110))
+            }
+            elevation = dp(12).toFloat()
+            setPadding(dp(10), dp(5), dp(10), dp(5))
+            contentDescription = "Stop drawing and close VYROX floating controls"
+            setOnClickListener {
+                VyroxDrawingSession.stop()
+                prefs.edit().putBoolean("enabled", false).apply()
+                stopSelf()
+            }
+        }
+        val screenW = resources.displayMetrics.widthPixels
+        val lp = WindowManager.LayoutParams(
+            dp(82), dp(42), type,
+            WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE or WindowManager.LayoutParams.FLAG_LAYOUT_IN_SCREEN,
+            PixelFormat.TRANSLUCENT
+        ).apply {
+            gravity = Gravity.TOP or Gravity.START
+            x = (screenW - dp(94)).coerceAtLeast(0)
+            y = dp(72)
+            alpha = 1f
+        }
+        emergencyStop = stop
+        runCatching { wm.addView(stop, lp) }
     }
 
     private fun startAsForeground() {
@@ -503,6 +546,14 @@ class VyroxFloatingService : Service() {
     }
 
     private fun dp(value: Int) = (value * resources.displayMetrics.density).toInt()
+
+    override fun onDestroy() {
+        emergencyStop?.let { runCatching { wm.removeView(it) } }
+        emergencyStop = null
+        removeCurrent()
+        prefs.edit().putBoolean("enabled", false).apply()
+        super.onDestroy()
+    }
 
     override fun onConfigurationChanged(newConfig: android.content.res.Configuration) {
         super.onConfigurationChanged(newConfig)
