@@ -1,7 +1,7 @@
 # VYROX Development Audit
 
 Target branch: `vyrox-integrated-dashboard`
-Audited against source head: `ed1785d0e6afcd3220bfaac65725f7e3d38ba9abb521aa044972b9e85eafa16d`
+Audited against source head: `bfa7c6b3c6ebf0a25e776b1e600b397d75c1ab7cebff68936a1ff2db8e3af8a2`
 
 This section is the current source-of-truth status. Older checklist notes have been consolidated and superseded by this audit.
 
@@ -53,6 +53,26 @@ This section is the current source-of-truth status. Older checklist notes have b
 10. **Performance and reliability — source improvements implemented**
     - Memory-aware image sizing, serialized image pipeline, bitmap cleanup, adaptive gesture batch size, bounded stroke geometry and persisted checkpoints.
     - **Not yet verified:** long-session stability, thermal behaviour, frame rate and memory use on physical devices.
+
+## Point 13 — complete physical-phone verification (reserved; do not count as source-code completion)
+
+All real-device checks are grouped here so the earlier development points can be worked on independently. Run on Android 11 or newer using the user's actual target drawing app and palette:
+
+- [ ] Install and launch the latest APK; verify permissions, app startup and dashboard stability.
+- [ ] Verify image picking, EXIF rotation, mirrored input, large-image handling and memory behaviour.
+- [ ] Verify all seven drawing modes produce the expected output in the target app.
+- [ ] Verify full-frame mapping, all-edge reach (top/bottom/left/right/diagonals), orientation and coordinate alignment.
+- [ ] Calibrate Drawing Point 1/2 and target-app brush width; compare preview with physical output.
+- [ ] Check uncovered pixels/gaps, overlap, line continuity, fine details and curved/diagonal appearance.
+- [ ] Verify gesture speed, 20-stroke normal batching, adaptive batching, long-run responsiveness, heat and battery use.
+- [ ] Verify Start, Pause, Resume, Retry, Skip Colour, cancellation/rejection recovery and checkpoint persistence.
+- [ ] Verify target-app foreground guard and behaviour when switching apps mid-draw.
+- [ ] Verify Smart Drawing Frame transparency, touch-through, drag/resize, overlay position and rotation handling.
+- [ ] Verify floating controller visibility, controls, progress/ETA, colour prompts and OEM background restrictions.
+- [ ] Load the user's original 120-colour palette and validate all swatches, sampling alignment, manual colour prompts and final colour accuracy.
+- [ ] Verify Live Mirror/preview parity, long-session stability, memory use and screenshot-based uncovered-area detection (the latter is not implemented yet and must be treated as a separate development task).
+
+Point 13 is only complete after these checks are performed on the physical phone and any discovered defects are fixed and rechecked.
 
 ## Remaining work (not honestly markable complete from source alone)
 
