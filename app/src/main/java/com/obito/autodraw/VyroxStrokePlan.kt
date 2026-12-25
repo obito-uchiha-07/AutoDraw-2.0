@@ -139,8 +139,7 @@ object VyroxStrokePlanner {
 
         fun routeColor(color: Int): Int {
             if (colorMode) return color
-            if (mode == "BLACK & WHITE" || mode == "SHADING" ||
-                mode == "SKETCH" || mode == "COMIC") {
+            if (twelveShadeMode) {
                 val lum = luminance(color)
                 var best = ColorPalette.swatchAt(0) ?: android.graphics.Color.BLACK
                 var bestDistance = Int.MAX_VALUE
@@ -282,7 +281,7 @@ object VyroxStrokePlanner {
             }
         }
 
-        if (colorMode) {
+        if (colorMode || twelveShadeMode) {
             val paletteOrder = (0 until ColorPalette.SLOT_COUNT).associate { index ->
                 (ColorPalette.swatchAt(index) ?: 0) to index
             }
