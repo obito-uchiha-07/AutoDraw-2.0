@@ -172,18 +172,33 @@ class SmartDrawingFrameService : Service() {
     private inner class FrameView : View(this@SmartDrawingFrameService) {
         private val density = resources.displayMetrics.density
         private val accentPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-            color = 0xCC00D9FF.toInt()
+            color = 0xE600D9FF.toInt()
             style = Paint.Style.STROKE
-            strokeWidth = 1f * density
+            strokeWidth = 1.35f * density
+        }
+        private val innerPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+            color = 0x7000D9FF.toInt()
+            style = Paint.Style.STROKE
+            strokeWidth = 0.7f * density
+        }
+        private val tickPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+            color = 0x6600D9FF.toInt()
+            style = Paint.Style.STROKE
+            strokeWidth = 0.8f * density
         }
         private val handlePaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
             color = 0xEE00D9FF.toInt()
             style = Paint.Style.FILL
         }
         private val namePaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-            color = 0xD000D9FF.toInt()
+            color = 0xE600D9FF.toInt()
             textSize = 10f * density
             typeface = Typeface.create(Typeface.MONOSPACE, Typeface.BOLD)
+        }
+        private val metaPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+            color = 0x8800D9FF.toInt()
+            textSize = 7f * density
+            typeface = Typeface.create(Typeface.MONOSPACE, Typeface.NORMAL)
         }
         private var downRawX = 0f
         private var downRawY = 0f
@@ -198,8 +213,11 @@ class SmartDrawingFrameService : Service() {
             val inset = 7f * density
             val right = width - inset
             val bottom = height - inset
-            // Keep the centre transparent and draw only the neon corner brackets.
-            val tick = 24f * density
+            // Advanced transparent plotter frame: double corner rails,
+            // calibration ticks and a subtle centre target. No filled overlay,
+            // so the artwork and drawing touches remain visible/unblocked.
+            val tick = 30f * density
+            val short = 9f * density
             canvas.drawLine(inset, inset, inset + tick, inset, accentPaint)
             canvas.drawLine(inset, inset, inset, inset + tick, accentPaint)
             canvas.drawLine(right - tick, inset, right, inset, accentPaint)
@@ -208,8 +226,24 @@ class SmartDrawingFrameService : Service() {
             canvas.drawLine(inset, bottom, inset + tick, bottom, accentPaint)
             canvas.drawLine(right - tick, bottom, right, bottom, accentPaint)
             canvas.drawLine(right, bottom - tick, right, bottom, accentPaint)
-            val brand = "OBITO UCHIHA"
-            canvas.drawText(brand, right - namePaint.measureText(brand) - 15f * density, bottom - 12f * density, namePaint)
+            val inner = 3.5f * density
+            canvas.drawLine(inset + inner, inset + inner, inset + tick * .72f, inset + inner, innerPaint)
+            canvas.drawLine(inset + inner, inset + inner, inset + inner, inset + tick * .72f, innerPaint)
+            canvas.drawLine(right - tick * .72f, inset + inner, right - inner, inset + inner, innerPaint)
+            canvas.drawLine(right - inner, inset + inner, right - inner, inset + tick * .72f, innerPaint)
+            canvas.drawLine(inset + inner, bottom - inner, inset + tick * .72f, bottom - inner, innerPaint)
+            canvas.drawLine(inset + inner, bottom - tick * .72f, inset + inner, bottom - inner, innerPaint)
+            canvas.drawLine(right - tick * .72f, bottom - inner, right - inner, bottom - inner, innerPaint)
+            canvas.drawLine(right - inner, bottom - tick * .72f, right - inner, bottom - inner, innerPaint)
+            val midX = width / 2f
+            val midY = height / 2f
+            canvas.drawLine(midX - short, midY, midX + short, midY, tickPaint)
+            canvas.drawLine(midX, midY - short, midX, midY + short, tickPaint)
+            val brand = "VYROX  /  SMART FRAME"
+            canvas.drawText(brand, inset + 9f * density, inset + 15f * density, namePaint)
+            canvas.drawText("CALIBRATED DRAW AREA", inset + 9f * density, inset + 26f * density, metaPaint)
+            val sizeLabel = "${width} × ${height}"
+            canvas.drawText(sizeLabel, right - namePaint.measureText(sizeLabel) - 12f * density, bottom - 12f * density, metaPaint)
             // The only resize affordance is the bottom-right cyan handle.
             canvas.drawCircle(right, bottom, 7f * density, handlePaint)
         }
