@@ -396,6 +396,7 @@ object VyroxDrawingSession {
 }
 
 class VyroxAccessibilityService : AccessibilityService() {
+    @Volatile private var calibrationInFlight = false
     @Volatile var foregroundPackage: String? = null
         private set
     @Volatile var targetPackage: String? = null
@@ -636,6 +637,77 @@ class VyroxAccessibilityService : AccessibilityService() {
             VyroxDrawingSession.status = "ANDROID REJECTED GESTURE · CHECK APP/FRAME · RESUME TO RETRY"
             persistSessionProgress()
         }
+    }
+
+    /**
+     * Draw one clearly visible calibration line without advancing the image plan.
+     * This verifies whether Android's injected touch reaches the foreground canvas.
+     */
+    fun dispatchCalibrationTest(): Boolean {
+        if (Build.VERSION.SDK_INT < 30) {
+            VyroxDrawingSession.status = "CALIBRATION REQUIRES ANDROID 11+"
+            return false
+        }
+        if (VyroxDrawingSession.running || VyroxDrawingSession.inFlight || calibrationInFlight) {
+            VyroxDrawingSession.status = "PAUSE DRAWING BEFORE CALIBRATION"
+            return false
+        }
+        refreshForegroundPackage()
+        val foreground = foregroundPackage
+        if (foreground.isNullOrBlank() || foreground == packageName ||
+            foreground.startsWith("com.android.") || foreground.startsWith("com.google.android.")) {
+            VyroxDrawingSession.status = "OPEN WEPLAY CANVAS FIRST · THEN TEST TOUCH"
+            return false
+        }
+        val prefs = getSharedPreferences("vyrox_frame_bounds", MODE_PRIVATE)
+        if (!prefs.getBoolean("has_bounds", false)) {
+            VyroxDrawingSession.status = "TURN SMART DRAWING FRAME ON FIRST"
+            return false
+        }
+        val metrics = android.util.DisplayMetrics().also {
+            (getSystemService(WINDOW_SERVICE) as android.view.WindowManager).defaultDisplay.getRealMetrics(it)
+        }
+        val screenW = metrics.widthPixels.coerceAtLeast(1).toFloat()
+        val screenH = metrics.heightPixels.coerceAtLeast(1).toFloat()
+        val left = prefs.getInt("x", 0).toFloat().coerceIn(0f, screenW - 1f)
+        val top = prefs.getInt("y", 0).toFloat().coerceIn(0f, screenH - 1f)
+        val width = prefs.getInt("width", screenW.toInt()).toFloat().coerceIn(1f, screenW - left)
+        val height = prefs.getInt("height", screenH.toInt()).toFloat().coerceIn(1f, screenH - top)
+        val startX = left + width * 0.2f
+        val endX = left + width * 0.8f
+        val centerY = top + height * 0.5f
+        val path = Path().apply {
+            moveTo(startX, centerY)
+            lineTo(endX, centerY)
+        }
+        val gesture = GestureDescription.Builder()
+            .addStroke(GestureDescription.StrokeDescription(path, 0L, 700L))
+            .build()
+        targetPackage = foreground
+        calibrationInFlight = true
+        hideFrameOverlay()
+        VyroxDrawingSession.status = "CALIBRATION RUNNING · CHECK FOR ONE HORIZONTAL LINE"
+        val accepted = runCatching {
+            dispatchGesture(gesture, object : GestureResultCallback() {
+                override fun onCompleted(gestureDescription: GestureDescription?) {
+                    calibrationInFlight = false
+                    VyroxDrawingSession.status = "CALIBRATION GESTURE SENT · DID A LINE APPEAR?"
+                    showFrameOverlay()
+                }
+
+                override fun onCancelled(gestureDescription: GestureDescription?) {
+                    calibrationInFlight = false
+                    VyroxDrawingSession.status = "CALIBRATION CANCELLED · CHECK ACCESSIBILITY/TARGET"
+                    showFrameOverlay()
+                }
+            }, null)
+        }.getOrDefault(false)
+        if (!accepted) {
+            calibrationInFlight = false
+            VyroxDrawingSession.status = "ANDROID REJECTED CALIBRATION GESTURE"
+            showFrameOverlay()
+        }
+        return accepted
     }
 
     override fun onDestroy() {
