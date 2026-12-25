@@ -361,7 +361,7 @@ fun VyroxDashboard() {
                 imagePipelineMutex.lock()
                 try {
                     withContext(Dispatchers.Default) {
-                        result?.let { VyroxStrokePlanner.build(it, preserveExactColors = mode == "COLOR") }
+                        result?.let { VyroxStrokePlanner.build(it, preserveExactColors = mode == "COLOR", mode = mode) }
                     }
                 } finally {
                     imagePipelineMutex.unlock()
