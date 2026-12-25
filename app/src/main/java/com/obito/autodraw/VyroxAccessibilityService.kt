@@ -121,10 +121,18 @@ object VyroxDrawingSession {
                     val x2 = input.readFloat()
                     val color = input.readInt()
                     val y2 = if (isVectorPlan) input.readFloat() else y1
+                    require(x1.isFinite() && y1.isFinite() && x2.isFinite() && y2.isFinite())
+                    require(x1 in 0f..1f && x2 in 0f..1f && y1 in 0f..1f && y2 in 0f..1f) {
+                        "Saved stroke coordinates are outside the normalized drawing frame"
+                    }
                     val pathPoints = if (isPathPlan) {
                         val pointCount = input.readInt()
                         require(pointCount in 0..2048)
-                        FloatArray(pointCount * 2) { input.readFloat() }
+                        FloatArray(pointCount * 2) { input.readFloat() }.also { points ->
+                            require(points.all { it.isFinite() && it in 0f..1f }) {
+                                "Saved polyline contains invalid frame coordinates"
+                            }
+                        }
                     } else floatArrayOf()
                     strokes.add(VyroxStroke(x1, y1, x2, color, y2, pathPoints))
                 }
@@ -432,6 +440,15 @@ class VyroxAccessibilityService : AccessibilityService() {
     fun dispatchNextStroke() {
         if (!VyroxDrawingSession.running || VyroxDrawingSession.paused || VyroxDrawingSession.inFlight) return
         val plan = VyroxDrawingSession.plan ?: return
+        // Re-check the foreground target before every dispatch, not only at
+        // START. This prevents a delayed callback/resume from drawing over a
+        // different app after the user has switched screens.
+        val expectedTarget = targetPackage
+        if (expectedTarget == null || foregroundPackage != expectedTarget) {
+            VyroxDrawingSession.pause()
+            VyroxDrawingSession.status = "TARGET APP CHANGED · PAUSED · RETURN TO DRAWING APP"
+            return
+        }
         val stroke = plan.strokes.getOrNull(VyroxDrawingSession.completed) ?: run {
             VyroxDrawingSession.stop()
             return
@@ -449,11 +466,18 @@ class VyroxAccessibilityService : AccessibilityService() {
             VyroxDrawingSession.status = "TURN SMART DRAWING FRAME ON FIRST"
             return
         }
-        val frameX = prefs.getInt("x", 0).toFloat()
-        val frameY = prefs.getInt("y", 0).toFloat()
-        val frameW = prefs.getInt("width", resources.displayMetrics.widthPixels).toFloat()
-        val frameH = prefs.getInt("height", resources.displayMetrics.heightPixels).toFloat()
-        val scale = min(frameW / plan.width.toFloat(), frameH / plan.height.toFloat())
+        // Clamp persisted frame bounds to the current display. Rotation,
+        // display cutouts and stale saved dimensions must never create
+        // negative, zero-sized or off-screen gesture coordinates.
+        val displayW = resources.displayMetrics.widthPixels.coerceAtLeast(1).toFloat()
+        val displayH = resources.displayMetrics.heightPixels.coerceAtLeast(1).toFloat()
+        val frameX = prefs.getInt("x", 0).toFloat().coerceIn(0f, displayW - 1f)
+        val frameY = prefs.getInt("y", 0).toFloat().coerceIn(0f, displayH - 1f)
+        val frameW = prefs.getInt("width", displayW.toInt()).toFloat()
+            .coerceIn(1f, displayW - frameX)
+        val frameH = prefs.getInt("height", displayH.toInt()).toFloat()
+            .coerceIn(1f, displayH - frameY)
+        val scale = min(frameW / plan.width.toFloat(), frameH / plan.height.toFloat()).coerceAtLeast(0.0001f)
         val contentW = plan.width * scale
         val contentH = plan.height * scale
         val offsetX = frameX + (frameW - contentW) / 2f
@@ -548,14 +572,22 @@ class VyroxAccessibilityService : AccessibilityService() {
                     return
                 }
                 VyroxDrawingSession.inFlight = false
-                VyroxDrawingSession.stop()
-                VyroxDrawingSession.status = "GESTURE CANCELLED · CHECK TARGET APP AND FRAME"
+                // The batch is checkpointed only after onCompleted. Keep the
+                // last confirmed index and pause so Resume retries this batch;
+                // never silently mark a cancelled gesture as successful.
+                VyroxDrawingSession.pause()
+                VyroxDrawingSession.status =
+                    "GESTURE CANCELLED · [object Object]CHECK TARGET APP/FRAME · RESUME TO RETRY UNCONFIRMED BATCH"
+                persistSessionProgress()
             }
         }, null)
         if (!accepted) {
             VyroxDrawingSession.inFlight = false
-            VyroxDrawingSession.stop()
-            VyroxDrawingSession.status = "ANDROID REJECTED DRAW GESTURE"
+            // Android did not accept this dispatch, so keep the current
+            // checkpoint and allow a safe manual retry from the controller.
+            VyroxDrawingSession.pause()
+            VyroxDrawingSession.status = "ANDROID REJECTED GESTURE · CHECK APP/FRAME · RESUME TO RETRY"
+            persistSessionProgress()
         }
     }
 
