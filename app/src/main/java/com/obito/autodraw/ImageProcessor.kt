@@ -9,6 +9,8 @@ import kotlin.math.abs
 import kotlin.math.max
 import kotlin.math.min
 import kotlin.math.sqrt
+import kotlinx.coroutines.currentCoroutineContext
+import kotlinx.coroutines.ensureActive
 
 /**
  * Mode-driven local image preparation. All seven modes produce a processed bitmap
@@ -51,7 +53,7 @@ object ImageProcessor {
             setPixels(output, 0, width, 0, 0, width, height)
         }
     }
-    fun process(source: Bitmap, mode: String, detail: Float, subMode: String = "FULL"): Bitmap {
+    suspend fun process(source: Bitmap, mode: String, detail: Float, subMode: String = "FULL"): Bitmap {
         if (mode == "COLOR") {
             require(ColorPalette.isLoaded) { "Load the original 120-colour palette before COLOR mode" }
             return ColorPalette.applyIfLoaded(source)
@@ -59,6 +61,8 @@ object ImageProcessor {
 
         val width = source.width
         val height = source.height
+        require(width > 0 && height > 0 && width.toLong() * height.toLong() <= 1_100_000L) { "Image exceeds the safe processing budget" }
+        currentCoroutineContext().ensureActive()
         val input = IntArray(width * height)
         source.getPixels(input, 0, width, 0, 0, width, height)
         val gray = IntArray(input.size) { i ->
@@ -68,6 +72,7 @@ object ImageProcessor {
             val b = c and 255
             (0.299 * r + 0.587 * g + 0.114 * b).toInt()
         }
+        currentCoroutineContext().ensureActive()
         val styleFactor = when (subMode) {
             "OUTER" -> 0.88f
             "INNER" -> 1.12f
@@ -94,7 +99,7 @@ object ImageProcessor {
             working = autoContrast(working)
         }
 
-        val output = IntArray(input.size) { -0x1000000 or 0xFFFFFF }
+        currentCoroutineContext().ensureActive()\n        val output = IntArray(input.size) { -0x1000000 or 0xFFFFFF }
         when (mode) {
             "OUTLINE" -> {
                 val edges = edgeMap(working, width, height)
@@ -169,7 +174,7 @@ object ImageProcessor {
         }
     }
 
-    private fun edgeAwareDenoise(gray: IntArray, width: Int, height: Int, tolerance: Float, faceMask: BooleanArray): IntArray {
+    private suspend fun edgeAwareDenoise(gray: IntArray, width: Int, height: Int, tolerance: Float, faceMask: BooleanArray): IntArray {
         val result = gray.copyOf()
         for (y in 1 until height - 1) for (x in 1 until width - 1) {
             val i = y * width + x
@@ -209,7 +214,7 @@ object ImageProcessor {
         return IntArray(gray.size) { i -> (((gray[i] - low) * 255f / range).toInt()).coerceIn(0, 255) }
     }
 
-    private fun removeUniformLightBackground(gray: IntArray, width: Int, height: Int): IntArray {
+    private suspend fun removeUniformLightBackground(gray: IntArray, width: Int, height: Int): IntArray {
         if (width < 2 || height < 2) return gray
         val corners = intArrayOf(gray[0], gray[width - 1], gray[(height - 1) * width], gray[height * width - 1])
         val average = corners.average().toInt()
@@ -278,7 +283,7 @@ object ImageProcessor {
         }
     }
 
-    private fun edgeMap(gray: IntArray, width: Int, height: Int): FloatArray {
+    private suspend fun edgeMap(gray: IntArray, width: Int, height: Int): FloatArray {
         val edges = FloatArray(gray.size)
         for (y in 1 until height - 1) for (x in 1 until width - 1) {
             val i = y * width + x
