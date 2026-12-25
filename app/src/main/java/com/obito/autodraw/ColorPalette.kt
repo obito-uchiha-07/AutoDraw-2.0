@@ -7,7 +7,7 @@ import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.ensureActive
 
 /**
- * Exact 120-slot palette contract, including black as slot 1. Values are sampled from the user's 12x10 image,
+ * Exact 120-slot palette contract, including black as slot 1. Values are sampled from the user's 12-grayscale + 108-colour reference image,
  * stored locally, and never synthesized or replaced with approximate colours.
  */
 object ColorPalette {
@@ -30,36 +30,34 @@ object ColorPalette {
     }
 
     /**
-     * Samples the grayscale strip's final black cell, then the first 119 cells of the 12x10 colour grid.
-     * The 120 chromatic swatches retain their original row/column order.
+     * Samples 11 non-black grayscale cells and all 108 chromatic cells; black is canonical slot 1.
+     * This matches the supplied 12-cell grayscale strip plus 9×12 colour-grid artwork.
      */
     fun loadFromBitmap(context: Context, bitmap: Bitmap): Boolean {
-        // Require enough source pixels to sample the interior of every cell;
-        // tiny thumbnails cannot provide trustworthy 120-colour values.
-        if (bitmap.width < 36 || bitmap.height < 30) return false
+        // Reference layout: 12 grayscale cells across the top strip, followed
+        // by 9 rows × 12 chromatic cells. The top-left icon sits inside the
+        // white first grayscale cell; its centre remains a valid white sample.
+        if (bitmap.width < 120 || bitmap.height < 100) return false
         val colors = IntArray(SLOT_COUNT)
         val cellW = bitmap.width.toFloat() / 12f
-        val gridTop = (bitmap.height * 0.097f).toInt().coerceIn(1, bitmap.height - 1)
-        val gridHeight = bitmap.height - gridTop
-        val blackX = (11.5f * cellW).toInt().coerceIn(0, bitmap.width - 1)
-        val grayY = (gridTop * 0.5f).toInt().coerceIn(0, bitmap.height - 1)
-        colors[BLACK_FIRST_INDEX] = sampleCellColor(bitmap, blackX, grayY, cellW, maxOf(1f, gridTop.toFloat()))
-        // The reference artwork may be JPEG-compressed or antialiased. Accept
-        // only a genuinely near-black sample, then canonicalize slot 1 to exact
-        // #000000 so compression noise cannot create a fake dark-grey entry.
-        val blackSample = colors[BLACK_FIRST_INDEX]
-        val blackDeviation = maxOf(
-            Color.red(blackSample), Color.green(blackSample), Color.blue(blackSample)
-        )
-        if (blackDeviation > 24) return false
+        val stripHeight = (bitmap.height * 0.094f).toInt().coerceIn(1, bitmap.height - 1)
+        val cellH = (bitmap.height - stripHeight).toFloat() / 9f
+        val grayY = (stripHeight * 0.5f).toInt().coerceIn(0, bitmap.height - 1)
+
+        // Keep slot 1 as exact black for the drawing workflow. Slots 2–12
+        // preserve the remaining grayscale cells in their original order.
         colors[BLACK_FIRST_INDEX] = Color.BLACK
-        val cellH = gridHeight.toFloat() / 10f
-        for (row in 0 until 10) {
+        for (col in 0 until 11) {
+            val x = ((col + 0.5f) * cellW).toInt().coerceIn(0, bitmap.width - 1)
+            colors[1 + col] = sampleCellColor(bitmap, x, grayY, cellW, maxOf(1f, stripHeight.toFloat()))
+        }
+        // The twelfth grayscale cell is the black swatch already represented
+        // by slot 1. Append all 108 colour cells in row-major order.
+        for (row in 0 until 9) {
             for (col in 0 until 12) {
-                val index = 1 + row * 12 + col
-                if (index >= SLOT_COUNT) continue // black + 119 chromatic cells = 120 total
+                val index = 12 + row * 12 + col
                 val x = ((col + 0.5f) * cellW).toInt().coerceIn(0, bitmap.width - 1)
-                val y = (gridTop + (row + 0.5f) * cellH).toInt().coerceIn(0, bitmap.height - 1)
+                val y = (stripHeight + (row + 0.5f) * cellH).toInt().coerceIn(0, bitmap.height - 1)
                 colors[index] = sampleCellColor(bitmap, x, y, cellW, cellH)
             }
         }
