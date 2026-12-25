@@ -26,10 +26,11 @@ This section is the current source-of-truth status. Older checklist notes have b
    - Presets: OUTLINE (FULL/OUTER/INNER), COLOR (120-SHADE PALETTE), SHADING (SOFT/DETAILED), BLACK & WHITE (PURE B&W/GRAYSCALE), SKETCH (CLEAN/ROUGH), COMIC (CLASSIC/MANGA), PIXEL ART (16-BIT/8-BIT).
    - Device-only output checks for every mode are tracked exclusively in Point 13.
 
-4. **120-colour palette — loader and workflow implemented**
-   - Local palette sampling/persistence, exact RGB preservation, palette-gated COLOR mode and colour-by-colour manual brush prompts.
-   - User must load the original 12×10 palette image. The app cannot switch the brush inside the other drawing app automatically.
-   - Device-only palette sampling and final colour accuracy checks are tracked exclusively in Point 13.
+4. **120-colour palette — source workflow implemented**
+   - Preserves the exact 120-slot palette (black plus 119 sampled colour cells) from the supplied palette image and stores the RGB values locally; COLOR mode remains gated until the palette is loaded.
+   - Floating controller prompts one required colour at a time with its swatch, slot number, readable colour-family name, HEX value and a visible cyan guide-line beside the swatch.
+   - Shows the matching palette grid/highlight and explicitly tells the user to manually select the same swatch in the target drawing app, then press CONTINUE DRAWING. Retry/Skip Colour remain available.
+   - VYROX does not claim to change another app's brush colour automatically. Device-only sampling, matching and final colour accuracy checks are tracked exclusively in Point 13.
 
 5. **Accessibility drawing executor — source implemented**
    - Android AccessibilityService gesture dispatch, sequential strokes, pause/resume, target-app foreground guard and checkpoint recovery.
