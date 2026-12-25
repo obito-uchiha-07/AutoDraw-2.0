@@ -546,7 +546,7 @@ class VyroxAccessibilityService : AccessibilityService() {
             return
         }
         val batchSize = 1
-        val gestureDuration = 55L
+        val gestureDuration = 140L
         val interStrokeGap = 0L
         val builder = GestureDescription.Builder()
         for (index in 0 until batchSize) {
