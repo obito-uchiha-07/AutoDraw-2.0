@@ -3,6 +3,7 @@ package com.obito.autodraw
 import android.graphics.Bitmap
 import com.google.android.gms.tasks.Tasks
 import com.google.mlkit.vision.common.InputImage
+import com.google.mlkit.vision.face.Face
 import com.google.mlkit.vision.face.FaceDetection
 import com.google.mlkit.vision.face.FaceDetectorOptions
 import kotlin.math.abs
@@ -11,6 +12,10 @@ import kotlin.math.min
 import kotlin.math.sqrt
 import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.ensureActive
+import kotlinx.coroutines.suspendCancellableCoroutine
+import java.util.concurrent.CancellationException
+import kotlin.coroutines.resume
+import kotlin.coroutines.resumeWithException
 
 /**
  * Mode-driven local image preparation. All seven modes produce a processed bitmap
@@ -169,7 +174,9 @@ object ImageProcessor {
             "PIXEL ART" -> {
                 val block = if (subMode == "8-BIT") 12 else (3 + ((1f - strength) * 9f).toInt()).coerceIn(3, 12)
                 val levels = 5
-                for (by in 0 until height step block) for (bx in 0 until width step block) {
+                for (by in 0 until height step block) {
+                    currentCoroutineContext().ensureActive()
+                    for (bx in 0 until width step block) {
                     var sum = 0
                     var count = 0
                     for (y in by until min(by + block, height)) for (x in bx until min(bx + block, width)) {
@@ -178,8 +185,12 @@ object ImageProcessor {
                     }
                     val average = if (count == 0) 255 else sum / count
                     val quantized = ((average * levels / 256) * (255 / (levels - 1))).coerceIn(0, 255)
-                    for (y in by until min(by + block, height)) for (x in bx until min(bx + block, width)) {
-                        output[y * width + x] = opaqueGray(quantized)
+                    for (y in by until min(by + block, height)) {
+                        currentCoroutineContext().ensureActive()
+                        for (x in bx until min(bx + block, width)) {
+                            output[y * width + x] = opaqueGray(quantized)
+                        }
+                    }
                     }
                 }
             }
@@ -279,12 +290,11 @@ object ImageProcessor {
         return result
     }
 
-    private fun detectFaceMask(source: Bitmap): BooleanArray {
+    private suspend fun detectFaceMask(source: Bitmap): BooleanArray {
         val width = source.width
         val height = source.height
+        val context = currentCoroutineContext()
         return try {
-            // Allocate inside the guarded block: the allocation itself can fail
-            // on memory-constrained devices before ML Kit is even started.
             val mask = BooleanArray(width * height)
             val options = FaceDetectorOptions.Builder()
                 .setPerformanceMode(FaceDetectorOptions.PERFORMANCE_MODE_FAST)
@@ -293,22 +303,38 @@ object ImageProcessor {
                 .enableTracking()
                 .build()
             val detector = FaceDetection.getClient(options)
-            val faces = try {
-                Tasks.await(detector.process(InputImage.fromBitmap(source, 0)))
-            } finally {
-                detector.close()
+            val faces: List<Face> = suspendCancellableCoroutine { continuation ->
+                val task = detector.process(InputImage.fromBitmap(source, 0))
+                task.addOnCompleteListener { completed ->
+                    runCatching { detector.close() }
+                    if (!continuation.isActive) return@addOnCompleteListener
+                    if (completed.isSuccessful) {
+                        continuation.resume(completed.result ?: emptyList())
+                    } else {
+                        continuation.resumeWithException(
+                            completed.exception ?: IllegalStateException("Face detection failed")
+                        )
+                    }
+                }
+                continuation.invokeOnCancellation { runCatching { detector.close() } }
             }
             for (face in faces) {
+                context.ensureActive()
                 val bounds = face.boundingBox
                 val marginX = (bounds.width() * 0.16f).toInt()
                 val marginY = (bounds.height() * 0.18f).toInt()
                 val left = (bounds.left - marginX).coerceIn(0, width - 1)
                 val right = (bounds.right + marginX).coerceIn(0, width - 1)
                 val top = (bounds.top - marginY).coerceIn(0, height - 1)
-                val bottom = (bounds.bottom + marginY).toInt().coerceIn(0, height - 1)
-                for (y in top..bottom) for (x in left..right) mask[y * width + x] = true
+                val bottom = (bounds.bottom + marginY).coerceIn(0, height - 1)
+                for (y in top..bottom) {
+                    context.ensureActive()
+                    for (x in left..right) mask[y * width + x] = true
+                }
             }
             mask
+        } catch (cancelled: CancellationException) {
+            throw cancelled
         } catch (_: OutOfMemoryError) {
             BooleanArray(0)
         } catch (_: Exception) {
