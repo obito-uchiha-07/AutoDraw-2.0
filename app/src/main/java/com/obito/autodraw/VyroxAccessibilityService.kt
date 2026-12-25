@@ -117,7 +117,7 @@ object VyroxDrawingSession {
                 val width = if (isVectorPlan) input.readInt() else first
                 val height = input.readInt()
                 val savedMode = input.readUTF()
-                require(savedMode in setOf("OUTLINE", "COLOR", "SHADING", "BLACK & WHITE", "SKETCH", "COMIC", "PIXEL ART")) {
+                require(savedMode in setOf("OUTLINE", "COLOR", "SHADING", "BLACK & WHITE", "12-SHADE", "SKETCH", "COMIC", "PIXEL ART")) {
                     "Saved drawing mode is not supported"
                 }
                 val count = input.readInt()
@@ -185,7 +185,7 @@ object VyroxDrawingSession {
             status = "SELECT AN IMAGE FIRST"
             return false
         }
-        if (mode == "COLOR" && !ColorPalette.isLoaded) {
+        if (mode in setOf("COLOR", "12-SHADE") && !ColorPalette.isLoaded) {
             status = "LOAD EXACT 120-COLOUR PALETTE FIRST"
             return false
         }
@@ -298,7 +298,7 @@ object VyroxDrawingSession {
     // the first stroke, without deleting the drawing plan.
     fun backToPreviousColor() {
         val currentPlan = plan ?: return
-        if (mode != "COLOR" || !awaitingColor) return
+        if (mode !in setOf("COLOR", "12-SHADE") || !awaitingColor) return
         if (completed <= 0) {
             status = "ALREADY AT THE FIRST COLOUR"
             return
@@ -564,7 +564,7 @@ class VyroxAccessibilityService : AccessibilityService() {
         // Up to eight sequential (never overlapping) strokes share one Android
         // gesture dispatch. COLOR remains one-at-a-time for manual swatch changes.
         val remainingStrokes = (plan.strokes.size - VyroxDrawingSession.completed).coerceAtLeast(0)
-        val batchSize = if (VyroxDrawingSession.mode == "COLOR") 1 else minOf(8, remainingStrokes)
+        val batchSize = if (VyroxDrawingSession.mode in setOf("COLOR", "12-SHADE")) 1 else minOf(8, remainingStrokes)
         if (batchSize <= 0) {
             VyroxDrawingSession.stop()
             return
