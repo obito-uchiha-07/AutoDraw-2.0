@@ -476,11 +476,17 @@ fun VyroxDashboard() {
                     verticalArrangement = Arrangement.spacedBy(10.dp)
                 ) {
                     run {
-                            PanelCard("DRAWING WORKSPACE", "SELECT IMAGE · CHOOSE HOW IT SHOULD BE DRAWN") {
-                                if (previewImage != null) {
-                                    Image(previewImage, null,
-                                        Modifier.fillMaxWidth().height(170.dp).background(Color(0xFF080B13), RoundedCornerShape(4.dp)),
-                                        contentScale = ContentScale.Fit)
+                            PanelCard("DRAWING WORKSPACE", "EXACT STROKE-PLAN PREVIEW · SAME ROUTE USED ON THE TARGET CANVAS") {
+                                if (strokePlan != null) {
+                                    // Render the actual generated strokes, not merely the source
+                                    // bitmap. This is the same plan used by the live Drawing View
+                                    // and Android gesture executor.
+                                    VyroxStrokeCanvas(
+                                        plan = strokePlan,
+                                        completed = strokePlan?.strokes?.size ?: 0,
+                                        modifier = Modifier.fillMaxWidth().height(170.dp)
+                                            .border(1.dp, Cyan.copy(alpha = .45f), RoundedCornerShape(4.dp))
+                                    )
                                 } else {
                                     Box(Modifier.fillMaxWidth().height(132.dp).background(Color(0xAA080B13), RoundedCornerShape(4.dp))
                                         .border(1.dp, Cyan.copy(alpha = .35f), RoundedCornerShape(4.dp)),
