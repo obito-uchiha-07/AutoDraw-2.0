@@ -189,6 +189,10 @@ object VyroxDrawingSession {
             status = "ENABLE VYROX ACCESSIBILITY SERVICE"
             return false
         }
+        // Refresh from Android's focused application window at the moment
+        // START is pressed. Window-state events alone are not reliable in every
+        // game/single-activity drawing app, and our own overlay must be ignored.
+        connected.refreshForegroundPackage()
         val foreground = connected.foregroundPackage
         if (foreground == null || foreground == connected.packageName ||
             foreground.startsWith("com.android.") || foreground.startsWith("com.google.android.")) {
@@ -405,23 +409,42 @@ class VyroxAccessibilityService : AccessibilityService() {
         }
     }
 
-    override fun onAccessibilityEvent(event: AccessibilityEvent?) {
-        // Window-state changes identify the newly foreground activity. Ignore
-        // generic windows-changed events: our own floating/frame overlays also
-        // generate those and must not be mistaken for an app switch.
-        if (event?.eventType != AccessibilityEvent.TYPE_WINDOW_STATE_CHANGED) return
-        val pkg = event.packageName?.toString() ?: return
-        // VYROX's floating controller and Smart Frame are application-overlay
-        // windows owned by this package. Their window events must never replace
-        // the actual drawing app as the foreground target; otherwise tapping
-        // START makes start() reject its own overlay as the foreground app.
-        if (pkg == packageName || pkg.startsWith("com.android.systemui")) return
-        foregroundPackage = pkg
+    /**
+     * Resolve the focused application window rather than trusting overlay
+     * window events. This also handles drawing apps that do not emit a fresh
+     * TYPE_WINDOW_STATE_CHANGED event when their canvas/activity is resumed.
+     */
+    internal fun refreshForegroundPackage(fallbackPackage: String? = null) {
+        val focusedApp = runCatching {
+            windows.firstOrNull { window ->
+                window.type == android.view.accessibility.AccessibilityWindowInfo.TYPE_APPLICATION &&
+                    window.isFocused
+            }?.root?.packageName?.toString()
+        }.getOrNull()
+        val candidate = focusedApp ?: fallbackPackage
+        if (candidate.isNullOrBlank() || candidate == packageName ||
+            candidate.startsWith("com.android.systemui") ||
+            candidate.startsWith("com.android.") ||
+            candidate.startsWith("com.google.android.")) return
+        foregroundPackage = candidate
         val target = targetPackage
-        if (VyroxDrawingSession.running && target != null && pkg != target) {
+        if (VyroxDrawingSession.running && target != null && candidate != target) {
             VyroxDrawingSession.pause()
             VyroxDrawingSession.status = "TARGET APP CHANGED · PAUSED · RETURN TO DRAWING APP"
         }
+    }
+
+    override fun onAccessibilityEvent(event: AccessibilityEvent?) {
+        val type = event?.eventType ?: return
+        if (type != AccessibilityEvent.TYPE_WINDOW_STATE_CHANGED &&
+            type != AccessibilityEvent.TYPE_WINDOWS_CHANGED) return
+        // Never use the event package as fallback for our own floating/frame
+        // overlay. Resolve the focused TYPE_APPLICATION window instead.
+        val eventPackage = event.packageName?.toString()
+        val fallback = eventPackage?.takeIf {
+            it != packageName && !it.startsWith("com.android.systemui")
+        }
+        refreshForegroundPackage(fallback)
     }
 
     override fun onInterrupt() {
