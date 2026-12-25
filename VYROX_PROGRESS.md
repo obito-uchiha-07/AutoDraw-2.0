@@ -1,7 +1,7 @@
 # VYROX Development Audit
 
 Target branch: `vyrox-integrated-dashboard`
-Audited against the current `vyrox-integrated-dashboard` source. Latest verified build is tracked below; source changes made after that build remain pending CI until the next successful run.
+Audited against the current `vyrox-integrated-dashboard` source and successful Android CI build #307 (`51733487556`), including Point 10 safeguards and Drawing View.
 
 This section is the current source-of-truth status. Older checklist notes have been consolidated and superseded by this audit.
 
@@ -112,5 +112,5 @@ Point 13 is only complete after these checks are performed on the physical phone
 
 - [x] Build before the latest palette-sampler hardening: run `51729117441` succeeded; Debug APK artifact `AutoDraw-Debug-APK` uploaded.
 - [x] Final bundled-palette Android build succeeded before Live Mirror changes: run `51731178232` (run `51731137721` was cancelled and superseded).
-- [ ] Android build including the latest Point 10 memory/thermal safeguards is pending.
+- [x] Latest Android build including Drawing View and Point 10 memory/thermal safeguards succeeded: run `51733487556` (#307), commit `f1b5393f9bc060376540729ccebb268e117f6173dc548b0ba3b54f341a3f532b`; Debug APK artifact `AutoDraw-Debug-APK` uploaded.
 - APK build success confirms compilation and packaging only; it does not confirm physical-device drawing quality.
