@@ -152,8 +152,13 @@ class VyroxFloatingService : Service() {
         val screenW = resources.displayMetrics.widthPixels
         val screenH = resources.displayMetrics.heightPixels
         val w = width.coerceAtMost((screenW * 0.94f).toInt()).coerceAtLeast(dp(190))
-        val usableH = (screenH - dp(72)).coerceAtLeast(dp(140))
-        val h = height.coerceAtMost(usableH)
+        val usableH = (screenH - dp(48)).coerceAtLeast(dp(180))
+        view.measure(
+            View.MeasureSpec.makeMeasureSpec(w, View.MeasureSpec.EXACTLY),
+            View.MeasureSpec.makeMeasureSpec(usableH, View.MeasureSpec.AT_MOST)
+        )
+        val measuredH = view.measuredHeight.coerceAtLeast(dp(150))
+        val h = if (height <= 0) measuredH.coerceAtMost(usableH) else max(height.coerceAtMost(usableH), measuredH.coerceAtMost(usableH))
         val x = prefs.getInt("x", (screenW - w) / 2).coerceIn(0, max(0, screenW - w))
         val y = prefs.getInt("y", dp(180)).coerceIn(0, max(0, usableH - h))
         val lp = WindowManager.LayoutParams(
@@ -381,7 +386,13 @@ class VyroxFloatingService : Service() {
             paletteGrid.visibility = if (paletteGrid.visibility == View.VISIBLE) View.GONE else View.VISIBLE
             val lp = params
             if (lp != null) {
-                lp.height = if (paletteGrid.visibility == View.VISIBLE) dp(350) else dp(194)
+                val maxH = (resources.displayMetrics.heightPixels - dp(48)).coerceAtLeast(dp(180))
+                panel.measure(
+                    View.MeasureSpec.makeMeasureSpec(lp.width, View.MeasureSpec.EXACTLY),
+                    View.MeasureSpec.makeMeasureSpec(maxH, View.MeasureSpec.AT_MOST)
+                )
+                lp.height = panel.measuredHeight.coerceAtLeast(dp(150)).coerceAtMost(maxH)
+                lp.y = lp.y.coerceAtMost((resources.displayMetrics.heightPixels - lp.height).coerceAtLeast(0))
                 runCatching { wm.updateViewLayout(panel, lp) }
             }
         }
@@ -438,13 +449,12 @@ class VyroxFloatingService : Service() {
                     }
                     val lp = params
                     if (lp != null) {
-                        val desired = when {
-                            !VyroxDrawingSession.awaitingColor -> dp(194)
-                            paletteGrid.visibility == View.VISIBLE -> dp(350)
-                            else -> dp(194)
-                        }
-                        val screenHeight = (resources.displayMetrics.heightPixels - dp(72)).coerceAtLeast(dp(140))
-                        val safeHeight = desired.coerceAtMost(screenHeight)
+                        val screenHeight = (resources.displayMetrics.heightPixels - dp(48)).coerceAtLeast(dp(180))
+                        panel.measure(
+                            View.MeasureSpec.makeMeasureSpec(lp.width, View.MeasureSpec.EXACTLY),
+                            View.MeasureSpec.makeMeasureSpec(screenHeight, View.MeasureSpec.AT_MOST)
+                        )
+                        val safeHeight = panel.measuredHeight.coerceAtLeast(dp(150)).coerceAtMost(screenHeight)
                         if (lp.height != safeHeight) {
                             lp.height = safeHeight
                             lp.y = lp.y.coerceAtMost((screenHeight - safeHeight).coerceAtLeast(0))
@@ -486,7 +496,7 @@ class VyroxFloatingService : Service() {
 
         val screenW = resources.displayMetrics.widthPixels
         val w = prefs.getInt("panel_width", (screenW * 0.94f).toInt()).coerceIn(dp(190), (screenW * 0.94f).toInt())
-        val h = prefs.getInt("panel_height", dp(194)).coerceAtLeast(dp(150))
+        val h = -2 // Measure the expanded controller from its actual content.
         addOverlay(panel, w, h, header)
         header.setOnTouchListener { _, event ->
             val lp = params ?: return@setOnTouchListener false
