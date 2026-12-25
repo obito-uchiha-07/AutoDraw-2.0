@@ -112,6 +112,25 @@ object VyroxStrokePlanner {
         borderSamples.sort()
         val borderMedian = borderSamples.getOrElse(borderSamples.size / 2) { 255 }
         val darkBackground = borderMedian < 128
+        // RGB border medians identify the actual paper colour. Luminance-only
+        // filtering incorrectly erased pale yellows, cyan, pink and deep blues
+        // in COLOR mode even though they are valid palette swatches.
+        fun channelMedian(channel: (Int) -> Int): Int {
+            val values = ArrayList<Int>(borderSamples.size)
+            for (x in 0 until width step sampleStepX) {
+                values.add(channel(pixels[x]))
+                values.add(channel(pixels[(height - 1) * width + x]))
+            }
+            for (y in 0 until height step sampleStepY) {
+                values.add(channel(pixels[y * width]))
+                values.add(channel(pixels[y * width + width - 1]))
+            }
+            values.sort()
+            return values.getOrElse(values.size / 2) { 255 }
+        }
+        val backgroundR = channelMedian { android.graphics.Color.red(it) }
+        val backgroundG = channelMedian { android.graphics.Color.green(it) }
+        val backgroundB = channelMedian { android.graphics.Color.blue(it) }
 
         // Ordered halftone thresholds preserve light and mid-tone detail in
         // continuous-tone styles. A single fixed cutoff discarded every
@@ -125,7 +144,15 @@ object VyroxStrokePlanner {
         fun isDrawable(color: Int, x: Int, y: Int): Boolean {
             if (android.graphics.Color.alpha(color) < 128) return false
             val lum = luminance(color)
-            if (colorMode) return if (darkBackground) lum > 18 else lum < 250
+            if (colorMode) {
+                val dr = android.graphics.Color.red(color) - backgroundR
+                val dg = android.graphics.Color.green(color) - backgroundG
+                val db = android.graphics.Color.blue(color) - backgroundB
+                // Keep every visible palette hue, including near-white pastels
+                // and deep dark shades. Only suppress pixels matching the
+                // sampled canvas/background colour.
+                return dr * dr + dg * dg + db * db > 10 * 10
+            }
             if (twelveShadeMode) {
                 // Preserve tonal texture; draw it with grayscale pen strokes.
                 return if (darkBackground) lum > 8 else lum < 248
