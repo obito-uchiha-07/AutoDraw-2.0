@@ -1,7 +1,7 @@
 # VYROX Development Audit
 
 Target branch: `vyrox-integrated-dashboard`
-Audited against source head: `7bd07dcdd0ec754cbb483ed55a19a3a35af5a22f6d76b1ea14a08b91e7633da2`
+Audited against source changes through `95946cd84843bb6dfdc21412cc1dda170a1e100b6f66fd8b56959388557fc1fd` (progress-document commit/build follows).
 
 This section is the current source-of-truth status. Older checklist notes have been consolidated and superseded by this audit.
 
@@ -14,11 +14,14 @@ This section is the current source-of-truth status. Older checklist notes have b
    - 20-stroke gesture batches on normal conditions, reduced adaptively for thermal/battery constraints; COLOR dispatches one stroke at a time.
    - Device-only checks for zero-gap coverage, target-app line continuity, brush-width calibration and curve appearance are all tracked exclusively in Point 13. Current paths are polylines, not Bezier curves.
 
-2. **Image processing — source implemented**
+2. **Image processing — source implementation complete; build verification pending**
    - Seven image modes, device-memory-aware working resolution, modern-format ImageDecoder fallback, EXIF orientation, mirror transforms, serialized processing and bitmap cleanup.
-   - Added a hard safe pixel-budget guard to every mode, including COLOR, plus coroutine cancellation checkpoints during expensive row-based denoise/edge passes, background flood-fill, COLOR lookup-table construction and per-pixel palette mapping, so changing images can stop stale CPU work sooner.
+   - Hard safe pixel-budget guard applies to every mode, including COLOR.
+   - Added cancellation checkpoints to source-pixel conversion, mode output loops, denoise/edge passes, contrast mapping, background flood-fill and COLOR palette lookup/mapping.
+   - Face detection now suspends on the ML Kit task instead of blocking the processing coroutine; cancellation closes the detector and returns control without waiting for a synchronous Tasks.await().
+   - Pixel-art block traversal also checks cancellation between rows.
    - Decode retries progressively reduce working resolution after allocation failures.
-   - Device-only checks for processing speed, memory use and image quality are tracked exclusively in Point 13. Latest branch build is confirmed below.
+   - Device-only speed, memory and image-quality checks remain exclusively in Point 13.
 
 3. **Seven drawing modes — source implemented**
    - OUTLINE, COLOR, SHADING, BLACK & WHITE, SKETCH, COMIC and PIXEL ART each have a dedicated processing branch.
@@ -26,19 +29,19 @@ This section is the current source-of-truth status. Older checklist notes have b
    - Presets: OUTLINE (FULL/OUTER/INNER), COLOR (120-SHADE PALETTE), SHADING (SOFT/DETAILED), BLACK & WHITE (PURE B&W/GRAYSCALE), SKETCH (CLEAN/ROUGH), COMIC (CLASSIC/MANGA), PIXEL ART (16-BIT/8-BIT).
    - Device-only output checks for every mode are tracked exclusively in Point 13.
 
-4. **120-colour palette — source workflow implemented**
-   - Preserves the exact 120-slot palette (black plus 119 sampled colour cells) from the supplied palette image and stores the RGB values locally; COLOR mode remains gated until the palette is loaded.
-   - Floating controller prompts one required colour at a time with its swatch, slot number, readable colour-family name, HEX value and a visible cyan guide-line beside the swatch.
-   - Shows the matching palette grid/highlight and explicitly tells the user to manually select the same swatch in the target drawing app, then press CONTINUE DRAWING. Retry/Skip Colour remain available.
-   - VYROX does not claim to change another app's brush colour automatically. Device-only sampling, matching and final colour accuracy checks are tracked exclusively in Point 13.
+4. **120-colour palette — Partial; original palette calibration required**
+   - Preserves 120 slots (black plus 119 colour cells), local RGB storage, COLOR-mode gating, per-colour prompts, swatch/slot/name/HEX guidance, cyan guide line, manual target-app selection, Retry and Skip.
+   - Sampling now averages a small patch around each cell centre to reduce single-pixel JPEG/anti-aliasing errors.
+   - The source still assumes the supplied artwork's grayscale-strip position and 12×10 colour-grid geometry. The original palette image is not present in the current project files, so exact row/column alignment and all 120 sampled HEX values cannot honestly be certified or recalibrated yet.
+   - VYROX does not claim to change another app's brush colour automatically. Device colour accuracy remains a Point 13 check.
 
-5. **Accessibility drawing executor — source implemented and hardened**
+5. **Accessibility drawing executor — source implementation complete; latest build pending**
    - Android AccessibilityService gesture dispatch, sequential strokes, pause/resume, target-app foreground guard and checkpoint recovery.
-   - Foreground tracking now reacts only to window-state changes, so VYROX floating/frame overlay window changes are not mistaken for target-app switches; switching into VYROX itself updates foreground state and pauses an active target-app session.
-   - Gesture dispatch exceptions are handled as rejected dispatches and preserve the last confirmed checkpoint instead of crashing the service.
-   - Saved-plan restore now rejects oversized/corrupt files (64 MiB cap) and impossible polyline sizes (planner maximum 10 points per stroke) before allocating large arrays.
+   - Foreground tracking reacts only to window-state changes, so VYROX overlay changes are not mistaken for target-app switches; switching into VYROX pauses the active target-app session.
+   - Gesture dispatch exceptions/rejections and cancellation preserve the last confirmed checkpoint for safe retry.
+   - Saved-plan restore rejects oversized/corrupt files (64 MiB cap), unsupported drawing modes, impossible dimensions/pixel budgets, invalid normalized coordinates, excessive polyline sizes and unexpected trailing data.
    - User must enable Accessibility and overlay permissions on Android 11+.
-   - Device-only gesture acceptance and target-app behaviour checks are tracked exclusively in Point 13.
+   - Device-only gesture acceptance and target-app behaviour checks remain exclusively in Point 13.
 
 6. **Smart Drawing Frame — source implemented**
    - Transparent draggable/resizable frame, saved bounds and coordinate mapping; frame is hidden during gesture execution to avoid intercepting touches.
@@ -86,6 +89,7 @@ Point 13 is only complete after these checks are performed on the physical phone
 
 ## Remaining development work (not phone checks)
 
+- [ ] Calibrate the 120-colour palette sampler against the user's original palette artwork. Current code uses a 12×10 grid and a grayscale-strip location assumption; original artwork is required to verify or correct those coordinates.
 - [ ] Implement screenshot-based uncovered-area detection and correction; this is not implemented yet.
 - [ ] If desired, integrate a bundled offline learned enhancement model. Current enhancement is deterministic image processing, not generative/learned AI.
 
@@ -93,8 +97,6 @@ Point 13 is only complete after these checks are performed on the physical phone
 
 ## Build status
 
-- [x] GitHub Actions Debug APK build succeeded for latest branch head `7bd07dcdd0ec754cbb483ed55a19a3a35af5a22f6d76b1ea14a08b91e7633da2`.
-- [x] `AutoDraw-Debug-APK` artifact was uploaded successfully (35.6 MB).
-- Latest artifact run: https://github.com/obito-uchiha-07/AutoDraw-2.0/actions/runs/51723848769
-- Artifact download page: https://github.com/obito-uchiha-07/AutoDraw-2.0/actions/runs/51723848769
+- [ ] Build the latest post-audit source head after Points 2, 4 and 5 updates.
+- The earlier run `51727468446` succeeded for commit `df50255e25ce566e92fbbee515bc3d0503ce01684551fe3fca12eb991867915b`, before the current cancellation, sampling and restore-validation updates.
 - APK build success confirms compilation and packaging only; it does not confirm physical-device drawing quality.
