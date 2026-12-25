@@ -581,9 +581,22 @@ fun VyroxDashboard() {
                                     plan = strokePlan, completedStrokes = completedStrokes, drawingActive = drawingActive,
                                     paused = drawingPaused, events = emptyList(), sessionActive = imageUri != null || strokePlan != null,
                                     currentMode = mode, currentSubMode = subMode, processing = processing, sessionMessage = sessionMessage,
-                                    onStart = { if (strokePlan != null) { drawingActive = true; drawingPaused = false } },
-                                    onPauseResume = { drawingPaused = !drawingPaused },
-                                    onStop = { drawingActive = false; drawingPaused = false }
+                                    // Drawing execution is controlled by the floating overlay
+                                    // while a target drawing app is foregrounded. Never fake
+                                    // progress locally from this preview panel.
+                                    onStart = {
+                                        VyroxDrawingSession.start()
+                                        sessionMessage = VyroxDrawingSession.status
+                                    },
+                                    onPauseResume = {
+                                        if (VyroxDrawingSession.running && !VyroxDrawingSession.paused) VyroxDrawingSession.pause()
+                                        else VyroxDrawingSession.resume()
+                                        sessionMessage = VyroxDrawingSession.status
+                                    },
+                                    onStop = {
+                                        VyroxDrawingSession.stop()
+                                        sessionMessage = VyroxDrawingSession.status
+                                    }
                                 )
                             }
                             PanelCard("SCREENSHOT GAP CHECK", "IMPORT A CROPPED TARGET-CANVAS SCREENSHOT · RED MARKS SHOW POSSIBLE GAPS") {
