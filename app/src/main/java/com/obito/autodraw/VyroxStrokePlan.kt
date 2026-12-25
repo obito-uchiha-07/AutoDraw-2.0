@@ -51,13 +51,13 @@ data class VyroxStrokePlan(
  * edge, producing continuous left/right, up/down and turning paths rather
  * than restarting isolated diagonal/tile sweeps.
  *
- * Collinear points are removed: only stroke starts, turns and ends are stored.
+ * Collinear points are removed: only stroke starts, turns and ends are stored.\n * Strokes span up to 64 source pixels so they remain long enough to be\n * recognised as drawing movement after fitting the image into a phone frame.
  */
 object VyroxStrokePlanner {
     private const val MAX_PLAN_WIDTH = 512
     private const val MAX_PLAN_HEIGHT = 768
     private const val MAX_PLAN_PIXELS = 160_000
-    private const val MAX_PIXELS_PER_STROKE = 10
+    private const val MAX_PIXELS_PER_STROKE = 64
     private const val COLOR_TOLERANCE_SQUARED = 22 * 22 * 3
 
     fun build(bitmap: Bitmap, preserveExactColors: Boolean = false): VyroxStrokePlan {
@@ -133,7 +133,7 @@ object VyroxStrokePlanner {
                     path
                 )
             )
-            points = ArrayList(12)
+            points = ArrayList(128)
             count = 0
             red = 0
             green = 0
