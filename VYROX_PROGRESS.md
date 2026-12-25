@@ -21,7 +21,9 @@ This section is the current source-of-truth status. Older checklist notes have b
    - Device-only checks for processing speed, memory use and image quality are tracked exclusively in Point 13. Latest branch build is confirmed below.
 
 3. **Seven drawing modes — source implemented**
-   - OUTLINE, COLOR, SHADING, BLACK & WHITE, SKETCH, COMIC and PIXEL ART with mode-specific style choices.
+   - OUTLINE, COLOR, SHADING, BLACK & WHITE, SKETCH, COMIC and PIXEL ART each have a dedicated processing branch.
+   - Added visible mode-specific STYLE PRESET chips to the dashboard; preset changes invalidate the old plan and trigger fresh processing rather than silently retaining a stale preview.
+   - Presets: OUTLINE (FULL/OUTER/INNER), COLOR (120-SHADE PALETTE), SHADING (SOFT/DETAILED), BLACK & WHITE (PURE B&W/GRAYSCALE), SKETCH (CLEAN/ROUGH), COMIC (CLASSIC/MANGA), PIXEL ART (16-BIT/8-BIT).
    - Device-only output checks for every mode are tracked exclusively in Point 13.
 
 4. **120-colour palette — loader and workflow implemented**
