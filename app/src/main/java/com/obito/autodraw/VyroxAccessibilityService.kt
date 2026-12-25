@@ -75,7 +75,7 @@ object VyroxDrawingSession {
         val temp = File(context.filesDir, "vyrox-stroke-plan.tmp")
         runCatching {
             DataOutputStream(BufferedOutputStream(FileOutputStream(temp))).use { out ->
-                out.writeInt(0x5659525A) // VYR3 long-stroke plan format marker
+                out.writeInt(0x5659525B) // VYR4 pixel-row-run plan format marker
                 out.writeInt(current.width)
                 out.writeInt(current.height)
                 out.writeUTF(mode)
@@ -107,10 +107,13 @@ object VyroxDrawingSession {
         return runCatching {
             DataInputStream(BufferedInputStream(FileInputStream(file))).use { input ->
                 val first = input.readInt()
-                // VYR2 and VYR3 both store polyline paths. VYR3 allows up to
-                // 64 source pixels per stroke; VYR2 is the older 10-pixel format.
-                val isPathPlan = first == 0x56595259 || first == 0x5659525A
-                val isVectorPlan = isPathPlan || first == 0x56595258
+                // Only restore VYR4 plans. Older VYR2/VYR3 files contain the
+                // superseded Sobel/serpentine route and must be regenerated.
+                require(first == 0x5659525B) {
+                    "Saved route uses an older planner; regenerate the drawing plan"
+                }
+                val isPathPlan = true
+                val isVectorPlan = true
                 val width = if (isVectorPlan) input.readInt() else first
                 val height = input.readInt()
                 val savedMode = input.readUTF()
@@ -133,9 +136,8 @@ object VyroxDrawingSession {
                     }
                     val pathPoints = if (isPathPlan) {
                         val pointCount = input.readInt()
-                        // VYR3 stores longer polylines (up to 64 source pixels);
-                        // VYR2 retains its original 10-point bound.
-                        val maxPoints = if (first == 0x5659525A) 64 else 10
+                        // VYR4 retains the existing path field for file-layout compatibility.
+                        val maxPoints = 64
                         require(pointCount in 0..maxPoints)
                         FloatArray(pointCount * 2) { input.readFloat() }.also { points ->
                             require(points.all { it.isFinite() && it in 0f..1f }) {
