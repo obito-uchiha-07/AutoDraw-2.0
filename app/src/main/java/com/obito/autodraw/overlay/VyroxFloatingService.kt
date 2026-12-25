@@ -197,6 +197,10 @@ class VyroxFloatingService : Service() {
             gravity = Gravity.CENTER
         }
         val stats = label(progressText(), 10f)
+        val statusLine = label(VyroxDrawingSession.status, 8.5f).apply {
+            maxLines = 2
+            setTextColor(Color.WHITE)
+        }
         val toggle = controlButton(
             if (VyroxDrawingSession.running && !VyroxDrawingSession.paused) "PAUSE" else if (VyroxDrawingSession.completed > 0) "RESUME" else "START"
         )
@@ -217,10 +221,6 @@ class VyroxFloatingService : Service() {
         controls.addView(toggle, LinearLayout.LayoutParams(-1, dp(46)))
         panel.addView(controls, LinearLayout.LayoutParams(-1, dp(52)))
         panel.addView(stats, LinearLayout.LayoutParams(-1, dp(24)))
-        val statusLine = label(VyroxDrawingSession.status, 8.5f).apply {
-            maxLines = 2
-            setTextColor(Color.WHITE)
-        }
         panel.addView(statusLine, LinearLayout.LayoutParams(-1, dp(30)))
 
         // Colour-only manual palette prompt. The target app's own swatch must
