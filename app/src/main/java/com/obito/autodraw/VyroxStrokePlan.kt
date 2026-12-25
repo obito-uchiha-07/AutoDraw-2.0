@@ -123,31 +123,39 @@ object VyroxStrokePlanner {
         )
         fun isDrawable(color: Int, x: Int, y: Int): Boolean {
             if (android.graphics.Color.alpha(color) < 128) return false
-            if (colorMode) {
-                // Exclude the canvas paper/background according to the border
-                // polarity. The previous white-only rule treated a dark source
-                // background as a huge black drawing region in COLOR mode.
-                val lum = luminance(color)
-                return if (darkBackground) lum > 18
-                else android.graphics.Color.red(color) < 250 ||
-                    android.graphics.Color.green(color) < 250 ||
-                    android.graphics.Color.blue(color) < 250
-            }
             val lum = luminance(color)
-            val continuousTone = mode in setOf("SHADING", "SKETCH", "COMIC", "PIXEL ART")
-            if (continuousTone) {
-                // Darker pixels occupy more of the ordered matrix; lighter
-                // pixels still contribute sparse marks instead of vanishing.
-                val thresholdAtPixel = bayer4[(y and 3) * 4 + (x and 3)]
-                return if (darkBackground) lum > 255 - thresholdAtPixel
-                else lum < thresholdAtPixel
+            if (colorMode) return if (darkBackground) lum > 18 else lum < 250
+            if (mode == "BLACK & WHITE" || mode == "SHADING" ||
+                mode == "SKETCH" || mode == "COMIC") {
+                // Preserve tonal texture; draw it with grayscale pen strokes.
+                return if (darkBackground) lum > 8 else lum < 248
             }
-            // Binary modes retain their deliberate threshold behaviour.
+            if (mode == "PIXEL ART") {
+                val thresholdAtPixel = bayer4[(y and 3) * 4 + (x and 3)]
+                return if (darkBackground) lum > 255 - thresholdAtPixel else lum < thresholdAtPixel
+            }
             return if (darkBackground) lum > threshold else lum < threshold
         }
 
-        fun routeColor(color: Int): Int =
-            if (colorMode) color else android.graphics.Color.BLACK
+        fun routeColor(color: Int): Int {
+            if (colorMode) return color
+            if (mode == "BLACK & WHITE" || mode == "SHADING" ||
+                mode == "SKETCH" || mode == "COMIC") {
+                val lum = luminance(color)
+                var best = ColorPalette.swatchAt(0) ?: android.graphics.Color.BLACK
+                var bestDistance = Int.MAX_VALUE
+                for (slot in 0 until 12) {
+                    val candidate = ColorPalette.swatchAt(slot) ?: continue
+                    val distance = kotlin.math.abs(luminance(candidate) - lum)
+                    if (distance < bestDistance) {
+                        bestDistance = distance
+                        best = candidate
+                    }
+                }
+                return best
+            }
+            return android.graphics.Color.BLACK
+        }
 
         data class Run(val left: Int, val right: Int, val color: Int)
         val rows = ArrayList<MutableList<Run>>(height)
@@ -245,6 +253,25 @@ object VyroxStrokePlanner {
                 (ColorPalette.swatchAt(index) ?: 0) to index
             }
             strokes.sortBy { paletteOrder[it.color] ?: Int.MAX_VALUE }
+        } else {
+            // Centre-out block ordering prevents every job starting at the
+            // upper-left corner; nearby image regions are visited in chunks.
+            val blockSize = 32f
+            val centerX = width / 2f
+            val centerY = height / 2f
+            strokes.sortWith(compareBy<VyroxStroke> {
+                val sx = it.x1 * width
+                val sy = it.y * height
+                val bx = kotlin.math.floor(sx / blockSize) * blockSize + blockSize / 2f
+                val by = kotlin.math.floor(sy / blockSize) * blockSize + blockSize / 2f
+                val dx = bx - centerX
+                val dy = by - centerY
+                dx * dx + dy * dy
+            }.thenBy {
+                val sx = (it.x1 * width).toInt()
+                val sy = (it.y * height).toInt()
+                ((sx * 73856093) xor (sy * 19349663)) and 0x7fffffff
+            })
         }
 
         return VyroxStrokePlan(width, height, strokes)
