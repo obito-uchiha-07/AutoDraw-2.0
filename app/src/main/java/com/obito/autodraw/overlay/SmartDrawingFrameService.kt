@@ -69,7 +69,7 @@ class SmartDrawingFrameService : Service() {
             if (android.os.Build.VERSION.SDK_INT >= 26) WindowManager.LayoutParams.TYPE_APPLICATION_OVERLAY else WindowManager.LayoutParams.TYPE_PHONE,
             WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE or WindowManager.LayoutParams.FLAG_NOT_TOUCHABLE or WindowManager.LayoutParams.FLAG_LAYOUT_IN_SCREEN,
             PixelFormat.TRANSLUCENT
-        ).apply { gravity = Gravity.TOP or Gravity.START; this.x = x; this.y = y }
+        ).apply { gravity = Gravity.TOP or Gravity.START; this.x = x; this.y = y; alpha = 0.35f }
         val view = FrameView()
         params = lp
         frame = view
