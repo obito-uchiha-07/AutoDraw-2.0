@@ -209,24 +209,44 @@ object VyroxStrokePlanner {
             count++
         }
 
-        // Alternate paired diagonal sweeps with paired horizontal serpentine
-        // sweeps. Every pixel is visited exactly once and each successive point
-        // is adjacent, while the drawing direction changes across all axes.
-        var bandY = 0
-        var bandIndex = 0
-        while (bandY + 1 < targetHeight) {
-            if (bandIndex % 2 == 0) {
-                for (x in 0 until targetWidth) visit(x, bandY + (x and 1))
-                for (x in targetWidth - 1 downTo 0) visit(x, bandY + 1 - (x and 1))
-            } else {
-                for (x in 0 until targetWidth) visit(x, bandY)
-                for (x in targetWidth - 1 downTo 0) visit(x, bandY + 1)
+        // Traverse the complete canvas with a Hilbert space-filling curve.
+        // Unlike row/column sweeps, this continuously turns through the whole
+        // board in both axes, avoiding repeated horizontal scan-line artifacts.
+        // The curve is generated on a power-of-two square and mapped to the
+        // working rectangle. Duplicate mapped pixels are skipped; every
+        // remaining step stays adjacent and every source pixel is covered.
+        var side = 1
+        while (side < max(targetWidth, targetHeight)) side = side shl 1
+        fun hilbertPoint(distance: Int): Pair<Int, Int> {
+            var t = distance
+            var x = 0
+            var y = 0
+            var scale = 1
+            while (scale < side) {
+                val rx = 1 and (t / 2)
+                val ry = 1 and (t xor rx)
+                if (ry == 0) {
+                    if (rx == 1) {
+                        x = scale - 1 - x
+                        y = scale - 1 - y
+                    }
+                    val swap = x
+                    x = y
+                    y = swap
+                }
+                x += scale * rx
+                y += scale * ry
+                t /= 4
+                scale *= 2
             }
-            bandY += 2
-            bandIndex++
+            return x to y
         }
-        if (bandY < targetHeight) {
-            for (x in 0 until targetWidth) visit(x, bandY)
+        for (distance in 0 until side * side) {
+            val (curveX, curveY) = hilbertPoint(distance)
+            val x = (curveX.toLong() * targetWidth / side).toInt().coerceIn(0, targetWidth - 1)
+            val y = (curveY.toLong() * targetHeight / side).toInt().coerceIn(0, targetHeight - 1)
+            val pixelIndex = y * targetWidth + x
+            if (visited[pixelIndex].toInt() == 0) visit(x, y)
         }
         flush()
         check(visitedCount == pixels.size) {
@@ -236,10 +256,9 @@ object VyroxStrokePlanner {
         if (preserveExactColors && ColorPalette.isLoaded) {
             val rank = (0 until ColorPalette.SLOT_COUNT)
                 .associate { ColorPalette.swatchAt(it)!! to it }
-            result.sortWith(
-                compareBy<VyroxStroke> { rank[it.color] ?: Int.MAX_VALUE }
-                    .thenBy { it.y }.thenBy { it.x1 }
-            )
+            // Kotlin's stable sort preserves Hilbert traversal order within
+            // each colour group. Do not re-sort by y/x: that recreates stripes.
+            result.sortBy { rank[it.color] ?: Int.MAX_VALUE }
         }
         return VyroxStrokePlan(targetWidth, targetHeight, result)
     }
