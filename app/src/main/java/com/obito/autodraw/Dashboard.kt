@@ -241,6 +241,10 @@ fun VyroxDashboard() {
         paletteUri = uri
     }
 
+    val gapScreenshotPicker = rememberLauncherForActivityResult(ActivityResultContracts.GetContent()) { uri ->
+        gapScreenshotUri = uri
+    }
+
     LaunchedEffect(Unit) {
         while (true) { accessibilityEnabled = isVyroxAccessibilityEnabled(context); delay(1500) }
     }
