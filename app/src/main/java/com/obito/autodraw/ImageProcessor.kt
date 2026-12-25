@@ -54,15 +54,18 @@ object ImageProcessor {
         }
     }
     suspend fun process(source: Bitmap, mode: String, detail: Float, subMode: String = "FULL"): Bitmap {
-        if (mode == "COLOR") {
-            require(ColorPalette.isLoaded) { "Load the original 120-colour palette before COLOR mode" }
-            return ColorPalette.applyIfLoaded(source)
-        }
-
+        // Apply the same memory budget and cancellation contract to every mode,
+        // including COLOR. Previously COLOR returned before reaching this guard.
         val width = source.width
         val height = source.height
-        require(width > 0 && height > 0 && width.toLong() * height.toLong() <= 1_100_000L) { "Image exceeds the safe processing budget" }
+        require(width > 0 && height > 0 && width.toLong() * height.toLong() <= 1_100_000L) {
+            "Image exceeds the safe processing budget"
+        }
         currentCoroutineContext().ensureActive()
+        if (mode == "COLOR") {
+            require(ColorPalette.isLoaded) { "Load the original 120-colour palette before COLOR mode" }
+            return ColorPalette.applyIfLoadedCancellable(source)
+        }
         val input = IntArray(width * height)
         source.getPixels(input, 0, width, 0, 0, width, height)
         val gray = IntArray(input.size) { i ->
