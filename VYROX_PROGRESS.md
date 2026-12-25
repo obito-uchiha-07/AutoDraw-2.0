@@ -29,11 +29,12 @@ This section is the current source-of-truth status. Older checklist notes have b
    - Presets: OUTLINE (FULL/OUTER/INNER), COLOR (120-SHADE PALETTE), SHADING (SOFT/DETAILED), BLACK & WHITE (PURE B&W/GRAYSCALE), SKETCH (CLEAN/ROUGH), COMIC (CLASSIC/MANGA), PIXEL ART (16-BIT/8-BIT).
    - Device-only output checks for every mode are tracked exclusively in Point 13.
 
-4. **120-colour palette — Partial; original palette calibration required**
+4. **120-colour palette — 80% complete; original palette calibration remains**
    - Preserves 120 slots (black plus 119 colour cells), local RGB storage, COLOR-mode gating, per-colour prompts, swatch/slot/name/HEX guidance, cyan guide line, manual target-app selection, Retry and Skip.
    - Sampling now uses a per-channel median from a small cell-centre patch, composites transparent pixels over white, and rejects undersized thumbnails. This reduces border/JPEG/anti-aliasing contamination.
    - The separate black slot accepts only a near-black sample and is normalized to exact #000000; it no longer rejects harmless JPEG noise.
-   - The source still assumes the supplied artwork's grayscale-strip position and 12×10 colour-grid geometry. The original palette image is not present in the current project files, so exact row/column alignment and all 120 sampled HEX values cannot honestly be certified or recalibrated yet.
+   - Dashboard now shows an explicit 120/120 loaded state, displays the first black swatch and HEX, and always allows replacing/reloading the source palette (not only the first load).
+   - Remaining 20%: validate the grayscale-strip position and 12×10 grid geometry against the user's original artwork, then certify all 120 sampled HEX values. The original palette image is not present in the current project files, so this final calibration cannot honestly be claimed yet.
    - VYROX does not claim to change another app's brush colour automatically. Device colour accuracy remains a Point 13 check.
 
 5. **Accessibility drawing executor — source implementation and CI build verified**
@@ -66,7 +67,7 @@ This section is the current source-of-truth status. Older checklist notes have b
     - Memory-aware image sizing, serialized image pipeline, bitmap cleanup, adaptive gesture batch size, bounded stroke geometry and persisted checkpoints.
     - Device-only long-session stability, thermal, frame-rate and memory checks are tracked exclusively in Point 13.
 
-## Point 13 — complete physical-phone verification (reserved; do not count as source-code completion)
+## Point 13 — complete physical-phone verification (100% remaining; reserved; do not count as source-code completion)
 
 All real-device checks are grouped here so the earlier development points can be worked on independently. Run on Android 11 or newer using the user's actual target drawing app and palette:
 
@@ -90,14 +91,14 @@ Point 13 is only complete after these checks are performed on the physical phone
 
 ## Remaining development work (not phone checks)
 
-- [ ] Calibrate the 120-colour palette sampler against the user's original palette artwork. Current code uses a 12×10 grid and a grayscale-strip location assumption; original artwork is required to verify or correct those coordinates.
-- [ ] Implement screenshot-based uncovered-area detection and correction; this is not implemented yet.
-- [ ] If desired, integrate a bundled offline learned enhancement model. Current enhancement is deterministic image processing, not generative/learned AI.
+- [ ] (Point 4 · 20% remaining) Calibrate the 120-colour palette sampler against the user's original palette artwork. Current code uses a 12×10 grid and a grayscale-strip location assumption; original artwork is required to verify or correct those coordinates.
+- [ ] (Point 11 · 100% remaining) Implement screenshot-based uncovered-area detection and correction; this is not implemented yet.
+- [ ] (Point 12 · 100% remaining; optional) If desired, integrate a bundled offline learned enhancement model. Current enhancement is deterministic image processing, not generative/learned AI.
 
 **Tracking rule:** Every physical-phone test, visual-quality check, performance benchmark, permission/OEM compatibility check and real-target-app verification for every development point belongs only in Point 13. Do not add device verification checkboxes to Points 1–10. Close Point 13 only after the full phone run and fixes are complete.
 
 ## Build status
 
 - [x] Build before the latest palette-sampler hardening: run `51729117441` succeeded; Debug APK artifact `AutoDraw-Debug-APK` uploaded.
-- [ ] Rebuild after the palette-sampler hardening commit; latest run `51729815195` is queued.
+- [ ] Build after the palette UI update; run `51730642613` is queued.
 - APK build success confirms compilation and packaging only; it does not confirm physical-device drawing quality.
