@@ -112,8 +112,12 @@ object VyroxDrawingSession {
                 val width = if (isVectorPlan) input.readInt() else first
                 val height = input.readInt()
                 val savedMode = input.readUTF()
+                require(savedMode in setOf("OUTLINE", "COLOR", "SHADING", "BLACK & WHITE", "SKETCH", "COMIC", "PIXEL ART")) {
+                    "Saved drawing mode is not supported"
+                }
                 val count = input.readInt()
-                require(width in 1..4096 && height in 1..4096 && count in 1..450000)
+                require(width in 1..4096 && height in 1..4096 &&
+                    width.toLong() * height.toLong() <= 1_100_000L && count in 1..450000)
                 val strokes = ArrayList<VyroxStroke>(count)
                 repeat(count) {
                     val x1 = input.readFloat()
@@ -138,6 +142,7 @@ object VyroxDrawingSession {
                     } else floatArrayOf()
                     strokes.add(VyroxStroke(x1, y1, x2, color, y2, pathPoints))
                 }
+                require(input.read() == -1) { "Saved drawing plan contains unexpected trailing data" }
                 plan = VyroxStrokePlan(width, height, strokes)
                 mode = savedMode
                 val prefs = context.getSharedPreferences("vyrox_session", Context.MODE_PRIVATE)
