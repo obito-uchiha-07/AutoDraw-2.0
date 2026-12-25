@@ -43,6 +43,14 @@ jobs:
         with:
           gradle-version: '8.11.1'
 
+      # Keep the same debug signing key between ephemeral GitHub runners.
+      # Without this cache, every APK gets a new certificate and Android refuses in-place updates.
+      - name: Restore persistent debug signing key
+        uses: actions/cache@v4
+        with:
+          path: ~/.android/debug.keystore
+          key: autodraw-debug-signing-v1
+
       - name: Build Debug APK
         run: gradle assembleDebug
 
