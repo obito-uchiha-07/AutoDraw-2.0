@@ -63,13 +63,15 @@ object VyroxStrokePlanner {
 
     fun build(bitmap: Bitmap, preserveExactColors: Boolean = false): VyroxStrokePlan {
         require(bitmap.width > 0 && bitmap.height > 0) { "Image is empty" }
-        val targetHeight = max(1, (bitmap.height.toFloat() * TARGET_WIDTH / bitmap.width)
-            .toInt().coerceAtMost(MAX_HEIGHT))
+        val fitScale = minOf(TARGET_WIDTH.toFloat() / bitmap.width, MAX_HEIGHT.toFloat() / bitmap.height)
+        val targetWidth = max(1, (bitmap.width * fitScale).toInt())
+        val targetHeight = max(1, (bitmap.height * fitScale).toInt())
+        // Fit within the detail budget without stretching portrait or landscape images.
         // Nearest-neighbour scaling is essential for COLOR: filtered scaling
         // invents blended RGB values that are not members of the exact 120 swatches.
-        val scaled = Bitmap.createScaledBitmap(bitmap, TARGET_WIDTH, targetHeight, !preserveExactColors)
-        val pixels = IntArray(TARGET_WIDTH * targetHeight)
-        scaled.getPixels(pixels, 0, TARGET_WIDTH, 0, 0, TARGET_WIDTH, targetHeight)
+        val scaled = Bitmap.createScaledBitmap(bitmap, targetWidth, targetHeight, !preserveExactColors)
+        val pixels = IntArray(targetWidth * targetHeight)
+        scaled.getPixels(pixels, 0, targetWidth, 0, 0, targetWidth, targetHeight)
         if (scaled !== bitmap) scaled.recycle()
 
         val result = ArrayList<VyroxStroke>()
@@ -113,9 +115,9 @@ object VyroxStrokePlanner {
                 val endY = if (horizontal) fixed else endPosition
                 result.add(
                     VyroxStroke(
-                        startX.toFloat() / TARGET_WIDTH,
+                        startX.toFloat() / targetWidth,
                         startY.toFloat() / targetHeight,
-                        endX.toFloat() / TARGET_WIDTH,
+                        endX.toFloat() / targetWidth,
                         outputColor,
                         endY.toFloat() / targetHeight
                     )
@@ -125,7 +127,7 @@ object VyroxStrokePlanner {
             while (if (step > 0) position <= to else position >= to) {
                 val px = if (horizontal) position else fixed
                 val py = if (horizontal) fixed else position
-                val color = pixels[py * TARGET_WIDTH + px]
+                val color = pixels[py * targetWidth + px]
                 val key = colorKey(color)
                 if (count > 0 && key != segmentKey) {
                     flush(previousPosition)
@@ -152,14 +154,14 @@ object VyroxStrokePlanner {
         }
 
         val tileRows = (targetHeight + TILE_SIZE - 1) / TILE_SIZE
-        val tileColumns = (TARGET_WIDTH + TILE_SIZE - 1) / TILE_SIZE
+        val tileColumns = (targetWidth + TILE_SIZE - 1) / TILE_SIZE
         for (tileRow in 0 until tileRows) {
             val top = tileRow * TILE_SIZE
             val bottom = minOf(targetHeight - 1, top + TILE_SIZE - 1)
             val tileColumnOrder = if (tileRow % 2 == 0) 0 until tileColumns else (tileColumns - 1 downTo 0)
             for (tileColumn in tileColumnOrder) {
                 val left = tileColumn * TILE_SIZE
-                val right = minOf(TARGET_WIDTH - 1, left + TILE_SIZE - 1)
+                val right = minOf(targetWidth - 1, left + TILE_SIZE - 1)
                 val horizontal = (tileRow + tileColumn) % 2 == 0
                 val reverseTile = (tileRow % 2) == 1
 
@@ -192,7 +194,7 @@ object VyroxStrokePlanner {
                 }
             }
         }
-        return VyroxStrokePlan(TARGET_WIDTH, targetHeight, result)
+        return VyroxStrokePlan(targetWidth, targetHeight, result)
     }
 }
 
