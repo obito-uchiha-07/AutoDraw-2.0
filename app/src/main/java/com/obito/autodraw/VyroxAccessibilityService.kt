@@ -192,7 +192,7 @@ object VyroxDrawingSession {
         val foreground = connected.foregroundPackage
         if (foreground == null || foreground == connected.packageName ||
             foreground.startsWith("com.android.") || foreground.startsWith("com.google.android.")) {
-            status = "OPEN WEPLAY FIRST · THEN START FROM FLOATING CONTROLLER"
+            status = "OPEN YOUR DRAWING APP FIRST · THEN START FROM FLOATING CONTROLLER"
             return false
         }
         connected.targetPackage = foreground
@@ -243,7 +243,7 @@ object VyroxDrawingSession {
 
     private fun colorPrompt(index: Int): String {
         if (index !in 0 until ColorPalette.SLOT_COUNT) return "PALETTE COLOUR NOT FOUND · STOPPED"
-        return "SELECT ${ColorPalette.slotLabel(index)} ${ColorPalette.hexAt(index)} IN W E P L A Y · THEN CONTINUE"
+        return "SELECT ${ColorPalette.slotLabel(index)} ${ColorPalette.hexAt(index)} IN YOUR DRAWING APP · THEN CONTINUE"
     }
 
     fun pause() {
@@ -269,7 +269,7 @@ object VyroxDrawingSession {
             return
         }
         if (connected.targetPackage != null && connected.foregroundPackage != connected.targetPackage) {
-            status = "RETURN TO WEPLAY BEFORE CONTINUING"
+            status = "RETURN TO YOUR DRAWING APP BEFORE CONTINUING"
             return
         }
         if (awaitingColor) {
@@ -411,6 +411,11 @@ class VyroxAccessibilityService : AccessibilityService() {
         // generate those and must not be mistaken for an app switch.
         if (event?.eventType != AccessibilityEvent.TYPE_WINDOW_STATE_CHANGED) return
         val pkg = event.packageName?.toString() ?: return
+        // VYROX's floating controller and Smart Frame are application-overlay
+        // windows owned by this package. Their window events must never replace
+        // the actual drawing app as the foreground target; otherwise tapping
+        // START makes start() reject its own overlay as the foreground app.
+        if (pkg == packageName || pkg.startsWith("com.android.systemui")) return
         foregroundPackage = pkg
         val target = targetPackage
         if (VyroxDrawingSession.running && target != null && pkg != target) {
