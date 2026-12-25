@@ -30,6 +30,7 @@ class VyroxFloatingService : Service() {
     private val cyan = Color.rgb(0, 217, 255)
     private var pauseButton: TextView? = null
     private var controllerTouchThrough = false
+    private var calibrationTouchThrough = false
     private val prefs by lazy { getSharedPreferences(PREFS, MODE_PRIVATE) }
 
     override fun onCreate() {
@@ -87,8 +88,8 @@ class VyroxFloatingService : Service() {
      * touch-through while automated drawing is actively dispatching.
      */
     private fun syncControllerTouchThrough(force: Boolean? = null) {
-        val shouldPassTouches = force ?: (VyroxDrawingSession.running &&
-            !VyroxDrawingSession.paused && !VyroxDrawingSession.awaitingColor)
+        val shouldPassTouches = force ?: (calibrationTouchThrough || (VyroxDrawingSession.running &&
+            !VyroxDrawingSession.paused && !VyroxDrawingSession.awaitingColor))
         if (controllerTouchThrough == shouldPassTouches) return
         val lp = params ?: return
         lp.flags = if (shouldPassTouches) {
@@ -254,6 +255,22 @@ class VyroxFloatingService : Service() {
         }
         controls.addView(toggle, LinearLayout.LayoutParams(-1, dp(40)))
         panel.addView(controls, LinearLayout.LayoutParams(-1, dp(44)))
+
+        val calibrationButton = controlButton("TEST TOUCH · DRAW ONE LINE")
+        calibrationButton.setOnClickListener {
+            calibrationTouchThrough = true
+            syncControllerTouchThrough(true)
+            val accepted = VyroxDrawingSession.service?.dispatchCalibrationTest() == true
+            if (!accepted) {
+                calibrationTouchThrough = false
+                syncControllerTouchThrough()
+                statusLine.text = VyroxDrawingSession.status
+                Toast.makeText(this@VyroxFloatingService, VyroxDrawingSession.status, Toast.LENGTH_LONG).show()
+            } else {
+                statusLine.text = VyroxDrawingSession.status
+            }
+        }
+        panel.addView(calibrationButton, LinearLayout.LayoutParams(-1, dp(34)))
         panel.addView(stats, LinearLayout.LayoutParams(-1, dp(20)))
         panel.addView(statusLine, LinearLayout.LayoutParams(-1, dp(24)))
 
@@ -371,6 +388,9 @@ class VyroxFloatingService : Service() {
         val refreshTask = object : Runnable {
             override fun run() {
                 if (root === panel) {
+                    if (calibrationTouchThrough && !VyroxDrawingSession.status.startsWith("CALIBRATION RUNNING")) {
+                        calibrationTouchThrough = false
+                    }
                     syncControllerTouchThrough()
                     stats.text = progressText()
                     statusLine.text = VyroxDrawingSession.status
@@ -393,7 +413,7 @@ class VyroxFloatingService : Service() {
                     val lp = params
                     if (lp != null) {
                         val desired = when {
-                            !VyroxDrawingSession.awaitingColor -> dp(194)
+                            !VyroxDrawingSession.awaitingColor -> dp(230)
                             paletteGrid.visibility == View.VISIBLE -> dp(350)
                             else -> dp(230)
                         }
