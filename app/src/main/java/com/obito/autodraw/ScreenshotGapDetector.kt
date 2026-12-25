@@ -28,7 +28,7 @@ object ScreenshotGapDetector {
         val height = min(reference.height, 768).coerceAtLeast(1)
         val ref = if (reference.width == width && reference.height == height) reference
             else Bitmap.createScaledBitmap(reference, width, height, true)
-        val shot = Bitmap.createScaledBitmap(screenshot, width, height, true)
+        val scaledShot = Bitmap.createScaledBitmap(screenshot, width, height, true)\n        val shot = scaledShot.copy(Bitmap.Config.ARGB_8888, true)\n        if (scaledShot !== screenshot && !scaledShot.isRecycled) scaledShot.recycle()
         try {
             val expected = IntArray(width * height)
             val actual = IntArray(width * height)
