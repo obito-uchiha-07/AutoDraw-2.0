@@ -151,6 +151,7 @@ private fun defaultSubMode(mode: String) = when (mode) {
     "COLOR" -> "120-SHADE PALETTE"
     "SHADING" -> "SOFT"
     "BLACK & WHITE" -> "PURE B&W"
+    "12-SHADE" -> "12 GREYSCALE PENS"
     "SKETCH" -> "CLEAN"
     "COMIC" -> "CLASSIC"
     else -> "16-BIT"
@@ -160,6 +161,7 @@ private fun subModesFor(mode: String) = when (mode) {
     "COLOR" -> listOf("120-SHADE PALETTE")
     "SHADING" -> listOf("SOFT", "DETAILED")
     "BLACK & WHITE" -> listOf("PURE B&W", "GRAYSCALE")
+    "12-SHADE" -> listOf("12 GREYSCALE PENS")
     "SKETCH" -> listOf("CLEAN", "ROUGH")
     "COMIC" -> listOf("CLASSIC", "MANGA")
     else -> listOf("16-BIT", "8-BIT")
@@ -472,7 +474,7 @@ fun VyroxDashboard() {
                                 if (processing) LinearProgressIndicator(Modifier.fillMaxWidth(), color = Cyan, trackColor = Muted.copy(alpha = .2f))
                             }
                             PanelCard("DRAWING STYLE", "CHOOSE THE RESULT · VYROX HANDLES THE PREPARATION") {
-                                val modes = listOf("OUTLINE", "COLOR", "SHADING", "BLACK & WHITE", "SKETCH", "COMIC", "PIXEL ART")
+                                val modes = listOf("OUTLINE", "COLOR", "SHADING", "BLACK & WHITE", "12-SHADE", "SKETCH", "COMIC", "PIXEL ART")
                                 modes.chunked(3).forEach { rowModes ->
                                     Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                                         rowModes.forEach { item ->
