@@ -117,7 +117,7 @@ All real-device checks are grouped here so the earlier development points can be
 - [x] Keep manual colour prompts, swatch/slot/name/HEX display, cyan guide line, Retry/Skip and palette reload workflow.
 - [x] Verify the final Android build (run `51731178232` succeeded); physical-device colour accuracy is reserved for Point 12.
 - [ ] Verify progress/ETA accuracy, long-session stability, memory use, low-memory resolution fallback, thermal batch reduction and critical-heat pause/recovery, battery drain and app switching.
-- [ ] Screenshot-based uncovered-area detection is implemented as Point 11; its real-device accuracy and alignment checks remain in Point 12.
+- [x] Point 11 screenshot-based uncovered-area detection source implementation and CI build verified; real-device accuracy/alignment checks remain in Point 12.
 - [ ] Verify repeated image replacement, rapid mode changes, processing cancellation, low-memory recovery, rotation during processing/drawing and recovery after force-stop/relaunch.
 - [ ] Capture before/after screenshots and a screen recording for each defect; confirm fixes with a repeat run.
 
