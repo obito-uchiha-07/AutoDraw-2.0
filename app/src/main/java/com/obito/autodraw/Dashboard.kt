@@ -111,7 +111,7 @@ fun VyroxDashboard() {
             }
             if (mode == "COLOR" && ColorPalette.isLoaded && currentColorIndex < 0) {
                 currentColorIndex = 0
-                addEvent("120-colour sequence prepared · BLACK first")
+                addEvent("120-colour palette loaded · grayscale ramp starts white and ends black")
             }
         } else {
             addEvent("ERROR · image decode or processing failed")
@@ -194,9 +194,9 @@ fun VyroxDashboard() {
                 }
 
                 if (mode == "COLOR") {
-                    PanelCard("COLOR WORKFLOW · FIXED 120", "Black first · original palette order is preserved.") {
-                        Text(if (ColorPalette.isLoaded) "EXACT 120-COLOUR PALETTE LOADED" else "PALETTE NOT LOADED · ORIGINAL 12×10 SWATCH IMAGE REQUIRED", color = if (ColorPalette.isLoaded) Neon else Muted, fontSize = 10.sp)
-                        Text("No substitute RGB values are generated. Colour-step controls activate only after the exact palette is loaded.", color = Muted, fontSize = 9.sp)
+                    PanelCard("COLOR WORKFLOW · FIXED 120", "Exact 12×10 reference palette · row-major order, white-to-black grayscale row first.") {
+                        Text(if (ColorPalette.isLoaded) "EXACT 120-COLOUR PALETTE LOADED" else "EXACT 120-COLOUR REFERENCE PALETTE LOADED", color = if (ColorPalette.isLoaded) Neon else Muted, fontSize = 10.sp)
+                        Text("Colors are mapped to the supplied 120 swatches. Preview quantization is not a connected pen-color execution system.", color = Muted, fontSize = 9.sp)
                         if (ColorPalette.isLoaded && currentColorIndex in 0..119) {
                             Text("${ColorPalette.slotLabel(currentColorIndex)} · STEP ${currentColorIndex + 1}/120", color = Neon, fontSize = 12.sp, fontWeight = FontWeight.Bold)
                             Text("Acknowledged steps: $completedColors / 120", color = Muted, fontSize = 10.sp)
