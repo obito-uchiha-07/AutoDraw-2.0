@@ -32,8 +32,11 @@ This section is the current source-of-truth status. Older checklist notes have b
    - Shows the matching palette grid/highlight and explicitly tells the user to manually select the same swatch in the target drawing app, then press CONTINUE DRAWING. Retry/Skip Colour remain available.
    - VYROX does not claim to change another app's brush colour automatically. Device-only sampling, matching and final colour accuracy checks are tracked exclusively in Point 13.
 
-5. **Accessibility drawing executor — source implemented**
+5. **Accessibility drawing executor — source implemented and hardened**
    - Android AccessibilityService gesture dispatch, sequential strokes, pause/resume, target-app foreground guard and checkpoint recovery.
+   - Foreground tracking now reacts only to window-state changes, so VYROX floating/frame overlay window changes are not mistaken for target-app switches; switching into VYROX itself updates foreground state and pauses an active target-app session.
+   - Gesture dispatch exceptions are handled as rejected dispatches and preserve the last confirmed checkpoint instead of crashing the service.
+   - Saved-plan restore now rejects oversized/corrupt files (64 MiB cap) and impossible polyline sizes (planner maximum 10 points per stroke) before allocating large arrays.
    - User must enable Accessibility and overlay permissions on Android 11+.
    - Device-only gesture acceptance and target-app behaviour checks are tracked exclusively in Point 13.
 
