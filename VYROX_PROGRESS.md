@@ -36,7 +36,7 @@ This section is the current source-of-truth status. Older checklist notes have b
    - Dashboard now shows an explicit 120/120 loaded state, displays the first black swatch and HEX, and always allows replacing/reloading the source palette (not only the first load).
    - The user supplied the original 1536×1277 palette artwork. Confirmed layout: 12 grayscale cells across the top (last cell black), followed by 9 rows × 12 chromatic cells = 108; total 120. Sampler coordinates were calibrated to the top-strip height and left inset.
    - Extracted and bundled exactly 120 RGB swatches from the supplied artwork (black first, 11 remaining grayscale shades, then 108 chromatic swatches row-major). Verified the bundled source array contains exactly 120 integer entries. First launch now loads and persists the bundled palette automatically; later launches restore saved values. The image picker remains available to replace/reload the palette.
-   - Source implementation is complete. CI build for the final bundled-palette commit is pending; actual on-device visual colour accuracy remains part of Point 13.
+   - Source implementation is complete and included in successful Android CI build #307 (`51733487556`); actual on-device visual colour accuracy remains part of Point 13.
    - VYROX does not claim to change another app's brush colour automatically. Device colour accuracy remains a Point 13 check.
 
 5. **Accessibility drawing executor — source implementation and CI build verified**
@@ -55,7 +55,7 @@ This section is the current source-of-truth status. Older checklist notes have b
    - Floating launcher/controller, persisted position, resize handling, Start and Pause/Resume, drawing progress and colour workflow support.
    - Device-only overlay, OEM background restriction and rotation checks are tracked exclusively in Point 13.
 
-8. **Drawing View — source implemented; CI build pending**
+8. **Drawing View — source implementation and CI build verified in #307**
    - The dashboard displays the planned drawing as an incremental raster preview, revealing strokes as the drawing executor reports completion.
    - The preview uses the same stroke plan and colour paths as the drawing executor; progress percentage and remaining-time estimate are shown below it.
    - This is an in-app drawing visualization, not a live capture of the other app screen. No MediaProjection permission or screen-recording service is used.
@@ -72,6 +72,23 @@ This section is the current source-of-truth status. Older checklist notes have b
     - Drawing batches retain the normal 20-stroke fast path, reduce to 10/4 under moderate/severe thermal or memory pressure and battery saver, and pause before dispatching another batch at critical thermal status.
     - Serialized image processing, cancellation checkpoints, OOM downsampling retries, bounded stroke geometry and persisted per-batch checkpoints remain in place.
     - Physical-device long-session stability, actual thermal recovery, battery drain, frame rate and OEM behaviour remain Point 13 tests; source guards do not substitute for those measurements.
+
+
+## Static audit notes for the 10 development points
+
+The following are implementation boundaries, not hidden claims of physical-device verification:
+
+- Point 1 plans against a bounded working raster (maximum 512×768 and 160,000 pixels), not every pixel of the original full-resolution photo. It uses connected polylines, not Bezier curves. Pixel visitation/adjacency checks cover the reduced planning raster only; actual brush width, line continuity and visual gaps need Point 13.
+- Point 2/3 contain seven processing branches and mode presets. CI verifies compilation/packaging, not that each mode looks correct on the user's target drawing app.
+- Point 4 keeps exact RGB swatches and prompts for manual target-app colour selection. VYROX cannot automatically change another app's brush colour.
+- Point 5 checkpoints a batch only after Android confirms gesture completion. Rejected/cancelled gestures pause at the last confirmed checkpoint; this can require retry and may need real-app validation.
+- Point 6's large frame view is non-touchable; only its move/resize grips accept touches. Touch-through and coordinate alignment still require a phone check.
+- Point 7 uses a special-use foreground service and persistent notification for the floating controller. OEM background limits and overlay permissions still require phone checks.
+- Point 8 previews the executor's confirmed completed-stroke count in VYROX. It is not a capture/mirror of the target app screen.
+- Point 9's active dashboard is one scrollable screen with no bottom navigation or Google Pay integration.
+- Point 10 adapts image decode size and gesture batch size from memory/thermal/power-save signals. Thermal status can be unavailable or device-specific; no FPS, battery-drain, temperature or long-session benchmark has been run here.
+
+**Verification boundary:** repository source review + successful CI build are complete for the listed source features. No physical Android phone has been installed/tested in this audit, and the workflow build is not a substitute for runtime tests.
 
 ## Point 13 — complete physical-phone verification (100% remaining; reserved; do not count as source-code completion)
 
@@ -106,7 +123,7 @@ Point 13 is only complete after these checks are performed on the physical phone
 - [ ] (Point 11 · 100% remaining) Implement screenshot-based uncovered-area detection and correction; this is not implemented yet.
 - [ ] (Point 12 · 100% remaining; optional) If desired, integrate a bundled offline learned enhancement model. Current enhancement is deterministic image processing, not generative/learned AI.
 
-**Tracking rule:** Every physical-phone test, visual-quality check, performance benchmark, permission/OEM compatibility check and real-target-app verification for every development point belongs only in Point 13. Do not add device verification checkboxes to Points 1–10. Close Point 13 only after the full phone run and fixes are complete. The Drawing View source changes are not considered build-verified until the CI run for this commit succeeds.
+**Tracking rule:** Every physical-phone test, visual-quality check, performance benchmark, permission/OEM compatibility check and real-target-app verification for every development point belongs only in Point 13. Do not add device verification checkboxes to Points 1–10. Close Point 13 only after the full phone run and fixes are complete. The Drawing View source changes are build-verified by successful run `51733487556` (#307). Later documentation-only commits do not invalidate that source build.
 
 ## Build status
 
