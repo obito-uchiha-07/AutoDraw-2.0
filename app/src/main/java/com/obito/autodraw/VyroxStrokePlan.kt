@@ -160,18 +160,39 @@ object VyroxStrokePlanner {
             flush(if (step > 0) length - 1 else 0)
         }
 
-        // Dense horizontal coverage is the primary pass; alternate direction
-        // row-by-row so the route snakes over the entire image.
-        for (y in 0 until targetHeight) {
-            emitFullLine(horizontal = true, fixed = y, reverse = y % 2 == 1)
+        // Artist-like roaming route: visit rows from the centre outward,
+        // alternating above/below the centre instead of sweeping top-to-bottom.
+        // Each row reverses direction, so the route snakes across the full frame.
+        val rowOrder = ArrayList<Int>(targetHeight)
+        val middleY = targetHeight / 2
+        rowOrder.add(middleY)
+        for (distance in 1..max(middleY, targetHeight - middleY)) {
+            val upper = middleY - distance
+            val lower = middleY + distance
+            if (upper >= 0) rowOrder.add(upper)
+            if (lower < targetHeight) rowOrder.add(lower)
         }
-        // Vertical reinforcement crosses the whole frame and fills narrow
-        // vertical features without returning to isolated tile scans.
-        for (x in 0 until targetWidth step VERTICAL_REINFORCEMENT_STEP) {
+        rowOrder.forEachIndexed { index, y ->
+            emitFullLine(horizontal = true, fixed = y, reverse = index % 2 == 1)
+        }
+
+        // Cross-frame vertical passes also roam from the centre outwards.
+        // This gives the drawing multiple directions without leaving tile gaps.
+        val columnOrder = ArrayList<Int>()
+        val middleX = targetWidth / 2
+        columnOrder.add(middleX)
+        for (distance in VERTICAL_REINFORCEMENT_STEP..max(middleX, targetWidth - middleX)
+            step VERTICAL_REINFORCEMENT_STEP) {
+            val left = middleX - distance
+            val right = middleX + distance
+            if (left >= 0) columnOrder.add(left)
+            if (right < targetWidth) columnOrder.add(right)
+        }
+        columnOrder.forEachIndexed { index, x ->
             emitFullLine(
                 horizontal = false,
                 fixed = x,
-                reverse = (x / VERTICAL_REINFORCEMENT_STEP) % 2 == 1
+                reverse = index % 2 == 1
             )
         }
 
