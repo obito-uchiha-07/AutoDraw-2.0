@@ -190,10 +190,6 @@ fun VyroxDashboard() {
     var currentColorIndex by remember { mutableIntStateOf(-1) }
     var completedColors by remember { mutableIntStateOf(0) }
     var paused by remember { mutableStateOf(false) }
-    var gapScreenshotUri by remember { mutableStateOf<Uri?>(null) }
-    var gapReport by remember { mutableStateOf<ScreenshotGapReport?>(null) }
-    var gapScanning by remember { mutableStateOf(false) }
-    val gapOverlayImage = remember(gapReport?.overlay) { gapReport?.overlay?.asImageBitmap() }
 
     fun addEvent(message: String) { events = (events + message).takeLast(80) }
     fun resetSession(message: String) {
@@ -240,10 +236,6 @@ fun VyroxDashboard() {
         paletteUri = uri
     }
 
-    val gapScreenshotPicker = rememberLauncherForActivityResult(ActivityResultContracts.GetContent()) { uri ->
-        gapScreenshotUri = uri
-    }
-
     LaunchedEffect(Unit) {
         while (true) { accessibilityEnabled = isVyroxAccessibilityEnabled(context); delay(1500) }
     }
@@ -268,32 +260,6 @@ fun VyroxDashboard() {
         }
     }
 
-    LaunchedEffect(gapScreenshotUri, processedPreview) {
-        val uri = gapScreenshotUri ?: return@LaunchedEffect
-        val reference = processedPreview ?: return@LaunchedEffect
-        gapScanning = true
-        gapReport?.overlay?.let { if (!it.isRecycled) it.recycle() }
-        gapReport = null
-        try {
-            val screenshot = withContext(Dispatchers.IO) {
-                context.contentResolver.openInputStream(uri)?.use { BitmapFactory.decodeStream(it) }
-                    ?: error("Screenshot could not be decoded")
-            }
-            try {
-                gapReport = withContext(Dispatchers.Default) { ScreenshotGapDetector.analyze(reference, screenshot) }
-                addEvent("Screenshot gap scan complete · ${gapReport?.missingPixels ?: 0} uncovered reference pixels")
-            } finally {
-                if (!screenshot.isRecycled) screenshot.recycle()
-            }
-        } catch (cancelled: CancellationException) {
-            throw cancelled
-        } catch (error: Exception) {
-            addEvent("Screenshot gap scan failed · ${error.message ?: "invalid screenshot"}")
-            sessionMessage = "GAP SCAN FAILED · CROP TO DRAWING CANVAS"
-        } finally {
-            gapScanning = false
-        }
-    }
 
     LaunchedEffect(paletteUri) {
         val uri = paletteUri ?: return@LaunchedEffect
@@ -590,21 +556,6 @@ fun VyroxDashboard() {
                                         sessionMessage = VyroxDrawingSession.status
                                     }
                                 )
-                            }
-                            PanelCard("SCREENSHOT GAP CHECK", "IMPORT A CROPPED TARGET-CANVAS SCREENSHOT · RED MARKS SHOW POSSIBLE GAPS") {
-                                NeonButton(if (gapReport == null) "SCAN DRAWING SCREENSHOT" else "SCAN ANOTHER SCREENSHOT") {
-                                    if (processedPreview != null) gapScreenshotPicker.launch("image/*")
-                                    else sessionMessage = "SELECT AND PROCESS A REFERENCE IMAGE FIRST"
-                                }
-                                if (gapScanning) {
-                                    LinearProgressIndicator(Modifier.fillMaxWidth(), color = Cyan, trackColor = Muted.copy(alpha = .2f))
-                                    Text("COMPARING REFERENCE WITH SCREENSHOT…", color = Cyan, fontSize = 9.sp)
-                                }
-                                if (gapReport != null && gapOverlayImage != null) {
-                                    Image(gapOverlayImage, null, Modifier.fillMaxWidth().height(170.dp).background(Color.White), contentScale = ContentScale.Fit)
-                                    Text("COVERAGE ${gapReport!!.coveragePercent}%  ·  POSSIBLE GAP PIXELS ${gapReport!!.missingPixels} / ${gapReport!!.expectedPixels}", color = if (gapReport!!.missingPixels == 0) Cyan else Color(0xFFFF5577), fontSize = 10.sp, fontWeight = FontWeight.Bold)
-                                    Text("Red pixels are candidate missed marks. Re-align/crop the screenshot and rescan if the canvas was shifted. This report does not auto-draw corrections.", color = Muted, fontSize = 9.sp)
-                                }
                             }
                             PanelCard("QUICK CONTROLS", "FLOATING CONTROLLER · SMART FRAME · ACCESSIBILITY") {
                                 FloatingLauncherControls(Modifier.fillMaxWidth())
