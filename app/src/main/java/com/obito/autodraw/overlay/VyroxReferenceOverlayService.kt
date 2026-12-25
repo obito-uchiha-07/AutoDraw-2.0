@@ -47,7 +47,7 @@ class VyroxReferenceOverlayService : Service() {
         val view = ImageView(this).apply {
             setImageBitmap(bitmap)
             scaleType = ScaleType.FIT_CENTER
-            alpha = 0.32f
+            alpha = 0.9f
             contentDescription = "VYROX semi-transparent drawing reference"
         }
         val params = WindowManager.LayoutParams(
@@ -55,7 +55,7 @@ class VyroxReferenceOverlayService : Service() {
             if (Build.VERSION.SDK_INT >= 26) WindowManager.LayoutParams.TYPE_APPLICATION_OVERLAY else WindowManager.LayoutParams.TYPE_PHONE,
             WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE or WindowManager.LayoutParams.FLAG_NOT_TOUCHABLE or WindowManager.LayoutParams.FLAG_LAYOUT_IN_SCREEN,
             PixelFormat.TRANSLUCENT
-        ).apply { gravity = Gravity.TOP or Gravity.START; this.x = x; this.y = y }
+        ).apply { gravity = Gravity.TOP or Gravity.START; this.x = x; this.y = y; alpha = 0.35f }
         imageView = view
         manager.addView(view, params)
     }
