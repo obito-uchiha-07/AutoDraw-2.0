@@ -83,10 +83,11 @@ class VyroxFloatingService : Service() {
         val type = if (Build.VERSION.SDK_INT >= 26) WindowManager.LayoutParams.TYPE_APPLICATION_OVERLAY else WindowManager.LayoutParams.TYPE_PHONE
         val screenW = resources.displayMetrics.widthPixels
         val screenH = resources.displayMetrics.heightPixels
-        val w = width.coerceAtMost(screenW)
-        val h = height.coerceAtMost(screenH)
-        val x = prefs.getInt("x", dp(24)).coerceIn(0, max(0, screenW - w))
-        val y = prefs.getInt("y", dp(180)).coerceIn(0, max(0, screenH - h))
+        val w = width.coerceAtMost((screenW * 0.94f).toInt()).coerceAtLeast(dp(190))
+        val usableH = (screenH - dp(72)).coerceAtLeast(dp(140))
+        val h = height.coerceAtMost(usableH)
+        val x = prefs.getInt("x", (screenW - w) / 2).coerceIn(0, max(0, screenW - w))
+        val y = prefs.getInt("y", dp(180)).coerceIn(0, max(0, usableH - h))
         val lp = WindowManager.LayoutParams(
             w, h, type,
             WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE or WindowManager.LayoutParams.FLAG_LAYOUT_IN_SCREEN,
@@ -291,12 +292,17 @@ class VyroxFloatingService : Service() {
         }
         blackRow.addView(blackCell, LinearLayout.LayoutParams(-1, dp(26)))
         paletteGrid.addView(blackRow, LinearLayout.LayoutParams(-1, dp(30)))
-        val paletteCells = ArrayList<View>(119)
+        val paletteCells = ArrayList<Pair<Int, View>>(119)
+        // Match the supplied artwork exactly: grayscale strip first (white to
+        // black, 12 cells), then nine chromatic rows of twelve cells.
         for (row in 0 until 10) {
             val swatchRow = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL }
             for (col in 0 until 12) {
-                val index = 1 + row * 12 + col
-                if (index >= ColorPalette.SLOT_COUNT) continue
+                val index = if (row == 0) {
+                    if (col == 11) ColorPalette.BLACK_FIRST_INDEX else 1 + col
+                } else {
+                    12 + (row - 1) * 12 + col
+                }
                 val cell = View(this).apply {
                     background = GradientDrawable().apply {
                         setColor(ColorPalette.swatchAt(index) ?: Color.DKGRAY)
@@ -306,19 +312,19 @@ class VyroxFloatingService : Service() {
                     contentDescription = "Palette colour ${index + 1}, ${ColorPalette.colorNameAt(index) ?: "unknown"}, ${ColorPalette.hexAt(index) ?: "unknown"}"
                     setOnClickListener { paletteGrid.visibility = View.GONE }
                 }
-                paletteCells.add(cell)
-                swatchRow.addView(cell, LinearLayout.LayoutParams(0, dp(10), 1f).apply {
+                paletteCells.add(index to cell)
+                swatchRow.addView(cell, LinearLayout.LayoutParams(0, dp(11), 1f).apply {
                     setMargins(dp(1), dp(1), dp(1), dp(1))
                 })
             }
-            paletteGrid.addView(swatchRow, LinearLayout.LayoutParams(-1, dp(12)))
+            paletteGrid.addView(swatchRow, LinearLayout.LayoutParams(-1, dp(13)))
         }
         colourPrompt.addView(paletteGrid)
         showPalette.setOnClickListener {
             paletteGrid.visibility = if (paletteGrid.visibility == View.VISIBLE) View.GONE else View.VISIBLE
             val lp = params
             if (lp != null) {
-                lp.height = if (paletteGrid.visibility == View.VISIBLE) dp(326) else dp(164)
+                lp.height = if (paletteGrid.visibility == View.VISIBLE) dp(276) else dp(190)
                 runCatching { wm.updateViewLayout(panel, lp) }
             }
         }
@@ -331,7 +337,9 @@ class VyroxFloatingService : Service() {
             toggle.text = if (VyroxDrawingSession.running && !VyroxDrawingSession.paused) "PAUSE" else "RESUME"
             stats.text = progressText()
         }
-        colourPrompt.addView(continueColour, LinearLayout.LayoutParams(-1, dp(34)))
+        // The main START/RESUME control above is the single Continue action.
+        // A second duplicate button made the overlay taller and pushed actions
+        // off-screen on compact devices.
         val colourActions = LinearLayout(this).apply {
             orientation = LinearLayout.HORIZONTAL
             gravity = Gravity.CENTER
@@ -378,8 +386,7 @@ class VyroxFloatingService : Service() {
                         setStroke(dp(if (liveIndex == ColorPalette.BLACK_FIRST_INDEX) 2 else 1),
                             if (liveIndex == ColorPalette.BLACK_FIRST_INDEX) Color.WHITE else 0x66000000)
                     }
-                    paletteCells.forEachIndexed { cellIndex, cell ->
-                        val index = cellIndex + 1
+                    paletteCells.forEach { (index, cell) ->
                         cell.background = GradientDrawable().apply {
                             setColor(ColorPalette.swatchAt(index) ?: Color.DKGRAY)
                             cornerRadius = dp(1).toFloat()
@@ -390,11 +397,11 @@ class VyroxFloatingService : Service() {
                     if (lp != null) {
                         val desired = when {
                             !VyroxDrawingSession.awaitingColor -> dp(194)
-                            paletteGrid.visibility == View.VISIBLE -> dp(356)
-                            else -> dp(276)
+                            paletteGrid.visibility == View.VISIBLE -> dp(276)
+                            else -> dp(190)
                         }
-                        val screenHeight = resources.displayMetrics.heightPixels
-                        val safeHeight = desired.coerceAtMost(screenHeight.coerceAtLeast(dp(164)))
+                        val screenHeight = (resources.displayMetrics.heightPixels - dp(72)).coerceAtLeast(dp(140))
+                        val safeHeight = desired.coerceAtMost(screenHeight)
                         if (lp.height != safeHeight) {
                             lp.height = safeHeight
                             lp.y = lp.y.coerceAtMost((screenHeight - safeHeight).coerceAtLeast(0))
@@ -434,8 +441,9 @@ class VyroxFloatingService : Service() {
             }
         }
 
-        val w = prefs.getInt("panel_width", dp(210))
-        val h = prefs.getInt("panel_height", dp(194)).coerceAtLeast(dp(194))
+        val screenW = resources.displayMetrics.widthPixels
+        val w = prefs.getInt("panel_width", (screenW * 0.94f).toInt()).coerceIn(dp(190), (screenW * 0.94f).toInt())
+        val h = prefs.getInt("panel_height", dp(190)).coerceAtLeast(dp(150))
         addOverlay(panel, w, h, header)
         header.setOnTouchListener { _, event ->
             val lp = params ?: return@setOnTouchListener false
