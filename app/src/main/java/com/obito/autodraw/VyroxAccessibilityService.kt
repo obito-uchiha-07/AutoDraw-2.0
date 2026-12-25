@@ -526,44 +526,21 @@ class VyroxAccessibilityService : AccessibilityService() {
         val contentH = plan.height * scale
         val offsetX = frameX + (frameW - contentW) / 2f
         val offsetY = frameY + (frameH - contentH) / 2f
-        // Keep the original 20-stroke fast path on cool, normal-power devices.
-        // Automatically reduce only while Android reports heat stress or battery saver;
-        // COLOR stays single-stroke for its manual palette-selection workflow.
-        val remaining = plan.strokes.size - VyroxDrawingSession.completed
+        // Restore the first Android executor's reliable dispatch pattern:
+        // exactly one continuous finger-drag per GestureDescription. Wait for
+        // onCompleted before sending the next stroke; never batch contacts.
         val powerManager = getSystemService(POWER_SERVICE) as PowerManager
         val thermalStatus = runCatching { powerManager.currentThermalStatus }
             .getOrDefault(PowerManager.THERMAL_STATUS_NONE)
-        // Critical/emergency thermal states stop new gestures entirely. The
-        // current batch has already completed before this next dispatch check.
         if (thermalStatus >= PowerManager.THERMAL_STATUS_CRITICAL) {
             VyroxDrawingSession.pause()
             VyroxDrawingSession.status = "DEVICE TOO HOT · DRAWING PAUSED TO PROTECT PHONE"
             persistSessionProgress()
             return
         }
-        val activityManager = getSystemService(ACTIVITY_SERVICE) as android.app.ActivityManager
-        val memoryInfo = android.app.ActivityManager.MemoryInfo().also(activityManager::getMemoryInfo)
-        val memoryPressure = memoryInfo.lowMemory || memoryInfo.availMem < 192L * 1024L * 1024L
-        val moderateMemoryPressure = memoryInfo.availMem < 384L * 1024L * 1024L
-        val safeBatchLimit = when {
-            thermalStatus >= PowerManager.THERMAL_STATUS_SEVERE || memoryPressure -> 4
-            thermalStatus >= PowerManager.THERMAL_STATUS_MODERATE ||
-                powerManager.isPowerSaveMode || moderateMemoryPressure -> 10
-            else -> 20
-        }
-        // IMPORTANT: never overlap strokes in one GestureDescription.
-        // Overlapping paths become multi-touch pointers; many drawing apps
-        // interpret that as pinch/zoom and ignore the entire drawing gesture.
-        // Queue short single-touch paths one after another for compatibility.
-        val batchSize = if (VyroxDrawingSession.mode == "COLOR") 1 else minOf(
-            safeBatchLimit, remaining, GestureDescription.getMaxStrokeCount()
-        )
-        // Keep each contact long enough to cross multiple display input frames.
-        // 12 ms can deliver DOWN/UP without a sampled MOVE on 60 Hz devices,
-        // so drawing apps may accept the gesture but render no ink.
-        // Sequential contacts preserve the single-finger requirement.
-        val gestureDuration = 45L
-        val interStrokeGap = 5L
+        val batchSize = 1
+        val gestureDuration = 55L
+        val interStrokeGap = 0L
         val builder = GestureDescription.Builder()
         for (index in 0 until batchSize) {
             val item = plan.strokes[VyroxDrawingSession.completed + index]
