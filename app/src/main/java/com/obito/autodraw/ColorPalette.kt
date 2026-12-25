@@ -18,7 +18,32 @@ object ColorPalette {
 
     @Volatile private var swatches: IntArray = intArrayOf()
     @Volatile private var lookup: IntArray? = null
+    // 120 source swatches sampled from the user's supplied 1536×1277 reference image.
+    // Order: black, 11 remaining grayscale cells, then 9×12 chromatic cells row-major.
+    private val BUNDLED_SWATCHES = intArrayOf(
+        -16777216, -1, -1249814, -2631467, -3881788, -5263441, -6579301, -7895161, -9276814, -10723747,
+        -12105400, -13487053, -16762807, -16704173, -15726533, -13695427, -12908262, -10876928, -11200000, -11324924,
+        -11386622, -10394877, -11577593, -14467827, -16691869, -16699785, -15070384, -12317608, -11399130, -8318464,
+        -8968702, -8958974, -9086460, -7633150, -9734135, -13019365, -16552560, -16760923, -13890955, -10480265,
+        -8971975, -5236992, -5620223, -6002171, -5997565, -4014335, -6773237, -11568600, -16282699, -16756015,
+        -13297265, -9036901, -6807221, -2219520, -2600704, -3242492, -3105532, -659968, -4206572, -10052045,
+        -16407846, -16687369, -11984722, -6871880, -4772777, -311031, -104446, -20991, -340991, -66240,
+        -2626511, -8799680, -16595715, -13138184, -11063578, -4574226, -1558665, -171452, -162752, -150978,
+        -13507, -1689, -1970080, -6957987, -11217667, -9198340, -8368647, -3125002, -1085287, -95367,
+        -89225, -80011, -140938, -132716, -1576051, -5120887, -7215876, -5847299, -5403653, -2256905,
+        -678725, -19026, -146519, -140634, -137304, -66632, -919881, -3413837, -3410691, -3021825,
+        -2700292, -1324292, -273444, -9003, -73003, -135726, -134444, -66850, -394789, -2101546
+    )
+
     val isLoaded: Boolean get() = swatches.size == SLOT_COUNT
+
+    fun loadBundledDefault(context: Context): Boolean {
+        loadExactSwatches(BUNDLED_SWATCHES)
+        context.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit()
+            .putString(KEY_SWATCHES, BUNDLED_SWATCHES.joinToString(",") { it.toString() })
+            .apply()
+        return true
+    }
 
     fun restore(context: Context): Boolean {
         val raw = context.getSharedPreferences(PREFS, Context.MODE_PRIVATE).getString(KEY_SWATCHES, null) ?: return false
