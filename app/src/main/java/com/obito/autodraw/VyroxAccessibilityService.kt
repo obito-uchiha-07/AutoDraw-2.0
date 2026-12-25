@@ -567,7 +567,7 @@ class VyroxAccessibilityService : AccessibilityService() {
             VyroxDrawingSession.stop()
             return
         }
-        val gestureDuration = 55L
+        val gestureDuration = 28L // approximately 2x dispatch speed; Android may still throttle gestures
         val interStrokeGap = 0L
         val builder = GestureDescription.Builder()
         for (index in 0 until batchSize) {
