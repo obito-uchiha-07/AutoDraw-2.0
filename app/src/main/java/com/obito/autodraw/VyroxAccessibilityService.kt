@@ -283,7 +283,7 @@ object VyroxDrawingSession {
         lastResumeAtMs = SystemClock.elapsedRealtime()
         running = true
         paused = false
-        status = if (mode == "COLOR") "COLOUR CONFIRMED · DRAWING" else "DRAWING RESUMED"
+        status = if (mode == "COLOR") "COLOUR CONFIRMED · SENDING GESTURES" else "SENDING DRAWING GESTURES"
         connected.hideFrameOverlay()
         connected.dispatchNextStroke()
     }
@@ -358,7 +358,7 @@ object VyroxDrawingSession {
             running = false
             paused = false
             awaitingColor = false
-            status = "DRAWING COMPLETE · $total STROKES"
+            status = "ANDROID GESTURES SENT · $total STROKES · VERIFY CANVAS"
             service?.showFrameOverlay()
             service?.persistSessionProgress()
         } else {
@@ -548,14 +548,15 @@ class VyroxAccessibilityService : AccessibilityService() {
                 powerManager.isPowerSaveMode || moderateMemoryPressure -> 10
             else -> 20
         }
-        // Android delivers strokes in one GestureDescription as separate pointers.
-        // Fast sequential taps with enough touch-down time for real drawing canvases.
-        // Avoid ultra-short taps: some apps drop them or treat overlapping pointers as gestures.
+        // Android delivers these as sequential touch paths. Drawing apps often
+        // debounce very short accessibility gestures; 35 ms taps were being
+        // acknowledged by Android while some canvases rendered no visible ink.
+        // Give each micro-path a reliable touch-down interval and a clear gap.
         val batchSize = if (VyroxDrawingSession.mode == "COLOR") 1 else minOf(
             safeBatchLimit, remaining, GestureDescription.getMaxStrokeCount()
         )
-        val gestureDuration = 35L
-        val interStrokeGap = 6L
+        val gestureDuration = 100L
+        val interStrokeGap = 16L
         val builder = GestureDescription.Builder()
         for (index in 0 until batchSize) {
             val item = plan.strokes[VyroxDrawingSession.completed + index]
