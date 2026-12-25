@@ -567,11 +567,34 @@ class VyroxAccessibilityService : AccessibilityService() {
             VyroxDrawingSession.stop()
             return
         }
-        val gestureDuration = 28L // approximately 2x dispatch speed; Android may still throttle gestures
-        val interStrokeGap = 0L
+        // Give Android drawing apps enough touch time to register each run.
+        // Duration scales with the actual on-screen path length instead of forcing
+        // every stroke (including long lines) into an unreliable 28 ms gesture.
+        val interStrokeGap = 6L
+        var nextStrokeStart = 0L
         val builder = GestureDescription.Builder()
         for (index in 0 until batchSize) {
             val item = plan.strokes[VyroxDrawingSession.completed + index]
+            val pathLengthPx = if (item.pathPoints.size >= 4) {
+                var length = 0f
+                var point = 2
+                var previousX = item.pathPoints[0] * contentW
+                var previousY = item.pathPoints[1] * contentH
+                while (point + 1 < item.pathPoints.size) {
+                    val nextX = item.pathPoints[point] * contentW
+                    val nextY = item.pathPoints[point + 1] * contentH
+                    val dx = nextX - previousX
+                    val dy = nextY - previousY
+                    length += kotlin.math.sqrt(dx * dx + dy * dy)
+                    previousX = nextX
+                    previousY = nextY
+                    point += 2
+                }
+                length
+            } else {
+                kotlin.math.abs(item.x2 - item.x1) * contentW
+            }
+            val gestureDuration = (55L + (pathLengthPx * 0.18f).toLong()).coerceIn(55L, 220L)
             val path = Path().apply {
                 if (item.pathPoints.size >= 4) {
                     moveTo(
@@ -609,11 +632,11 @@ class VyroxAccessibilityService : AccessibilityService() {
                     }
                 }
             }
-            // Non-overlapping touch intervals: exactly one finger is down at a time.
-            val strokeStartTime = index.toLong() * (gestureDuration + interStrokeGap)
+            // Sequential intervals ensure the previous pen stroke lifts before the next begins.
             builder.addStroke(
-                GestureDescription.StrokeDescription(path, strokeStartTime, gestureDuration)
+                GestureDescription.StrokeDescription(path, nextStrokeStart, gestureDuration)
             )
+            nextStrokeStart += gestureDuration + interStrokeGap
         }
         val gesture = builder.build()
         val planGeneration = VyroxDrawingSession.generation
