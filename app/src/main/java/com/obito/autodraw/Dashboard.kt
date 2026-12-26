@@ -527,7 +527,7 @@ fun VyroxDashboard() {
                                 }
                                 Text(
                                     if (drawingRoute == "DISTRIBUTED")
-                                        "WHOLE-CANVAS CHECKERBOARD · FIRST PASS SPREADS ACROSS ALL REGIONS · LATER PASSES ADD DETAIL"
+                                        "DISTRIBUTED WHOLE-CANVAS · NORMAL IMAGE STROKES · NO VISIBLE BLOCK/TILE EFFECT · DETAIL PASSES FOLLOW"
                                     else "ORIGINAL LOCAL BLOCK ORDER · EXISTING ROUTE",
                                     color = if (drawingRoute == "DISTRIBUTED") Cyan else Muted,
                                     fontSize = 9.sp
