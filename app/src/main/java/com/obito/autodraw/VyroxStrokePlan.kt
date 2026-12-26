@@ -95,8 +95,6 @@ object VyroxStrokePlanner {
         val twelveShadeMode = mode == "12-SHADE"
         val tonalMode = mode == "BLACK & WHITE" || mode == "SHADING" ||
             mode == "SKETCH" || mode == "COMIC" || mode == "PIXEL ART"
-        val diagonalMode = mode == "BLACK & WHITE" || mode == "12-SHADE" ||
-            mode == "SHADING" || mode == "SKETCH" || mode == "COMIC"
         val threshold = thresholdFor(mode)
         val strokes = ArrayList<VyroxStroke>(minOf(width * height / 4, MAX_STROKES))
 
@@ -214,42 +212,26 @@ object VyroxStrokePlanner {
             }
         }
 
-        data class Run(val left: Int, val right: Int, val color: Int)
-        val rows = ArrayList<MutableList<Run>>(height)
-
-        // Extract every drawable run first. Rows alternate direction so the
-        // route naturally forms a block-like serpentine instead of restarting
-        // at the left edge on every row.
+        // Emit each contiguous run directly while scanning the source rows.
+        // Avoid retaining a second hierarchy of per-row Run objects: on detailed
+        // images that duplicated a large amount of planner memory before routing.
+        // Each source pixel still belongs to exactly one horizontal stroke.
         for (y in 0 until height) {
-            val rowRuns = ArrayList<Run>()
             var x = 0
             while (x < width) {
-                val first = pixels[y * width + x]
-                if (!drawableMask[y * width + x]) {
+                val index = y * width + x
+                if (!drawableMask[index]) {
                     x++
                     continue
                 }
                 val left = x
-                val runColor = routedColors[y * width + x]
+                val runColor = routedColors[index]
                 x++
                 while (x < width) {
-                    val next = pixels[y * width + x]
-                    if (!drawableMask[y * width + x] || routedColors[y * width + x] != runColor) break
+                    val nextIndex = y * width + x
+                    if (!drawableMask[nextIndex] || routedColors[nextIndex] != runColor) break
                     x++
                 }
-                rowRuns.add(Run(left, x - 1, runColor))
-            }
-            if (y % 2 == 1) rowRuns.reverse()
-            rows.add(rowRuns)
-        }
-
-        // Emit each exact contiguous raster run as a straight pen stroke.
-        // Do not join rows into a right-angle serpentine: those long orthogonal
-        // polylines are what make the pen look like it is crawling.
-        // Every drawable source pixel belongs to exactly one horizontal run;
-        // 2px brush profiles overlap naturally because row pitch remains 1px.
-        for (y in rows.indices) {
-            for (run in rows[y]) {
                 if (strokes.size >= MAX_STROKES) {
                     throw IllegalStateException(
                         "Image creates more than $MAX_STROKES separate pen paths; use a lower detail setting"
@@ -258,10 +240,10 @@ object VyroxStrokePlanner {
                 val normalizedY = y.toFloat() / height
                 strokes.add(
                     VyroxStroke(
-                        x1 = run.left.toFloat() / width,
+                        x1 = left.toFloat() / width,
                         y = normalizedY,
-                        x2 = run.right.toFloat() / width,
-                        color = run.color,
+                        x2 = (x - 1).toFloat() / width,
+                        color = runColor,
                         y2 = normalizedY
                     )
                 )
