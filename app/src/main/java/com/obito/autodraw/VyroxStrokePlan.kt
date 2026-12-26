@@ -188,7 +188,10 @@ object VyroxStrokePlanner {
                 val localContrast = maxOf(10, (if (darkBackground) 255 - mean else mean) / 12)
                 return if (darkBackground) lum > mean + localContrast else lum < mean - localContrast
             }
-            if (mode == "PIXEL ART") {
+            // Tonal modes must encode midtones as spatial pen density.
+            // A single global cutoff erased every highlight and collapsed
+            // grayscale photographs into a mostly-black silhouette.
+            if (mode in setOf("BLACK & WHITE", "SHADING", "SKETCH", "COMIC", "PIXEL ART")) {
                 val thresholdAtPixel = bayer4[(y and 3) * 4 + (x and 3)]
                 return if (darkBackground) lum > 255 - thresholdAtPixel else lum < thresholdAtPixel
             }
