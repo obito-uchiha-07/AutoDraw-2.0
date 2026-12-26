@@ -343,9 +343,10 @@ object VyroxStrokePlanner {
         // exact palette-colour regions and must not receive mixed-colour diagonals.
         if (diagonalMode) {
             val diagonalSpacing = when (mode) {
-                "SKETCH", "COMIC" -> 5
-                "12-SHADE", "SHADING" -> 6
-                else -> 7
+                "SKETCH", "COMIC" -> 4
+                "12-SHADE", "SHADING" -> 4
+                "BLACK & WHITE" -> 5
+                else -> 6
             }
             fun addDiagonalFamily(positiveSlope: Boolean) {
                 val firstOffset = if (positiveSlope) -(height - 1) else 0
