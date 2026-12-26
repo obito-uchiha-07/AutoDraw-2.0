@@ -246,20 +246,36 @@ fun VyroxDashboard() {
     LaunchedEffect(Unit) {
         paletteMessage = if (ColorPalette.restore(context)) "EXACT 120-COLOUR PALETTE RESTORED" else if (ColorPalette.loadBundledDefault(context)) "ORIGINAL 120-COLOUR PALETTE READY · BUNDLED" else "PALETTE LOAD FAILED"
         if (VyroxDrawingSession.restorePlan(context)) {
-            strokePlan = VyroxDrawingSession.plan
-            completedStrokes = VyroxDrawingSession.completed
-            mode = if (VyroxDrawingSession.mode == "GREEN") "OUTLINE" else VyroxDrawingSession.mode
-            sessionMessage = "RECOVERED STROKE PLAN · READY TO RESUME"
-            addEvent("Previous stroke plan recovered · resume from floating controller in WePlay")
+            if (VyroxDrawingSession.mode == "GREEN") {
+                // Do not resume a saved plan from the removed green-only renderer.
+                VyroxDrawingSession.setPlan(null, "OUTLINE")
+                VyroxDrawingSession.clearSavedPlan(context)
+                mode = "OUTLINE"
+                sessionMessage = "OLD GREEN SESSION CLEARED · SELECT AN IMAGE"
+                addEvent("Legacy GREEN plan cleared · select the image again")
+            } else {
+                strokePlan = VyroxDrawingSession.plan
+                completedStrokes = VyroxDrawingSession.completed
+                mode = VyroxDrawingSession.mode
+                sessionMessage = "RECOVERED STROKE PLAN · READY TO RESUME"
+                addEvent("Previous stroke plan recovered · resume from floating controller in WePlay")
+            }
         }
     }
 
     LaunchedEffect(VyroxDrawingSession.status) {
         if (strokePlan == null && VyroxDrawingSession.plan != null) {
-            strokePlan = VyroxDrawingSession.plan
-            completedStrokes = VyroxDrawingSession.completed
-            mode = if (VyroxDrawingSession.mode == "GREEN") "OUTLINE" else VyroxDrawingSession.mode
-            sessionMessage = "RECOVERED STROKE PLAN · READY TO RESUME"
+            if (VyroxDrawingSession.mode == "GREEN") {
+                VyroxDrawingSession.setPlan(null, "OUTLINE")
+                VyroxDrawingSession.clearSavedPlan(context)
+                mode = "OUTLINE"
+                sessionMessage = "OLD GREEN SESSION CLEARED · SELECT AN IMAGE"
+            } else {
+                strokePlan = VyroxDrawingSession.plan
+                completedStrokes = VyroxDrawingSession.completed
+                mode = VyroxDrawingSession.mode
+                sessionMessage = "RECOVERED STROKE PLAN · READY TO RESUME"
+            }
         }
     }
 
