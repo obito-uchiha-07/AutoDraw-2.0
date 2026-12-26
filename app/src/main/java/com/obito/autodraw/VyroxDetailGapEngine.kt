@@ -52,7 +52,7 @@ object VyroxDetailGapEngine {
         require(!source.isRecycled && source.width > 0 && source.height > 0) {
             "Cannot enhance an empty or recycled bitmap"
         }
-        if (mode == "COLOR" || mode == "GREEN" || mode == "PIXEL ART") {
+        if (mode == "COLOR" || mode == "PIXEL ART") {
             return VyroxDetailGapReport(source, 0, 0, 0)
         }
 
