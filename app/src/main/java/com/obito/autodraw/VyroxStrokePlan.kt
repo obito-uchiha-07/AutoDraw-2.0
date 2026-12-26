@@ -119,26 +119,31 @@ object VyroxStrokePlanner {
         // Local integral-image mean lets OUTLINE retain faint engraving,
         // thin grey contours and texture without treating the whole image as
         // a single global black/white threshold.
-        val integral = IntArray((width + 1) * (height + 1))
-        for (y in 1..height) {
-            var rowSum = 0
-            for (x in 1..width) {
-                rowSum += luminance(pixels[(y - 1) * width + (x - 1)])
-                integral[y * (width + 1) + x] =
-                    integral[(y - 1) * (width + 1) + x] + rowSum
+        // Only OUTLINE needs a local-mean image. Avoid allocating and filling
+        // this additional full-frame buffer for colour and tonal drawing modes.
+        val integral = if (mode == "OUTLINE") IntArray((width + 1) * (height + 1)) else null
+        if (integral != null) {
+            for (y in 1..height) {
+                var rowSum = 0
+                for (x in 1..width) {
+                    rowSum += luminance(pixels[(y - 1) * width + (x - 1)])
+                    integral[y * (width + 1) + x] =
+                        integral[(y - 1) * (width + 1) + x] + rowSum
+                }
             }
         }
         fun localMean(x: Int, y: Int): Int {
+            val sums = integral ?: return luminance(pixels[y * width + x])
             val radius = 8
             val left = (x - radius).coerceAtLeast(0)
             val right = (x + radius + 1).coerceAtMost(width)
             val top = (y - radius).coerceAtLeast(0)
             val bottom = (y + radius + 1).coerceAtMost(height)
             val stride = width + 1
-            val sum = integral[bottom * stride + right] -
-                integral[top * stride + right] -
-                integral[bottom * stride + left] +
-                integral[top * stride + left]
+            val sum = sums[bottom * stride + right] -
+                sums[top * stride + right] -
+                sums[bottom * stride + left] +
+                sums[top * stride + left]
             return sum / ((right - left) * (bottom - top)).coerceAtLeast(1)
         }
 
@@ -178,22 +183,26 @@ object VyroxStrokePlanner {
             return if (darkBackground) lum > threshold else lum < threshold
         }
 
+        // Precompute the nearest existing 12-shade swatch once per possible
+        // luminance. This preserves the exact palette entries and tie ordering,
+        // while avoiding twelve comparisons for every source pixel.
+        val shadeLookup = if (twelveShadeMode) IntArray(256) { lum ->
+            var best = ColorPalette.swatchAt(0) ?: android.graphics.Color.BLACK
+            var bestDistance = Int.MAX_VALUE
+            for (slot in 0 until 12) {
+                val candidate = ColorPalette.swatchAt(slot) ?: continue
+                val distance = kotlin.math.abs(luminance(candidate) - lum)
+                if (distance < bestDistance) {
+                    bestDistance = distance
+                    best = candidate
+                }
+            }
+            best
+        } else null
+
         fun routeColor(color: Int): Int {
             if (colorMode) return color
-            if (twelveShadeMode) {
-                val lum = luminance(color)
-                var best = ColorPalette.swatchAt(0) ?: android.graphics.Color.BLACK
-                var bestDistance = Int.MAX_VALUE
-                for (slot in 0 until 12) {
-                    val candidate = ColorPalette.swatchAt(slot) ?: continue
-                    val distance = kotlin.math.abs(luminance(candidate) - lum)
-                    if (distance < bestDistance) {
-                        bestDistance = distance
-                        best = candidate
-                    }
-                }
-                return best
-            }
+            if (twelveShadeMode) return shadeLookup!![luminance(color)]
             return android.graphics.Color.BLACK
         }
 
