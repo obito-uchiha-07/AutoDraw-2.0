@@ -70,6 +70,6 @@ jobs:
           name: AutoDraw-Debug-APK
           path: app/build/outputs/apk/debug/*.apk
           if-no-files-found: error
-          # APK is already a ZIP container; avoid recompressing it inside the artifact ZIP.
-          compression-level: 0
+          # Compress the APK payload to reduce download size and lower the chance of interrupted mobile downloads.
+          compression-level: 6
 
