@@ -21,7 +21,8 @@ private val LiveMuted = Color(0xFF9AA6BA)
 fun VyroxLiveCenter(
     plan: VyroxStrokePlan?, completedStrokes: Int, drawingActive: Boolean, paused: Boolean,
     events: List<String>, sessionActive: Boolean, currentMode: String, currentSubMode: String,
-    processing: Boolean, sessionMessage: String, onStart: () -> Unit, onPauseResume: () -> Unit, onStop: () -> Unit
+    brushWidthPx: Int, processing: Boolean, sessionMessage: String,
+    onStart: () -> Unit, onPauseResume: () -> Unit, onStop: () -> Unit
 ) {
     val total = plan?.strokes?.size ?: 0
     val serviceCompleted = VyroxDrawingSession.completed
@@ -47,7 +48,7 @@ fun VyroxLiveCenter(
             contentAlignment = Alignment.Center
         ) {
             if (plan != null) {
-                VyroxStrokeCanvas(plan, completed, Modifier.fillMaxSize())
+                VyroxStrokeCanvas(plan, completed, Modifier.fillMaxSize(), brushWidthPx)
             } else {
                 Text(if (processing) "PREPARING DRAWING…" else "SELECT AN IMAGE TO START", color = LiveMuted, fontSize = 10.sp)
             }
