@@ -485,13 +485,24 @@ class VyroxAccessibilityService : AccessibilityService() {
     }
 
     internal fun hideFrameOverlay() {
-        startService(Intent(this, SmartDrawingFrameService::class.java).setAction(SmartDrawingFrameService.ACTION_HIDE))
+        // Overlay visibility must never abort START/RESUME. Android may reject a
+        // background service start on some OEM builds; keep drawing session alive
+        // and record the precise platform error for diagnostics.
+        runCatching {
+            startService(Intent(this, SmartDrawingFrameService::class.java).setAction(SmartDrawingFrameService.ACTION_HIDE))
+        }.onFailure { error ->
+            Log.e("VYROX", "Unable to hide Smart Drawing Frame", error)
+        }
     }
 
     internal fun showFrameOverlay() {
         val enabled = getSharedPreferences("vyrox_frame_bounds", MODE_PRIVATE).getBoolean("enabled", false)
         if (enabled && !VyroxDrawingSession.awaitingColor) {
-            startService(Intent(this, SmartDrawingFrameService::class.java).setAction(SmartDrawingFrameService.ACTION_SHOW))
+            runCatching {
+                startService(Intent(this, SmartDrawingFrameService::class.java).setAction(SmartDrawingFrameService.ACTION_SHOW))
+            }.onFailure { error ->
+                Log.e("VYROX", "Unable to show Smart Drawing Frame", error)
+            }
         }
     }
 
