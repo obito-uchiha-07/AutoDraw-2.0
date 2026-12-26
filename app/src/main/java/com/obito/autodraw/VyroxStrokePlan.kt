@@ -132,6 +132,32 @@ object VyroxStrokePlanner {
         val backgroundG = channelMedian { android.graphics.Color.green(it) }
         val backgroundB = channelMedian { android.graphics.Color.blue(it) }
 
+        // Local integral-image mean lets OUTLINE retain faint engraving,
+        // thin grey contours and texture without treating the whole image as
+        // a single global black/white threshold.
+        val integral = IntArray((width + 1) * (height + 1))
+        for (y in 1..height) {
+            var rowSum = 0
+            for (x in 1..width) {
+                rowSum += luminance(pixels[(y - 1) * width + (x - 1)])
+                integral[y * (width + 1) + x] =
+                    integral[(y - 1) * (width + 1) + x] + rowSum
+            }
+        }
+        fun localMean(x: Int, y: Int): Int {
+            val radius = 8
+            val left = (x - radius).coerceAtLeast(0)
+            val right = (x + radius + 1).coerceAtMost(width)
+            val top = (y - radius).coerceAtLeast(0)
+            val bottom = (y + radius + 1).coerceAtMost(height)
+            val stride = width + 1
+            val sum = integral[bottom * stride + right] -
+                integral[top * stride + right] -
+                integral[bottom * stride + left] +
+                integral[top * stride + left]
+            return sum / ((right - left) * (bottom - top)).coerceAtLeast(1)
+        }
+
         // Ordered halftone thresholds preserve light and mid-tone detail in
         // continuous-tone styles. A single fixed cutoff discarded every
         // highlight and half of the levels produced by COMIC/PIXEL ART.
@@ -156,6 +182,11 @@ object VyroxStrokePlanner {
             if (twelveShadeMode) {
                 // Preserve tonal texture; draw it with grayscale pen strokes.
                 return if (darkBackground) lum > 8 else lum < 248
+            }
+            if (mode == "OUTLINE") {
+                val mean = localMean(x, y)
+                val localContrast = maxOf(10, (if (darkBackground) 255 - mean else mean) / 12)
+                return if (darkBackground) lum > mean + localContrast else lum < mean - localContrast
             }
             if (mode == "PIXEL ART") {
                 val thresholdAtPixel = bayer4[(y and 3) * 4 + (x and 3)]
