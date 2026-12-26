@@ -8,6 +8,8 @@ import android.graphics.Paint
 import android.graphics.PixelFormat
 import android.graphics.Typeface
 import android.os.IBinder
+import android.provider.Settings
+import android.util.Log
 import android.view.Gravity
 import android.view.MotionEvent
 import android.view.View
@@ -31,14 +33,26 @@ class SmartDrawingFrameService : Service() {
     }
 
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
-        when (intent?.action ?: ACTION_SHOW) {
-            ACTION_SHOW, ACTION_TOGGLE -> showFrame()
-            ACTION_HIDE -> setFrameVisible(false)
-            ACTION_STOP -> {
-                getSharedPreferences(PREFS, MODE_PRIVATE).edit().putBoolean("enabled", false).apply()
-                removeFrame()
-                stopSelf()
+        if (android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.M && !Settings.canDrawOverlays(this)) {
+            getSharedPreferences(PREFS, MODE_PRIVATE).edit().putBoolean("enabled", false).apply()
+            stopSelf(startId)
+            return START_NOT_STICKY
+        }
+        try {
+            when (intent?.action ?: ACTION_SHOW) {
+                ACTION_SHOW, ACTION_TOGGLE -> showFrame()
+                ACTION_HIDE -> setFrameVisible(false)
+                ACTION_STOP -> {
+                    getSharedPreferences(PREFS, MODE_PRIVATE).edit().putBoolean("enabled", false).apply()
+                    removeFrame()
+                    stopSelf()
+                }
             }
+        } catch (error: Exception) {
+            Log.e("VYROX", "Smart frame overlay failed", error)
+            removeFrame()
+            getSharedPreferences(PREFS, MODE_PRIVATE).edit().putBoolean("enabled", false).apply()
+            stopSelf(startId)
         }
         return START_NOT_STICKY
     }
@@ -74,7 +88,10 @@ class SmartDrawingFrameService : Service() {
         params = lp
         frame = view
         prefs.edit().putInt("x", x).putInt("y", y).putInt("width", width).putInt("height", height).putBoolean("has_bounds", true).apply()
-        manager.addView(view, lp)
+        try { manager.addView(view, lp) } catch (error: Exception) {
+            frame = null; params = null
+            throw error
+        }
         // The large transparent frame must never consume drawing touches.
         // Only two small grips are touchable: top-left moves, bottom-right resizes.
         addFrameGrip(isMove = true)
@@ -111,7 +128,10 @@ class SmartDrawingFrameService : Service() {
             y = if (p == null) 0 else if (isMove) p.y else p.y + p.height - size
         }
         if (isMove) moveHandle = grip else resizeHandle = grip
-        manager.addView(grip, lp)
+        try { manager.addView(grip, lp) } catch (error: Exception) {
+            if (isMove) moveHandle = null else resizeHandle = null
+            throw error
+        }
         var downX = 0f
         var downY = 0f
         var startX = 0
