@@ -286,30 +286,25 @@ class VyroxFloatingService : Service() {
             if (!(VyroxDrawingSession.running && !VyroxDrawingSession.paused)) {
                 syncControllerTouchThrough(true)
             }
-            when {
-                VyroxDrawingSession.running && !VyroxDrawingSession.paused -> VyroxDrawingSession.pause()
-                VyroxDrawingSession.paused -> VyroxDrawingSession.resume()
-                else -> VyroxDrawingSession.start()
-            }
+            val accepted = runCatching {
+                when {
+                    VyroxDrawingSession.running && !VyroxDrawingSession.paused -> VyroxDrawingSession.pause()
+                    VyroxDrawingSession.paused -> VyroxDrawingSession.resume()
+                    else -> VyroxDrawingSession.start()
+                }
+            }.onFailure { error ->
+                Log.e("VYROX", "Drawing controller action failed", error)
+                VyroxDrawingSession.status = "START FAILED · ${error.javaClass.simpleName}"
+            }.getOrDefault(false)
             syncControllerTouchThrough()
-            // Palette modes pause at each manual colour change. Collapse to a
-            // visible PICK bubble as well as during continuous drawing so the
-            // floating controller never remains hidden behind the target app.
-            if (VyroxDrawingSession.running &&
-                (!VyroxDrawingSession.paused || VyroxDrawingSession.awaitingColor)
-            ) {
-                // Defer WindowManager remove/add until the current click dispatch ends.
-                mainHandler.postDelayed({
-                    if (VyroxDrawingSession.running &&
-                        (!VyroxDrawingSession.paused || VyroxDrawingSession.awaitingColor)
-                    ) showBubbleSafely()
-                }, 90L)
-                return@setOnClickListener
-            }
+            // Keep the expanded controller attached to WindowManager during
+            // START/CONTINUE. Replacing it with a bubble here caused the only
+            // visible control to disappear on some Android builds. The user can
+            // still collapse it manually from the header after drawing begins.
             toggle.text = if (VyroxDrawingSession.awaitingColor) "CONTINUE DRAWING" else if (VyroxDrawingSession.running && !VyroxDrawingSession.paused) "PAUSE" else if (VyroxDrawingSession.running || VyroxDrawingSession.completed > 0) "RESUME" else "START"
             stats.text = progressText()
             statusLine.text = VyroxDrawingSession.status
-            if (!VyroxDrawingSession.running && !VyroxDrawingSession.awaitingColor) {
+            if (!accepted || !VyroxDrawingSession.running || VyroxDrawingSession.awaitingColor) {
                 Toast.makeText(this@VyroxFloatingService, VyroxDrawingSession.status, Toast.LENGTH_LONG).show()
             }
         }
