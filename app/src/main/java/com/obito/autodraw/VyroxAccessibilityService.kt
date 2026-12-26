@@ -16,6 +16,7 @@ import android.graphics.Bitmap
 import android.os.Build
 import android.os.PowerManager
 import android.os.SystemClock
+import android.util.Log
 import kotlin.math.min
 import android.widget.Toast
 import android.view.accessibility.AccessibilityEvent
