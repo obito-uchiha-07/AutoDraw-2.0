@@ -116,6 +116,69 @@ object VyroxStrokePlanner {
         borderSamples.sort()
         val borderMedian = borderSamples.getOrElse(borderSamples.size / 2) { 255 }
         val darkBackground = borderMedian < 128
+
+        // COLOR mode must not spend thousands of manual palette strokes repainting
+        // a plain white canvas. Detect a neutral bright border colour and flood-fill
+        // only the border-connected near-background region. Foreground white details
+        // enclosed by artwork remain drawable; exact palette swatches are untouched.
+        val colorBackgroundMask: BooleanArray? = if (colorMode && borderMedian >= 238) {
+            val borderColors = HashMap<Int, Int>()
+            fun countBorderColor(color: Int) {
+                borderColors[color] = (borderColors[color] ?: 0) + 1
+            }
+            for (x in 0 until width step sampleStepX) {
+                countBorderColor(pixels[x])
+                countBorderColor(pixels[(height - 1) * width + x])
+            }
+            for (y in 0 until height step sampleStepY) {
+                countBorderColor(pixels[y * width])
+                countBorderColor(pixels[y * width + width - 1])
+            }
+            val background = borderColors.maxByOrNull { it.value }?.key
+            if (background != null) {
+                val bgR = android.graphics.Color.red(background)
+                val bgG = android.graphics.Color.green(background)
+                val bgB = android.graphics.Color.blue(background)
+                val neutral = maxOf(bgR, bgG, bgB) - minOf(bgR, bgG, bgB) <= 20 &&
+                    (299 * bgR + 587 * bgG + 114 * bgB) / 1000 >= 238
+                if (neutral) {
+                    val mask = BooleanArray(width * height)
+                    val queue = IntArray(width * height)
+                    var head = 0
+                    var tail = 0
+                    fun isBackground(index: Int): Boolean {
+                        val color = pixels[index]
+                        return kotlin.math.abs(android.graphics.Color.red(color) - bgR) <= 22 &&
+                            kotlin.math.abs(android.graphics.Color.green(color) - bgG) <= 22 &&
+                            kotlin.math.abs(android.graphics.Color.blue(color) - bgB) <= 22
+                    }
+                    fun enqueue(index: Int) {
+                        if (!mask[index] && isBackground(index)) {
+                            mask[index] = true
+                            queue[tail++] = index
+                        }
+                    }
+                    for (x in 0 until width) {
+                        enqueue(x)
+                        enqueue((height - 1) * width + x)
+                    }
+                    for (y in 0 until height) {
+                        enqueue(y * width)
+                        enqueue(y * width + width - 1)
+                    }
+                    while (head < tail) {
+                        val index = queue[head++]
+                        val x = index % width
+                        val y = index / width
+                        if (x > 0) enqueue(index - 1)
+                        if (x + 1 < width) enqueue(index + 1)
+                        if (y > 0) enqueue(index - width)
+                        if (y + 1 < height) enqueue(index + width)
+                    }
+                    mask
+                } else null
+            } else null
+        } else null
         // Local integral-image mean lets OUTLINE retain faint engraving,
         // thin grey contours and texture without treating the whole image as
         // a single global black/white threshold.
@@ -160,9 +223,10 @@ object VyroxStrokePlanner {
             if (android.graphics.Color.alpha(color) < 128) return false
             val lum = luminance(color)
             if (colorMode) {
-                // Keep the entire uploaded colour image, including its background
-                // and exact black pixels. Border colour is image content too.
-                return true
+                // Leave a plain white canvas as untouched paper instead of
+                // generating invisible white-pen strokes for every background run.
+                // Enclosed white details and all non-background palette pixels remain.
+                return colorBackgroundMask?.get(y * width + x) != true
             }
             if (twelveShadeMode) {
                 // Preserve tonal texture; draw it with grayscale pen strokes.
