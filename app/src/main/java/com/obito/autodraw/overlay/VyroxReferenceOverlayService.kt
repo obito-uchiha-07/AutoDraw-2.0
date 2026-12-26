@@ -5,6 +5,8 @@ import android.content.Intent
 import android.graphics.PixelFormat
 import android.os.Build
 import android.os.IBinder
+import android.provider.Settings
+import android.util.Log
 import android.view.Gravity
 import android.view.WindowManager
 import android.widget.ImageView
@@ -22,10 +24,20 @@ class VyroxReferenceOverlayService : Service() {
     }
 
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
-        when (intent?.action ?: ACTION_TOGGLE) {
-            ACTION_SHOW -> showReference()
-            ACTION_HIDE -> { hideReference(); stopSelf() }
-            ACTION_TOGGLE -> if (imageView == null) showReference() else { hideReference(); stopSelf() }
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.M && !Settings.canDrawOverlays(this)) {
+            stopSelf(startId)
+            return START_NOT_STICKY
+        }
+        try {
+            when (intent?.action ?: ACTION_TOGGLE) {
+                ACTION_SHOW -> showReference()
+                ACTION_HIDE -> { hideReference(); stopSelf() }
+                ACTION_TOGGLE -> if (imageView == null) showReference() else { hideReference(); stopSelf() }
+            }
+        } catch (error: Exception) {
+            Log.e("VYROX", "Reference overlay failed", error)
+            hideReference()
+            stopSelf(startId)
         }
         return START_NOT_STICKY
     }
@@ -56,8 +68,13 @@ class VyroxReferenceOverlayService : Service() {
             WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE or WindowManager.LayoutParams.FLAG_NOT_TOUCHABLE or WindowManager.LayoutParams.FLAG_LAYOUT_IN_SCREEN,
             PixelFormat.TRANSLUCENT
         ).apply { gravity = Gravity.TOP or Gravity.START; this.x = x; this.y = y; alpha = 0.35f }
-        imageView = view
-        manager.addView(view, params)
+        try {
+            manager.addView(view, params)
+            imageView = view
+        } catch (error: Exception) {
+            imageView = null
+            throw error
+        }
     }
 
     private fun hideReference() {
