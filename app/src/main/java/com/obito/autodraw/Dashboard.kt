@@ -390,10 +390,6 @@ fun VyroxDashboard() {
         }
         val result = processedPair
         if (imageUri == uri) {
-            if (result != null) {
-                processedPreview = result
-                VyroxDrawingSession.referenceBitmap = result
-            }
             val generatedPlan = try {
                 imagePipelineMutex.lock()
                 try {
@@ -412,9 +408,16 @@ fun VyroxDashboard() {
                 android.util.Log.e("VYROX", "Stroke plan generation failed · mode=$mode", error)
                 null
             }
-            // Retain the old visible preview if planning fails, but never expose
-            // that stale plan to the drawing executor for the newly selected mode.
-            if (generatedPlan != null) strokePlan = generatedPlan
+            // Publish the processed preview and its plan atomically. If planning
+            // fails, keep the previous preview visible instead of pairing a new
+            // bitmap with stale stroke coordinates from the previous image/mode.
+            if (generatedPlan != null && result != null) {
+                processedPreview = result
+                VyroxDrawingSession.referenceBitmap = result
+                strokePlan = generatedPlan
+            } else if (result != null && !result.isRecycled) {
+                result.recycle()
+            }
             VyroxDrawingSession.setPlan(generatedPlan, mode)
             withContext(Dispatchers.IO) {
                 if (generatedPlan != null) VyroxDrawingSession.savePlan(context)
