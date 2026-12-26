@@ -76,7 +76,8 @@ object VyroxStrokePlanner {
         bitmap: Bitmap,
         preserveExactColors: Boolean = false,
         mode: String = "OUTLINE",
-        distributedScan: Boolean = false
+        distributedScan: Boolean = false,
+        brushWidthPx: Int = 1
     ): VyroxStrokePlan {
         require(!bitmap.isRecycled && bitmap.width > 0 && bitmap.height > 0) {
             "Image is empty or recycled"
@@ -342,12 +343,19 @@ object VyroxStrokePlanner {
         // It is intentionally limited to tonal/monochrome modes: COLOR must keep
         // exact palette-colour regions and must not receive mixed-colour diagonals.
         if (diagonalMode) {
-            val diagonalSpacing = when (mode) {
+            val baseDiagonalSpacing = when (mode) {
                 "SKETCH", "COMIC" -> 4
                 "12-SHADE", "SHADING" -> 4
                 "BLACK & WHITE" -> 5
                 else -> 6
             }
+            // A 2px target brush covers twice the diameter. Halve supplemental
+            // hatch spacing so tonal modes overlap instead of leaving pinholes.
+            // The primary horizontal/vertical raster passes stay at 1px pitch
+            // for both profiles, preserving fine contours and full-canvas coverage.
+            val diagonalSpacing = if (brushWidthPx >= 2) {
+                (baseDiagonalSpacing / 2).coerceAtLeast(2)
+            } else baseDiagonalSpacing
             fun addDiagonalFamily(positiveSlope: Boolean) {
                 val firstOffset = if (positiveSlope) -(height - 1) else 0
                 val lastOffset = if (positiveSlope) width - 1 else width + height - 2
@@ -513,7 +521,7 @@ object VyroxStrokePlanner {
  * Non-antialiased square-capped strokes keep the preview close to the
  * horizontal row-run geometry; target brush width remains target-app-specific.
  */
-private class StrokePreviewCache(val plan: VyroxStrokePlan) {
+private class StrokePreviewCache(val plan: VyroxStrokePlan, brushWidthPx: Int) {
     val bitmap: Bitmap = Bitmap.createBitmap(plan.width, plan.height, Bitmap.Config.ARGB_8888)
     private val canvas = AndroidCanvas(bitmap)
     private val paint = Paint().apply {
@@ -521,7 +529,7 @@ private class StrokePreviewCache(val plan: VyroxStrokePlan) {
         style = Paint.Style.STROKE
         strokeCap = Paint.Cap.SQUARE
         strokeJoin = Paint.Join.MITER
-        strokeWidth = 1f
+        strokeWidth = brushWidthPx.coerceIn(1, 2).toFloat()
     }
     var renderedCount: Int = 0
         private set
@@ -572,8 +580,13 @@ private class StrokePreviewCache(val plan: VyroxStrokePlan) {
 }
 
 @Composable
-fun VyroxStrokeCanvas(plan: VyroxStrokePlan?, completed: Int, modifier: Modifier = Modifier) {
-    val cache = remember(plan) { plan?.let(::StrokePreviewCache) }
+fun VyroxStrokeCanvas(
+    plan: VyroxStrokePlan?,
+    completed: Int,
+    modifier: Modifier = Modifier,
+    brushWidthPx: Int = 1
+) {
+    val cache = remember(plan, brushWidthPx) { plan?.let { StrokePreviewCache(it, brushWidthPx) } }
     val previewImage = remember(cache) { cache?.bitmap?.asImageBitmap() }
     var renderedVersion by remember(cache) { mutableIntStateOf(0) }
 
