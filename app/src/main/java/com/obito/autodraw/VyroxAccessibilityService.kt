@@ -698,12 +698,14 @@ class VyroxAccessibilityService : AccessibilityService() {
                     return
                 }
                 VyroxDrawingSession.inFlight = false
-                if (!VyroxDrawingSession.running) {
-                    VyroxDrawingSession.service?.showFrameOverlay()
-                    return
-                }
+                // Always checkpoint an Android-confirmed batch, even if the
+                // user paused/stopped while that batch was still in progress.
                 VyroxDrawingSession.strokeBatchCompleted(batchSize)
-                dispatchNextStroke()
+                if (VyroxDrawingSession.running && !VyroxDrawingSession.paused) {
+                    dispatchNextStroke()
+                } else {
+                    VyroxDrawingSession.service?.showFrameOverlay()
+                }
             }
 
             override fun onCancelled(gestureDescription: GestureDescription?) {
