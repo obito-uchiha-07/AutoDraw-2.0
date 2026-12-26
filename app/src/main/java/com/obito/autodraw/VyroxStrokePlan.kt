@@ -75,7 +75,8 @@ object VyroxStrokePlanner {
     fun build(
         bitmap: Bitmap,
         preserveExactColors: Boolean = false,
-        mode: String = "OUTLINE"
+        mode: String = "OUTLINE",
+        distributedScan: Boolean = false
     ): VyroxStrokePlan {
         require(!bitmap.isRecycled && bitmap.width > 0 && bitmap.height > 0) {
             "Image is empty or recycled"
@@ -457,7 +458,53 @@ object VyroxStrokePlanner {
         }
         // Precompute route-order keys once. Computing a block hash from normalized
         // coordinates inside a comparison callback repeats the same math O(n log n).
-        if (colorMode || twelveShadeMode) {
+        if (distributedScan) {
+            // Progressive whole-canvas coverage: visit one stroke in every
+            // spatial block before returning for that block's next detail.
+            // Checkerboard parity + diagonal bands make consecutive visits
+            // jump across the canvas instead of completing a local cluster.
+            fun blockCoordinates(stroke: VyroxStroke): Pair<Int, Int> {
+                val bx = ((stroke.x1 * width).toInt().coerceAtLeast(0) / microBlock)
+                val by = ((stroke.y * height).toInt().coerceAtLeast(0) / microBlock)
+                return bx to by
+            }
+            fun spreadWithin(group: List<VyroxStroke>): List<VyroxStroke> {
+                val blocks = LinkedHashMap<Pair<Int, Int>, MutableList<VyroxStroke>>()
+                group.forEach { stroke ->
+                    val key = blockCoordinates(stroke)
+                    blocks.getOrPut(key) { ArrayList() }.add(stroke)
+                }
+                val orderedBlocks = blocks.keys.sortedWith(
+                    compareBy<Pair<Int, Int>> { it.first + it.second }
+                        .thenBy { (it.first + it.second) and 1 }
+                        .thenBy { it.second }
+                        .thenBy { it.first }
+                )
+                val result = ArrayList<VyroxStroke>(group.size)
+                var round = 0
+                while (result.size < group.size) {
+                    for (key in orderedBlocks) {
+                        val next = blocks[key]?.getOrNull(round)
+                        if (next != null) result.add(next)
+                    }
+                    round++
+                }
+                return result
+            }
+            val distributed = if (colorMode || twelveShadeMode) {
+                val paletteOrder = (0 until ColorPalette.SLOT_COUNT).associate { index ->
+                    (ColorPalette.swatchAt(index) ?: 0) to index
+                }
+                strokes.groupBy { paletteOrder[it.color] ?: Int.MAX_VALUE }
+                    .toSortedMap()
+                    .values
+                    .flatMap(::spreadWithin)
+            } else {
+                spreadWithin(strokes)
+            }
+            strokes.clear()
+            strokes.addAll(distributed)
+        } else if (colorMode || twelveShadeMode) {
             val paletteOrder = (0 until ColorPalette.SLOT_COUNT).associate { index ->
                 (ColorPalette.swatchAt(index) ?: 0) to index
             }
