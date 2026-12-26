@@ -182,7 +182,11 @@ class VyroxFloatingService : Service() {
         expanded = false
         val bubble = TextView(this).apply {
             isClickable = true
-            text = if (VyroxDrawingSession.running && !VyroxDrawingSession.paused) "PAUSE" else "O"
+            text = when {
+                VyroxDrawingSession.awaitingColor -> "PICK"
+                VyroxDrawingSession.running && !VyroxDrawingSession.paused -> "PAUSE"
+                else -> "O"
+            }
             textSize = 9f
             typeface = android.graphics.Typeface.DEFAULT_BOLD
             setTextColor(Color.WHITE)
@@ -193,7 +197,11 @@ class VyroxFloatingService : Service() {
                 setStroke(dp(2), neon)
             }
             elevation = dp(10).toFloat()
-            contentDescription = if (VyroxDrawingSession.running && !VyroxDrawingSession.paused) "Pause drawing and open VYROX controls" else "Open VYROX drawing controls"
+            contentDescription = when {
+                VyroxDrawingSession.awaitingColor -> "Open VYROX controls to continue after choosing the requested palette colour"
+                VyroxDrawingSession.running && !VyroxDrawingSession.paused -> "Pause drawing and open VYROX controls"
+                else -> "Open VYROX drawing controls"
+            }
         }
         addOverlay(bubble, dp(64), dp(40), bubble, compact = true)
         bubble.setOnTouchListener { _, event ->
@@ -270,7 +278,12 @@ class VyroxFloatingService : Service() {
                 else -> VyroxDrawingSession.start()
             }
             syncControllerTouchThrough()
-            if (VyroxDrawingSession.running && !VyroxDrawingSession.paused) {
+            // Palette modes pause at each manual colour change. Collapse to a
+            // visible PICK bubble as well as during continuous drawing so the
+            // floating controller never remains hidden behind the target app.
+            if (VyroxDrawingSession.running &&
+                (!VyroxDrawingSession.paused || VyroxDrawingSession.awaitingColor)
+            ) {
                 showBubble()
                 return@setOnClickListener
             }
