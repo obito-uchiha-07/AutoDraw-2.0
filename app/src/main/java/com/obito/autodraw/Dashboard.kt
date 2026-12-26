@@ -332,8 +332,24 @@ fun VyroxDashboard() {
                                     context, uri, sample, targetWidth, targetHeight
                                 )
                                 decoded = workingBitmap
-                                processed = ImageProcessor.process(workingBitmap, mode, tuning.detail, subMode)
-                                processingContext.ensureActive()
+                                val baseProcessed = ImageProcessor.process(workingBitmap, mode, tuning.detail, subMode)
+                                var keepBaseBitmap = false
+                                try {
+                                    // Detail/gap repair runs before stroke planning so the
+                                    // preview and Accessibility executor share the same raster.
+                                    val enhanced = VyroxDetailGapEngine.enhance(
+                                        baseProcessed,
+                                        mode = mode,
+                                        detail = tuning.detail
+                                    )
+                                    processed = enhanced.bitmap
+                                    keepBaseBitmap = enhanced.bitmap === baseProcessed
+                                    processingContext.ensureActive()
+                                } finally {
+                                    if (!keepBaseBitmap && !baseProcessed.isRecycled) {
+                                        baseProcessed.recycle()
+                                    }
+                                }
                             } catch (memory: OutOfMemoryError) {
                                 lastOutOfMemory = memory
                                 sample *= 2

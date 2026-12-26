@@ -2,7 +2,7 @@ name: AutoDraw Android Build
 
 on:
   push:
-    branches: [main, vyrox-integrated-dashboard]
+    branches: [main, vyrox-integrated-dashboard, "feature/**"]
   workflow_dispatch:
 
 concurrency:
