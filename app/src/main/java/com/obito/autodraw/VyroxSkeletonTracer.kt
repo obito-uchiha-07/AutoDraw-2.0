@@ -18,7 +18,7 @@ internal object VyroxSkeletonTracer {
         val visited = IntArray(mask.size)
         val paths = ArrayList<FloatArray>()
         // Reuse one primitive path buffer instead of boxing every visited pixel index.
-        val pathBuffer = IntArray(mask.size)
+        val pathBuffer = IntArray(mask.size + 1) // a closed loop repeats its start vertex
 
         fun degree(index: Int): Int {
             val x = index % width
