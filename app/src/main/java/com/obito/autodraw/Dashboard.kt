@@ -405,9 +405,11 @@ fun VyroxDashboard() {
                 }
             } catch (cancelled: CancellationException) {
                 throw cancelled
-            } catch (_: OutOfMemoryError) {
+            } catch (memory: OutOfMemoryError) {
+                android.util.Log.e("VYROX", "Stroke plan allocation failed · mode=$mode", memory)
                 null
-            } catch (_: Exception) {
+            } catch (error: Exception) {
+                android.util.Log.e("VYROX", "Stroke plan generation failed · mode=$mode", error)
                 null
             }
             // Retain the old visible preview if planning fails, but never expose
