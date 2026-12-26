@@ -7,8 +7,6 @@ import android.app.Service
 import android.content.Intent
 import android.graphics.Color
 import android.graphics.PixelFormat
-import android.graphics.Rect
-import android.graphics.Region
 import android.graphics.drawable.GradientDrawable
 import android.os.Build
 import android.os.IBinder
@@ -33,7 +31,6 @@ class VyroxFloatingService : Service() {
     private val neon = Color.rgb(0, 217, 255)
     private val cyan = Color.rgb(0, 217, 255)
     private var pauseButton: TextView? = null
-    private var touchableInsetsListener: android.view.ViewTreeObserver.OnComputeInternalInsetsListener? = null
     private val prefs by lazy { getSharedPreferences(PREFS, MODE_PRIVATE) }
 
     override fun onCreate() {
@@ -103,21 +100,15 @@ class VyroxFloatingService : Service() {
     }
 
     /**
-     * Keep the controller fully opaque and touchable. A restricted touchable
-     * region below lets canvas gestures pass through outside real controls.
+     * Keep the compact drawing control opaque and interactive.
      */
     private fun syncControllerTouchThrough(force: Boolean? = null) {
         val lp = params ?: return
-        var changed = false
-        if ((lp.flags and WindowManager.LayoutParams.FLAG_NOT_TOUCHABLE) != 0) {
+        if ((lp.flags and WindowManager.LayoutParams.FLAG_NOT_TOUCHABLE) != 0 || lp.alpha != 1f) {
             lp.flags = lp.flags and WindowManager.LayoutParams.FLAG_NOT_TOUCHABLE.inv()
-            changed = true
-        }
-        if (lp.alpha != 1f) {
             lp.alpha = 1f
-            changed = true
+            root?.let { view -> runCatching { wm.updateViewLayout(view, lp) } }
         }
-        if (changed) root?.let { view -> runCatching { wm.updateViewLayout(view, lp) } }
     }
 
     private fun addOverlay(view: View, width: Int, height: Int, dragHandle: View, compact: Boolean = false) {
@@ -146,34 +137,8 @@ class VyroxFloatingService : Service() {
         params = lp
         root = view
         wm.addView(view, lp)
-        installTouchableControlsRegion(view)
         makeDraggable(dragHandle)
         syncControllerTouchThrough()
-    }
-
-    private fun installTouchableControlsRegion(container: View) {
-        val listener = android.view.ViewTreeObserver.OnComputeInternalInsetsListener { info ->
-            info.setTouchableInsets(android.view.ViewTreeObserver.InternalInsetsInfo.TOUCHABLE_INSETS_REGION)
-            info.touchableRegion.setEmpty()
-            fun addTouchable(view: View) {
-                if (view.visibility != View.VISIBLE || view.width <= 0 || view.height <= 0) return
-                if (view.isClickable || view.isLongClickable) {
-                    val location = IntArray(2)
-                    view.getLocationOnScreen(location)
-                    info.touchableRegion.op(
-                        Rect(location[0], location[1], location[0] + view.width, location[1] + view.height),
-                        Region.Op.UNION
-                    )
-                }
-                if (view is android.view.ViewGroup) {
-                    for (index in 0 until view.childCount) addTouchable(view.getChildAt(index))
-                }
-            }
-            addTouchable(container)
-        }
-        touchableInsetsListener = listener
-        container.viewTreeObserver.addOnComputeInternalInsetsListener(listener)
-        container.requestLayout()
     }
 
     private fun makeDraggable(handle: View) {
@@ -217,7 +182,7 @@ class VyroxFloatingService : Service() {
         expanded = false
         val bubble = TextView(this).apply {
             isClickable = true
-            text = "O"
+            text = if (VyroxDrawingSession.running && !VyroxDrawingSession.paused) "Ⅱ" else "O"
             textSize = 13f
             typeface = android.graphics.Typeface.DEFAULT_BOLD
             setTextColor(Color.WHITE)
@@ -228,7 +193,7 @@ class VyroxFloatingService : Service() {
                 setStroke(dp(2), neon)
             }
             elevation = dp(10).toFloat()
-            contentDescription = "Open VYROX drawing controls"
+            contentDescription = if (VyroxDrawingSession.running && !VyroxDrawingSession.paused) "Pause drawing and open VYROX controls" else "Open VYROX drawing controls"
         }
         addOverlay(bubble, dp(30), dp(30), bubble, compact = true)
         bubble.setOnTouchListener { _, event ->
@@ -249,7 +214,10 @@ class VyroxFloatingService : Service() {
                     val a = bubble.getTag() as? IntArray
                     val moved = a != null && kotlin.math.abs(event.rawX.toInt() - a[2]) + kotlin.math.abs(event.rawY.toInt() - a[3]) > dp(6)
                     prefs.edit().putInt("x", lp.x).putInt("y", lp.y).apply()
-                    if (!moved) showExpanded()
+                    if (!moved) {
+                        if (VyroxDrawingSession.running && !VyroxDrawingSession.paused) VyroxDrawingSession.pause()
+                        showExpanded()
+                    }
                     true
                 }
                 else -> true
@@ -302,6 +270,10 @@ class VyroxFloatingService : Service() {
                 else -> VyroxDrawingSession.start()
             }
             syncControllerTouchThrough()
+            if (VyroxDrawingSession.running && !VyroxDrawingSession.paused) {
+                showBubble()
+                return@setOnClickListener
+            }
             toggle.text = if (VyroxDrawingSession.awaitingColor) "SELECT COLOUR" else if (VyroxDrawingSession.running && !VyroxDrawingSession.paused) "PAUSE" else if (VyroxDrawingSession.completed > 0) "RESUME" else "START"
             stats.text = progressText()
             statusLine.text = VyroxDrawingSession.status
@@ -561,11 +533,6 @@ class VyroxFloatingService : Service() {
     private fun removeCurrent() {
         pauseButton = null
         root?.let { runCatching { wm.removeView(it) } }
-        root?.viewTreeObserver?.let { observer ->
-            touchableInsetsListener?.let { listener ->
-                if (observer.isAlive) runCatching { observer.removeOnComputeInternalInsetsListener(listener) }
-            }
-        }
         touchableInsetsListener = null
         root = null
         params = null
