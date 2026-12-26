@@ -54,8 +54,21 @@ jobs:
       - name: Build Debug APK
         run: gradle assembleDebug
 
+      - name: Validate APK before packaging
+        shell: bash
+        run: |
+          set -euo pipefail
+          APK="$(find app/build/outputs/apk/debug -maxdepth 1 -type f -name '*.apk' -print -quit)"
+          test -n "$APK"
+          unzip -t "$APK"
+          "$ANDROID_HOME/build-tools/35.0.0/apksigner" verify --verbose "$APK"
+          sha256sum "$APK"
+
       - name: Upload APK
         uses: actions/upload-artifact@v4
         with:
           name: AutoDraw-Debug-APK
           path: app/build/outputs/apk/debug/*.apk
+          if-no-files-found: error
+          # APK is already a ZIP container; avoid recompressing it inside the artifact ZIP.
+          compression-level: 0
