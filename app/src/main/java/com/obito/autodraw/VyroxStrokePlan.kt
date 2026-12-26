@@ -117,26 +117,6 @@ object VyroxStrokePlanner {
         borderSamples.sort()
         val borderMedian = borderSamples.getOrElse(borderSamples.size / 2) { 255 }
         val darkBackground = borderMedian < 128
-        // RGB border medians identify the actual paper colour. Luminance-only
-        // filtering incorrectly erased pale yellows, cyan, pink and deep blues
-        // in COLOR mode even though they are valid palette swatches.
-        fun channelMedian(channel: (Int) -> Int): Int {
-            val values = ArrayList<Int>(borderSamples.size)
-            for (x in 0 until width step sampleStepX) {
-                values.add(channel(pixels[x]))
-                values.add(channel(pixels[(height - 1) * width + x]))
-            }
-            for (y in 0 until height step sampleStepY) {
-                values.add(channel(pixels[y * width]))
-                values.add(channel(pixels[y * width + width - 1]))
-            }
-            values.sort()
-            return values.getOrElse(values.size / 2) { 255 }
-        }
-        val backgroundR = channelMedian { android.graphics.Color.red(it) }
-        val backgroundG = channelMedian { android.graphics.Color.green(it) }
-        val backgroundB = channelMedian { android.graphics.Color.blue(it) }
-
         // Local integral-image mean lets OUTLINE retain faint engraving,
         // thin grey contours and texture without treating the whole image as
         // a single global black/white threshold.
