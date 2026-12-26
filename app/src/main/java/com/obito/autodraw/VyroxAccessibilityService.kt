@@ -16,6 +16,8 @@ import android.graphics.Bitmap
 import android.os.Build
 import android.os.PowerManager
 import android.os.SystemClock
+import android.os.Handler
+import android.os.Looper
 import android.util.Log
 import kotlin.math.min
 import android.widget.Toast
@@ -668,8 +670,25 @@ class VyroxAccessibilityService : AccessibilityService() {
         val gesture = builder.build()
         val planGeneration = VyroxDrawingSession.generation
         VyroxDrawingSession.inFlight = true
+        // Accessibility callbacks can occasionally be lost or delayed by OEM
+        // gesture dispatch. A watchdog prevents the session remaining forever
+        // inFlight with a frozen floating controller. The current batch is not
+        // marked complete unless Android actually calls onCompleted.
+        val callbackHandler = Handler(Looper.getMainLooper())
+        val gestureWatchdog = Runnable {
+            if (planGeneration == VyroxDrawingSession.generation && VyroxDrawingSession.inFlight) {
+                VyroxDrawingSession.inFlight = false
+                VyroxDrawingSession.pause()
+                VyroxDrawingSession.status =
+                    "GESTURE CALLBACK TIMEOUT · CHECK DRAWING APP · RESUME TO RETRY CURRENT BATCH"
+                persistSessionProgress()
+                showFrameOverlay()
+                Log.w("VYROX", "Gesture callback timeout; batch=$batchSize checkpoint=${VyroxDrawingSession.completed}")
+            }
+        }
         val accepted = runCatching { dispatchGesture(gesture, object : GestureResultCallback() {
             override fun onCompleted(gestureDescription: GestureDescription?) {
+                callbackHandler.removeCallbacks(gestureWatchdog)
                 if (planGeneration != VyroxDrawingSession.generation) {
                     VyroxDrawingSession.inFlight = false
                     VyroxDrawingSession.service?.showFrameOverlay()
@@ -685,6 +704,7 @@ class VyroxAccessibilityService : AccessibilityService() {
             }
 
             override fun onCancelled(gestureDescription: GestureDescription?) {
+                callbackHandler.removeCallbacks(gestureWatchdog)
                 if (planGeneration != VyroxDrawingSession.generation) {
                     VyroxDrawingSession.inFlight = false
                     VyroxDrawingSession.service?.showFrameOverlay()
@@ -700,7 +720,13 @@ class VyroxAccessibilityService : AccessibilityService() {
                 persistSessionProgress()
             }
         }, null) }.getOrDefault(false)
+        if (accepted) {
+            // Leave generous headroom over the planned sequential stroke time;
+            // slow OEMs get time to finish, but a lost callback cannot deadlock.
+            callbackHandler.postDelayed(gestureWatchdog, (nextStrokeStart + 12_000L).coerceAtLeast(18_000L))
+        }
         if (!accepted) {
+            callbackHandler.removeCallbacks(gestureWatchdog)
             VyroxDrawingSession.inFlight = false
             // Android did not accept this dispatch, so keep the current
             // checkpoint and allow a safe manual retry from the controller.
