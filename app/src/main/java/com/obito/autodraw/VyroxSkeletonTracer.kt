@@ -44,40 +44,40 @@ internal object VyroxSkeletonTracer {
                 throw IllegalStateException("Outline creates more than $MAX_PATHS connected paths; lower detail")
             }
             if (indices.isEmpty()) return
-            val smooth = ArrayList<Pair<Float, Float>>(indices.size * 2)
-            fun point(index: Int) =
-                (index % width).toFloat() / width to (index / width).toFloat() / height
+            fun x(index: Int) = (index % width).toFloat() / width
+            fun y(index: Int) = (index / width).toFloat() / height
+            val smoothPointCount = if (indices.size <= 2) indices.size else indices.size * 2
+            val smooth = FloatArray(smoothPointCount * 2)
             if (indices.size <= 2) {
-                indices.forEach { smooth.add(point(it)) }
+                indices.forEachIndexed { i, index ->
+                    smooth[i * 2] = x(index)
+                    smooth[i * 2 + 1] = y(index)
+                }
             } else {
-                smooth.add(point(indices.first()))
+                smooth[0] = x(indices.first())
+                smooth[1] = y(indices.first())
+                var out = 2
                 for (i in 0 until indices.lastIndex) {
-                    val a = point(indices[i])
-                    val b = point(indices[i + 1])
-                    smooth.add(0.75f * a.first + 0.25f * b.first to 0.75f * a.second + 0.25f * b.second)
-                    smooth.add(0.25f * a.first + 0.75f * b.first to 0.25f * a.second + 0.75f * b.second)
+                    val ax = x(indices[i]); val ay = y(indices[i])
+                    val bx = x(indices[i + 1]); val by = y(indices[i + 1])
+                    smooth[out++] = 0.75f * ax + 0.25f * bx
+                    smooth[out++] = 0.75f * ay + 0.25f * by
+                    smooth[out++] = 0.25f * ax + 0.75f * bx
+                    smooth[out++] = 0.25f * ay + 0.75f * by
                 }
-                smooth.add(point(indices.last()))
+                smooth[out++] = x(indices.last())
+                smooth[out] = y(indices.last())
             }
-            if (smooth.size <= MAX_POINTS_PER_PATH) {
-                val values = FloatArray(smooth.size * 2)
-                smooth.forEachIndexed { i, p -> values[i * 2] = p.first; values[i * 2 + 1] = p.second }
+            var startPoint = 0
+            while (startPoint < smoothPointCount) {
+                val endPoint = minOf(startPoint + MAX_POINTS_PER_PATH, smoothPointCount)
+                val values = smooth.copyOfRange(startPoint * 2, endPoint * 2)
                 paths.add(values)
-            } else {
-                var start = 0
-                while (start < smooth.lastIndex) {
-                    val end = minOf(start + MAX_POINTS_PER_PATH - 1, smooth.lastIndex)
-                    val values = FloatArray((end - start + 1) * 2)
-                    for (i in start..end) {
-                        values[(i - start) * 2] = smooth[i].first
-                        values[(i - start) * 2 + 1] = smooth[i].second
-                    }
-                    paths.add(values)
-                    if (paths.size >= MAX_PATHS && end < smooth.lastIndex) {
-                        throw IllegalStateException("Outline creates too many connected path segments")
-                    }
-                    start = end
+                if (paths.size >= MAX_PATHS && endPoint < smoothPointCount) {
+                    throw IllegalStateException("Outline creates too many connected path segments")
                 }
+                if (endPoint == smoothPointCount) break
+                startPoint = endPoint - 1
             }
         }
 
@@ -160,20 +160,26 @@ internal object VyroxSkeletonTracer {
                     for (x in 1 until width - 1) {
                         val index = y * width + x
                         if (!mask[index]) continue
-                        val p = booleanArrayOf(
-                            mask[index - width], mask[index - width + 1],
-                            mask[index + 1], mask[index + width + 1],
-                            mask[index + width], mask[index + width - 1],
-                            mask[index - 1], mask[index - width - 1]
-                        )
-                        var neighbors = 0
-                        var transitions = 0
-                        for (i in 0..7) {
-                            if (p[i]) neighbors++
-                            if (!p[i] && p[(i + 1) and 7]) transitions++
-                        }
+                        // Read the eight neighbours without allocating a temporary
+                        // BooleanArray for every foreground pixel in every thinning pass.
+                        val p2 = mask[index - width]
+                        val p3 = mask[index - width + 1]
+                        val p4 = mask[index + 1]
+                        val p5 = mask[index + width + 1]
+                        val p6 = mask[index + width]
+                        val p7 = mask[index + width - 1]
+                        val p8 = mask[index - 1]
+                        val p9 = mask[index - width - 1]
+                        val neighbors = (if (p2) 1 else 0) + (if (p3) 1 else 0) +
+                            (if (p4) 1 else 0) + (if (p5) 1 else 0) +
+                            (if (p6) 1 else 0) + (if (p7) 1 else 0) +
+                            (if (p8) 1 else 0) + (if (p9) 1 else 0)
+                        val transitions = (if (!p2 && p3) 1 else 0) +
+                            (if (!p3 && p4) 1 else 0) + (if (!p4 && p5) 1 else 0) +
+                            (if (!p5 && p6) 1 else 0) + (if (!p6 && p7) 1 else 0) +
+                            (if (!p7 && p8) 1 else 0) + (if (!p8 && p9) 1 else 0) +
+                            (if (!p9 && p2) 1 else 0)
                         if (neighbors !in 2..6 || transitions != 1) continue
-                        val p2 = p[0]; val p4 = p[2]; val p6 = p[4]; val p8 = p[6]
                         val removable = if (pass == 0) {
                             !(p2 && p4 && p6) && !(p4 && p6 && p8)
                         } else {
