@@ -71,11 +71,11 @@ private fun tuningFor(mode: String, profile: String = "BALANCED", context: andro
     val base = when (mode) {
         "OUTLINE" -> ModeTuning(1024, 88f, "Fine edge tracing · preserved contours")
         "COLOR" -> ModeTuning(1024, 82f, "Perceptual 120-swatch palette mapping")
-        "SHADING" -> ModeTuning(1024, 68f, "Smooth tonal transitions")
-        "BLACK & WHITE" -> ModeTuning(1024, 76f, "Clean threshold separation")
-        "SKETCH" -> ModeTuning(1024, 64f, "Pencil-like line extraction")
-        "COMIC" -> ModeTuning(1024, 78f, "Bold contours · simplified tones")
-        else -> ModeTuning(1024, 70f, "Pixel art")
+        "SHADING" -> ModeTuning(1024, 80f, "Rich tonal depth · preserved highlights")
+        "BLACK & WHITE" -> ModeTuning(1024, 86f, "Crisp contrast · fine shadow detail")
+        "SKETCH" -> ModeTuning(1024, 80f, "Sharper pencil contours · deeper strokes")
+        "COMIC" -> ModeTuning(1024, 86f, "Bold ink contours · richer tone separation")
+        else -> ModeTuning(1024, 80f, "Fine pixel detail · stronger tonal steps")
     }
     // Never upscale beyond the device's safe working-resolution tier.
     return base.copy(maxDimension = minOf(base.maxDimension, deviceLimit))
