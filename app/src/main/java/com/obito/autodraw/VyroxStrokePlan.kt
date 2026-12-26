@@ -243,190 +243,29 @@ object VyroxStrokePlanner {
             rows.add(rowRuns)
         }
 
-        // Join adjacent scan rows into one orthogonal polyline only when the
-        // next run actually touches the current endpoint column. This avoids
-        // drawing connector marks across blank/background regions.
-        val used = Array(height) { BooleanArray(rows[it].size) }
-        val maxPathVertices = 2048
-        for (y in 0 until height) {
-            for (runIndex in rows[y].indices) {
-                if (used[y][runIndex]) continue
-                val firstRun = rows[y][runIndex]
-                used[y][runIndex] = true
-                val points = ArrayList<Float>(64)
-                val firstStartX = if (y % 2 == 0) firstRun.left else firstRun.right
-                val firstEndX = if (y % 2 == 0) firstRun.right else firstRun.left
-                points.add(firstStartX.toFloat() / width)
-                points.add(y.toFloat() / height)
-                points.add(firstEndX.toFloat() / width)
-                points.add(y.toFloat() / height)
-
-                var currentY = y
-                var currentEndX = firstEndX
-                var currentColor = firstRun.color
-                while (currentY + 1 < height && points.size / 2 < maxPathVertices - 2) {
-                    val nextY = currentY + 1
-                    val nextIndex = rows[nextY].indices.firstOrNull { candidate ->
-                        if (used[nextY][candidate]) false else {
-                            val nextRun = rows[nextY][candidate]
-                            nextRun.color == currentColor &&
-                                currentEndX in nextRun.left..nextRun.right
-                        }
-                    } ?: break
-                    val nextRun = rows[nextY][nextIndex]
-                    used[nextY][nextIndex] = true
-                    val nextEndX = if (nextY % 2 == 0) nextRun.right else nextRun.left
-                    // Turn vertically at the shared column, then continue
-                    // horizontally across the next scan band.
-                    points.add(currentEndX.toFloat() / width)
-                    points.add(nextY.toFloat() / height)
-                    points.add(nextEndX.toFloat() / width)
-                    points.add(nextY.toFloat() / height)
-                    currentY = nextY
-                    currentEndX = nextEndX
-                }
-
+        // Emit each exact contiguous raster run as a straight pen stroke.
+        // Do not join rows into a right-angle serpentine: those long orthogonal
+        // polylines are what make the pen look like it is crawling.
+        // Every drawable source pixel belongs to exactly one horizontal run;
+        // 2px brush profiles overlap naturally because row pitch remains 1px.
+        for (y in rows.indices) {
+            for (run in rows[y]) {
                 if (strokes.size >= MAX_STROKES) {
                     throw IllegalStateException(
                         "Image creates more than $MAX_STROKES separate pen paths; use a lower detail setting"
                     )
                 }
-                val path = points.toFloatArray()
+                val normalizedY = y.toFloat() / height
                 strokes.add(
                     VyroxStroke(
-                        x1 = path[0],
-                        y = path[1],
-                        x2 = path[path.size - 2],
-                        color = currentColor,
-                        y2 = path[path.size - 1],
-                        pathPoints = if (path.size > 4) path else floatArrayOf()
+                        x1 = run.left.toFloat() / width,
+                        y = normalizedY,
+                        x2 = run.right.toFloat() / width,
+                        color = run.color,
+                        y2 = normalizedY
                     )
                 )
             }
-        }
-
-        // Add a complementary vertical scan pass. Horizontal rows keep
-        // contours and broad structure; vertical runs close the small gaps
-        // between rows and preserve narrow upright details.
-        for (x in 0 until width) {
-            var y = 0
-            while (y < height) {
-                val pixel = pixels[y * width + x]
-                if (!drawableMask[y * width + x]) {
-                    y++
-                    continue
-                }
-                val runColor = routedColors[y * width + x]
-                val startY = y
-                y++
-                while (y < height) {
-                    val next = pixels[y * width + x]
-                    if (!drawableMask[y * width + x] || routedColors[y * width + x] != runColor) break
-                    y++
-                }
-                if (strokes.size >= MAX_STROKES) {
-                    throw IllegalStateException("Image creates more than $MAX_STROKES pen paths; reduce detail")
-                }
-                strokes.add(
-                    VyroxStroke(
-                        x1 = x.toFloat() / width,
-                        y = startY.toFloat() / height,
-                        x2 = x.toFloat() / width,
-                        y2 = (y - 1).toFloat() / height,
-                        color = runColor
-                    )
-                )
-            }
-        }
-
-        // Adaptive diagonal cross-hatching supplements the orthogonal passes.
-        // It is intentionally limited to tonal/monochrome modes: COLOR must keep
-        // exact palette-colour regions and must not receive mixed-colour diagonals.
-        if (diagonalMode) {
-            val baseDiagonalSpacing = when (mode) {
-                "SKETCH", "COMIC" -> 4
-                "12-SHADE", "SHADING" -> 4
-                "BLACK & WHITE" -> 5
-                else -> 6
-            }
-            // A 2px target brush covers twice the diameter. Halve supplemental
-            // hatch spacing so tonal modes overlap instead of leaving pinholes.
-            // The primary horizontal/vertical raster passes stay at 1px pitch
-            // for both profiles, preserving fine contours and full-canvas coverage.
-            val diagonalSpacing = if (brushWidthPx >= 2) {
-                (baseDiagonalSpacing / 2).coerceAtLeast(2)
-            } else baseDiagonalSpacing
-            fun addDiagonalFamily(positiveSlope: Boolean) {
-                val firstOffset = if (positiveSlope) -(height - 1) else 0
-                val lastOffset = if (positiveSlope) width - 1 else width + height - 2
-                var offset = firstOffset
-                while (offset <= lastOffset) {
-                    val maxSteps = width + height
-                    var activeColor: Int? = null
-                    var startX = 0
-                    var startY = 0
-                    var endX = 0
-                    var endY = 0
-                    var count = 0
-                    fun flushSegment() {
-                        if (count >= 2 && strokes.size < MAX_STROKES) {
-                            strokes.add(
-                                VyroxStroke(
-                                    x1 = startX.toFloat() / width,
-                                    y = startY.toFloat() / height,
-                                    x2 = endX.toFloat() / width,
-                                    y2 = endY.toFloat() / height,
-                                    color = activeColor ?: android.graphics.Color.BLACK
-                                )
-                            )
-                        }
-                    }
-                    for (step in 0 until maxSteps) {
-                        val x: Int
-                        val y: Int
-                        if (positiveSlope) {
-                            // x - y = offset, traverse down-right.
-                            x = if (offset >= 0) offset + step else step
-                            y = if (offset >= 0) step else -offset + step
-                        } else {
-                            // x + y = offset, traverse down-left.
-                            x = step
-                            y = offset - step
-                        }
-                        if (x !in 0 until width || y !in 0 until height) {
-                            flushSegment()
-                            activeColor = null
-                            count = 0
-                            continue
-                        }
-                        val pixel = pixels[y * width + x]
-                        val lum = luminance(pixel)
-                        val hatchEligible = drawableMask[y * width + x] &&
-                            if (darkBackground) lum > 35 else lum < 224
-                        val color = if (hatchEligible) routedColors[y * width + x] else null
-                        if (color == null || (activeColor != null && color != activeColor)) {
-                            flushSegment()
-                            activeColor = null
-                            count = 0
-                        }
-                        if (color != null) {
-                            if (activeColor == null) {
-                                activeColor = color
-                                startX = x
-                                startY = y
-                                count = 0
-                            }
-                            endX = x
-                            endY = y
-                            count++
-                        }
-                    }
-                    flushSegment()
-                    offset += diagonalSpacing
-                }
-            }
-            addDiagonalFamily(positiveSlope = true)
-            addDiagonalFamily(positiveSlope = false)
         }
 
         // Planner-only 12px micro-blocks distribute ordinary pen strokes across the canvas.
