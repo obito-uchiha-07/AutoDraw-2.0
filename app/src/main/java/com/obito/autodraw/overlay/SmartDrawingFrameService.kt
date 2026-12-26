@@ -83,7 +83,7 @@ class SmartDrawingFrameService : Service() {
             if (android.os.Build.VERSION.SDK_INT >= 26) WindowManager.LayoutParams.TYPE_APPLICATION_OVERLAY else WindowManager.LayoutParams.TYPE_PHONE,
             WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE or WindowManager.LayoutParams.FLAG_NOT_TOUCHABLE or WindowManager.LayoutParams.FLAG_LAYOUT_IN_SCREEN,
             PixelFormat.TRANSLUCENT
-        ).apply { gravity = Gravity.TOP or Gravity.START; this.x = x; this.y = y; alpha = 0.35f }
+        ).apply { gravity = Gravity.TOP or Gravity.START; this.x = x; this.y = y; alpha = 0.88f }
         val view = FrameView()
         params = lp
         frame = view
@@ -191,20 +191,25 @@ class SmartDrawingFrameService : Service() {
 
     private inner class FrameView : View(this@SmartDrawingFrameService) {
         private val density = resources.displayMetrics.density
-        private val accentPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-            color = 0xE600D9FF.toInt()
+        private val outerPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+            color = 0xFF00D9FF.toInt()
             style = Paint.Style.STROKE
-            strokeWidth = 1.35f * density
+            strokeWidth = 3.2f * density
+        }
+        private val accentPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+            color = 0xFF8AF2FF.toInt()
+            style = Paint.Style.STROKE
+            strokeWidth = 1.7f * density
         }
         private val innerPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-            color = 0x7000D9FF.toInt()
+            color = 0xCC00AFCF.toInt()
             style = Paint.Style.STROKE
-            strokeWidth = 0.7f * density
+            strokeWidth = 1.15f * density
         }
         private val tickPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-            color = 0x6600D9FF.toInt()
+            color = 0xCC00D9FF.toInt()
             style = Paint.Style.STROKE
-            strokeWidth = 0.8f * density
+            strokeWidth = 1.15f * density
         }
         private val handlePaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
             color = 0xEE00D9FF.toInt()
@@ -230,42 +235,41 @@ class SmartDrawingFrameService : Service() {
 
         override fun onDraw(canvas: Canvas) {
             super.onDraw(canvas)
-            val inset = 7f * density
+            val inset = 5f * density
             val right = width - inset
             val bottom = height - inset
-            // Advanced transparent plotter frame: double corner rails,
-            // calibration ticks and a subtle centre target. No filled overlay,
-            // so the artwork and drawing touches remain visible/unblocked.
-            val tick = 30f * density
-            val short = 9f * density
-            canvas.drawLine(inset, inset, inset + tick, inset, accentPaint)
-            canvas.drawLine(inset, inset, inset, inset + tick, accentPaint)
-            canvas.drawLine(right - tick, inset, right, inset, accentPaint)
-            canvas.drawLine(right, inset, right, inset + tick, accentPaint)
-            canvas.drawLine(inset, bottom - tick, inset, bottom, accentPaint)
-            canvas.drawLine(inset, bottom, inset + tick, bottom, accentPaint)
-            canvas.drawLine(right - tick, bottom, right, bottom, accentPaint)
-            canvas.drawLine(right, bottom - tick, right, bottom, accentPaint)
-            val inner = 3.5f * density
-            canvas.drawLine(inset + inner, inset + inner, inset + tick * .72f, inset + inner, innerPaint)
-            canvas.drawLine(inset + inner, inset + inner, inset + inner, inset + tick * .72f, innerPaint)
-            canvas.drawLine(right - tick * .72f, inset + inner, right - inner, inset + inner, innerPaint)
-            canvas.drawLine(right - inner, inset + inner, right - inner, inset + tick * .72f, innerPaint)
-            canvas.drawLine(inset + inner, bottom - inner, inset + tick * .72f, bottom - inner, innerPaint)
-            canvas.drawLine(inset + inner, bottom - tick * .72f, inset + inner, bottom - inner, innerPaint)
-            canvas.drawLine(right - tick * .72f, bottom - inner, right - inner, bottom - inner, innerPaint)
-            canvas.drawLine(right - inner, bottom - tick * .72f, right - inner, bottom - inner, innerPaint)
+            val corner = 34f * density
+            val gap = 4f * density
+            // Full four-sided perimeter replaces the faint corner-only border.
+            canvas.drawRect(inset, inset, right, bottom, outerPaint)
+            canvas.drawRect(inset + gap, inset + gap, right - gap, bottom - gap, accentPaint)
+            canvas.drawRect(inset + 8f * density, inset + 8f * density, right - 8f * density, bottom - 8f * density, innerPaint)
+            // Strong corner brackets and calibration ticks on every edge.
+            canvas.drawLine(inset, inset, inset + corner, inset, accentPaint)
+            canvas.drawLine(inset, inset, inset, inset + corner, accentPaint)
+            canvas.drawLine(right - corner, inset, right, inset, accentPaint)
+            canvas.drawLine(right, inset, right, inset + corner, accentPaint)
+            canvas.drawLine(inset, bottom - corner, inset, bottom, accentPaint)
+            canvas.drawLine(inset, bottom, inset + corner, bottom, accentPaint)
+            canvas.drawLine(right - corner, bottom, right, bottom, accentPaint)
+            canvas.drawLine(right, bottom - corner, right, bottom, accentPaint)
+            val tick = 8f * density
+            val step = 28f * density
+            var x = inset + corner + step
+            while (x < right - corner) { canvas.drawLine(x, inset, x, inset + tick, tickPaint); canvas.drawLine(x, bottom - tick, x, bottom, tickPaint); x += step }
+            var y = inset + corner + step
+            while (y < bottom - corner) { canvas.drawLine(inset, y, inset + tick, y, tickPaint); canvas.drawLine(right - tick, y, right, y, tickPaint); y += step }
             val midX = width / 2f
             val midY = height / 2f
-            canvas.drawLine(midX - short, midY, midX + short, midY, tickPaint)
-            canvas.drawLine(midX, midY - short, midX, midY + short, tickPaint)
-            val brand = "VYROX  /  SMART FRAME"
-            canvas.drawText(brand, inset + 9f * density, inset + 15f * density, namePaint)
-            canvas.drawText("CALIBRATED DRAW AREA", inset + 9f * density, inset + 26f * density, metaPaint)
+            val target = 10f * density
+            canvas.drawLine(midX - target, midY, midX + target, midY, tickPaint)
+            canvas.drawLine(midX, midY - target, midX, midY + target, tickPaint)
+            canvas.drawCircle(midX, midY, 3f * density, handlePaint)
+            canvas.drawText("VYROX  /  SMART FRAME", inset + 12f * density, inset + 19f * density, namePaint)
+            canvas.drawText("ACTIVE DRAW BOUNDARY", inset + 12f * density, inset + 31f * density, metaPaint)
             val sizeLabel = "${width} × ${height}"
-            canvas.drawText(sizeLabel, right - namePaint.measureText(sizeLabel) - 12f * density, bottom - 12f * density, metaPaint)
-            // The only resize affordance is the bottom-right cyan handle.
-            canvas.drawCircle(right, bottom, 7f * density, handlePaint)
+            canvas.drawText(sizeLabel, right - namePaint.measureText(sizeLabel) - 12f * density, bottom - 13f * density, metaPaint)
+            canvas.drawCircle(right, bottom, 8f * density, handlePaint)
         }
 
         override fun onTouchEvent(event: MotionEvent): Boolean {
