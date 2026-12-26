@@ -561,10 +561,18 @@ class VyroxAccessibilityService : AccessibilityService() {
             persistSessionProgress()
             return
         }
-        // Up to eight sequential (never overlapping) strokes share one Android
-        // gesture dispatch. COLOR remains one-at-a-time for manual swatch changes.
+        // Batch multiple strokes only while the selected physical pen colour
+        // remains unchanged. This removes a dispatch/callback round-trip per
+        // tiny run without ever drawing with the wrong palette swatch.
         val remainingStrokes = (plan.strokes.size - VyroxDrawingSession.completed).coerceAtLeast(0)
-        val batchSize = if (VyroxDrawingSession.mode in setOf("COLOR", "12-SHADE")) 1 else minOf(8, remainingStrokes)
+        val paletteMode = VyroxDrawingSession.mode in setOf("COLOR", "12-SHADE")
+        val firstColour = stroke.color
+        val sameColourRun = if (paletteMode) {
+            (0 until minOf(24, remainingStrokes)).takeWhile { offset ->
+                plan.strokes[VyroxDrawingSession.completed + offset].color == firstColour
+            }.size
+        } else 0
+        val batchSize = if (paletteMode) sameColourRun.coerceAtLeast(1) else minOf(16, remainingStrokes)
         if (batchSize <= 0) {
             VyroxDrawingSession.stop()
             return
@@ -572,7 +580,7 @@ class VyroxAccessibilityService : AccessibilityService() {
         // Give Android drawing apps enough touch time to register each run.
         // Duration scales with the actual on-screen path length instead of forcing
         // every stroke (including long lines) into an unreliable 28 ms gesture.
-        val interStrokeGap = 6L
+        val interStrokeGap = 2L
         var nextStrokeStart = 0L
         val builder = GestureDescription.Builder()
         for (index in 0 until batchSize) {
@@ -596,7 +604,7 @@ class VyroxAccessibilityService : AccessibilityService() {
             } else {
                 kotlin.math.abs(item.x2 - item.x1) * contentW
             }
-            val gestureDuration = (45L + (pathLengthPx * 0.22f).toLong()).coerceIn(45L, 1_400L)
+            val gestureDuration = (38L + (pathLengthPx * 0.14f).toLong()).coerceIn(38L, 800L)
             val path = Path().apply {
                 if (item.pathPoints.size >= 4) {
                     moveTo(
