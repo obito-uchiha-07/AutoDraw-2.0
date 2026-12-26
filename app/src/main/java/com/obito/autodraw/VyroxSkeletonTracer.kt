@@ -17,6 +17,8 @@ internal object VyroxSkeletonTracer {
         if (width >= 3 && height >= 3) thin(mask, width, height)
         val visited = IntArray(mask.size)
         val paths = ArrayList<FloatArray>()
+        // Reuse one primitive path buffer instead of boxing every visited pixel index.
+        val pathBuffer = IntArray(mask.size)
 
         fun degree(index: Int): Int {
             val x = index % width
@@ -39,39 +41,39 @@ internal object VyroxSkeletonTracer {
             visited[next] = visited[next] or (1 shl reverse)
         }
 
-        fun emit(indices: List<Int>) {
+        fun emit(pointCount: Int) {
             if (paths.size >= MAX_PATHS) {
                 throw IllegalStateException("Outline creates more than $MAX_PATHS connected paths; lower detail")
             }
-            if (indices.isEmpty()) return
-            fun x(index: Int) = (index % width).toFloat() / width
-            fun y(index: Int) = (index / width).toFloat() / height
-            val smoothPointCount = if (indices.size <= 2) indices.size else indices.size * 2
-            val smooth = FloatArray(smoothPointCount * 2)
-            if (indices.size <= 2) {
-                indices.forEachIndexed { i, index ->
-                    smooth[i * 2] = x(index)
-                    smooth[i * 2 + 1] = y(index)
-                }
-            } else {
-                smooth[0] = x(indices.first())
-                smooth[1] = y(indices.first())
-                var out = 2
-                for (i in 0 until indices.lastIndex) {
-                    val ax = x(indices[i]); val ay = y(indices[i])
-                    val bx = x(indices[i + 1]); val by = y(indices[i + 1])
-                    smooth[out++] = 0.75f * ax + 0.25f * bx
-                    smooth[out++] = 0.75f * ay + 0.25f * by
-                    smooth[out++] = 0.25f * ax + 0.75f * bx
-                    smooth[out++] = 0.25f * ay + 0.75f * by
-                }
-                smooth[out++] = x(indices.last())
-                smooth[out] = y(indices.last())
-            }
+            if (pointCount <= 0) return
+            val smoothPointCount = if (pointCount <= 2) pointCount else pointCount * 2
             var startPoint = 0
             while (startPoint < smoothPointCount) {
                 val endPoint = minOf(startPoint + MAX_POINTS_PER_PATH, smoothPointCount)
-                val values = smooth.copyOfRange(startPoint * 2, endPoint * 2)
+                val values = FloatArray((endPoint - startPoint) * 2)
+                for (outPoint in startPoint until endPoint) {
+                    val outIndex = (outPoint - startPoint) * 2
+                    if (pointCount <= 2) {
+                        val index = pathBuffer[outPoint]
+                        values[outIndex] = (index % width).toFloat() / width
+                        values[outIndex + 1] = (index / width).toFloat() / height
+                    } else if (outPoint == 0 || outPoint == smoothPointCount - 1) {
+                        val index = if (outPoint == 0) pathBuffer[0] else pathBuffer[pointCount - 1]
+                        values[outIndex] = (index % width).toFloat() / width
+                        values[outIndex + 1] = (index / width).toFloat() / height
+                    } else {
+                        val segment = (outPoint - 1) / 2
+                        val a = pathBuffer[segment]
+                        val b = pathBuffer[segment + 1]
+                        val weightA = if (outPoint % 2 == 1) 0.75f else 0.25f
+                        val ax = (a % width).toFloat() / width
+                        val ay = (a / width).toFloat() / height
+                        val bx = (b % width).toFloat() / width
+                        val by = (b / width).toFloat() / height
+                        values[outIndex] = weightA * ax + (1f - weightA) * bx
+                        values[outIndex + 1] = weightA * ay + (1f - weightA) * by
+                    }
+                }
                 paths.add(values)
                 if (paths.size >= MAX_PATHS && endPoint < smoothPointCount) {
                     throw IllegalStateException("Outline creates too many connected path segments")
@@ -89,12 +91,12 @@ internal object VyroxSkeletonTracer {
             if (firstX !in 0 until width || firstY !in 0 until height) return
             val first = firstY * width + firstX
             if (!mask[first] || hasEdge(start, firstDirection)) return
-            val points = ArrayList<Int>()
-            points.add(start)
+            var pointCount = 0
+            pathBuffer[pointCount++] = start
             markEdge(start, firstDirection, first)
             var previous = start
             var current = first
-            points.add(current)
+            pathBuffer[pointCount++] = current
             var guard = 0
             while (guard++ < mask.size) {
                 if (degree(current) != 2) break
@@ -117,10 +119,10 @@ internal object VyroxSkeletonTracer {
                 markEdge(current, nextDirection, next)
                 previous = current
                 current = next
-                points.add(current)
+                pathBuffer[pointCount++] = current
                 if (current == start) break
             }
-            emit(points)
+            emit(pointCount)
         }
 
         // Start at endpoints and junctions so every branch is its own smooth pen path.
@@ -128,7 +130,8 @@ internal object VyroxSkeletonTracer {
             if (!mask[index]) continue
             val degree = degree(index)
             if (degree == 0) {
-                emit(listOf(index))
+                pathBuffer[0] = index
+                emit(1)
             } else if (degree != 2) {
                 for (d in 0..7) walk(index, d)
             }
