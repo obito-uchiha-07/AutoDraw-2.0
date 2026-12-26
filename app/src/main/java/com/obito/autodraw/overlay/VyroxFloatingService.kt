@@ -173,8 +173,8 @@ class VyroxFloatingService : Service() {
         val type = if (Build.VERSION.SDK_INT >= 26) WindowManager.LayoutParams.TYPE_APPLICATION_OVERLAY else WindowManager.LayoutParams.TYPE_PHONE
         val screenW = resources.displayMetrics.widthPixels
         val screenH = resources.displayMetrics.heightPixels
-        val minW = if (compact) dp(34) else dp(190)
-        val minH = if (compact) dp(34) else dp(150)
+        val minW = if (compact) dp(30) else dp(190)
+        val minH = if (compact) dp(30) else dp(150)
         val w = width.coerceAtMost((screenW * 0.94f).toInt()).coerceAtLeast(minW)
         val usableH = (screenH - dp(48)).coerceAtLeast(dp(180))
         view.measure(
@@ -241,7 +241,7 @@ class VyroxFloatingService : Service() {
         expanded = false
         val bubble = TextView(this).apply {
             text = "O"
-            textSize = 16f
+            textSize = 13f
             typeface = android.graphics.Typeface.DEFAULT_BOLD
             setTextColor(Color.WHITE)
             gravity = Gravity.CENTER
@@ -253,7 +253,7 @@ class VyroxFloatingService : Service() {
             elevation = dp(10).toFloat()
             contentDescription = "Open VYROX drawing controls"
         }
-        addOverlay(bubble, dp(36), dp(36), bubble, compact = true)
+        addOverlay(bubble, dp(30), dp(30), bubble, compact = true)
         bubble.setOnTouchListener { _, event ->
             val lp = params ?: return@setOnTouchListener false
             when (event.actionMasked) {
