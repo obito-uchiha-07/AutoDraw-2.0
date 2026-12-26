@@ -10,6 +10,8 @@ import android.graphics.PixelFormat
 import android.graphics.drawable.GradientDrawable
 import android.os.Build
 import android.os.IBinder
+import android.provider.Settings
+import android.util.Log
 import android.view.Gravity
 import android.view.MotionEvent
 import android.view.View
@@ -35,11 +37,31 @@ class VyroxFloatingService : Service() {
 
     override fun onCreate() {
         super.onCreate()
-        startAsForeground()
-        getSharedPreferences(PREFS, MODE_PRIVATE).edit().putBoolean("enabled", true).apply()
-        wm = getSystemService(WINDOW_SERVICE) as WindowManager
-        showBubble()
-        showEmergencyStop()
+        try {
+            // Overlay permission can be revoked while VYROX is stopped or in
+            // the background. Never let WindowManager throw out of service startup.
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.M && !Settings.canDrawOverlays(this)) {
+                stopSelf()
+                return
+            }
+            startAsForeground()
+            wm = getSystemService(WINDOW_SERVICE) as WindowManager
+            showBubble()
+            showEmergencyStop()
+            getSharedPreferences(PREFS, MODE_PRIVATE).edit().putBoolean("enabled", true).apply()
+        } catch (error: Exception) {
+            Log.e("VYROX", "Floating controller startup failed", error)
+            runCatching { root?.let { wm.removeView(it) } }
+            root = null
+            runCatching { emergencyStop?.let { wm.removeView(it) } }
+            emergencyStop = null
+            getSharedPreferences(PREFS, MODE_PRIVATE).edit().putBoolean("enabled", false).apply()
+            if (Build.VERSION.SDK_INT >= 24) stopForeground(STOP_FOREGROUND_REMOVE) else {
+                @Suppress("DEPRECATION")
+                stopForeground(true)
+            }
+            stopSelf()
+        }
     }
 
     /**
@@ -573,7 +595,14 @@ class VyroxFloatingService : Service() {
         prefs.edit().putInt("x", lp.x).putInt("y", lp.y).apply()
     }
 
-    override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int = START_STICKY
+    override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.M && !Settings.canDrawOverlays(this)) {
+            getSharedPreferences(PREFS, MODE_PRIVATE).edit().putBoolean("enabled", false).apply()
+            stopSelf(startId)
+            return START_NOT_STICKY
+        }
+        return START_NOT_STICKY
+    }
 
     override fun onDestroy() {
         // Preserve the drawing checkpoint when the overlay service is closed.
