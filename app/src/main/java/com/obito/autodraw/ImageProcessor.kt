@@ -67,6 +67,35 @@ object ImageProcessor {
             "Image exceeds the safe processing budget"
         }
         currentCoroutineContext().ensureActive()
+        if (mode == "GREEN") {
+            // Dedicated green-ink rendering: preserve tonal structure with a
+            // compact, high-contrast green ramp rather than washing the image out.
+            val pixels = IntArray(width * height)
+            source.getPixels(pixels, 0, width, 0, 0, width, height)
+            val output = IntArray(pixels.size)
+            for (i in pixels.indices) {
+                if ((i and 4095) == 0) currentCoroutineContext().ensureActive()
+                val p = pixels[i]
+                val r = (p ushr 16) and 255
+                val g = (p ushr 8) and 255
+                val b = p and 255
+                val lum = (299 * r + 587 * g + 114 * b) / 1000
+                output[i] = when {
+                    lum >= 247 -> -1
+                    else -> {
+                        // Eight deliberate ink tones keep the stroke plan efficient.
+                        val level = (lum / 32).coerceIn(0, 7)
+                        val green = (28 + level * 31).coerceIn(28, 245)
+                        val red = (2 + level * 3).coerceIn(2, 24)
+                        val blue = (10 + level * 5).coerceIn(10, 45)
+                        -0x1000000 or (red shl 16) or (green shl 8) or blue
+                    }
+                }
+            }
+            return Bitmap.createBitmap(width, height, Bitmap.Config.ARGB_8888).apply {
+                setPixels(output, 0, width, 0, 0, width, height)
+            }
+        }
         if (mode == "COLOR") {
             require(ColorPalette.isLoaded) { "Load the original 120-colour palette before COLOR mode" }
             return ColorPalette.applyIfLoadedCancellable(source)

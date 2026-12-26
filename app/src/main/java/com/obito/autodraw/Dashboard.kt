@@ -69,8 +69,9 @@ private fun tuningFor(mode: String, profile: String = "BALANCED", context: andro
         else -> 1024
     }
     val base = when (mode) {
-        "OUTLINE" -> ModeTuning(1024, 82f, "Fine edge tracing · preserved contours")
-        "COLOR" -> ModeTuning(1024, 72f, "Exact 120-swatch palette mapping")
+        "OUTLINE" -> ModeTuning(1024, 88f, "Fine edge tracing · preserved contours")
+        "GREEN" -> ModeTuning(1024, 88f, "High-contrast green ink · 8 tonal levels")
+        "COLOR" -> ModeTuning(1024, 82f, "Perceptual 120-swatch palette mapping")
         "SHADING" -> ModeTuning(1024, 68f, "Smooth tonal transitions")
         "BLACK & WHITE" -> ModeTuning(1024, 76f, "Clean threshold separation")
         "SKETCH" -> ModeTuning(1024, 64f, "Pencil-like line extraction")
@@ -148,6 +149,7 @@ private fun decodeWorkingBitmap(
 
 private fun defaultSubMode(mode: String) = when (mode) {
     "OUTLINE" -> "FULL"
+    "GREEN" -> "GREEN DETAIL"
     "COLOR" -> "120-SHADE PALETTE"
     "SHADING" -> "SOFT"
     "BLACK & WHITE" -> "PURE B&W"
@@ -158,6 +160,7 @@ private fun defaultSubMode(mode: String) = when (mode) {
 }
 private fun subModesFor(mode: String) = when (mode) {
     "OUTLINE" -> listOf("FULL", "OUTER", "INNER")
+    "GREEN" -> listOf("GREEN DETAIL")
     "COLOR" -> listOf("120-SHADE PALETTE")
     "SHADING" -> listOf("SOFT", "DETAILED")
     "BLACK & WHITE" -> listOf("PURE B&W", "GRAYSCALE")
@@ -177,6 +180,7 @@ fun VyroxDashboard() {
     var imageUri by remember { mutableStateOf<Uri?>(null) }
     var mode by remember { mutableStateOf("OUTLINE") }
     var subMode by remember { mutableStateOf(defaultSubMode("OUTLINE")) }
+    var drawingRoute by remember { mutableStateOf("DISTRIBUTED") }
     var performanceProfile by remember { mutableStateOf("BALANCED") }
     var accessibilityEnabled by remember { mutableStateOf(isVyroxAccessibilityEnabled(context)) }
     var paletteUri by remember { mutableStateOf<Uri?>(null) }
@@ -280,7 +284,7 @@ fun VyroxDashboard() {
         if (loaded) { currentColorIndex = 0; completedColors = 0 }
     }
 
-    LaunchedEffect(imageUri, mode, subMode, paletteMessage) {
+    LaunchedEffect(imageUri, mode, subMode, paletteMessage, drawingRoute) {
         val uri = imageUri ?: return@LaunchedEffect
         if (mode == "COLOR" && !ColorPalette.isLoaded) {
             processing = false
@@ -332,8 +336,24 @@ fun VyroxDashboard() {
                                     context, uri, sample, targetWidth, targetHeight
                                 )
                                 decoded = workingBitmap
-                                processed = ImageProcessor.process(workingBitmap, mode, tuning.detail, subMode)
-                                processingContext.ensureActive()
+                                val baseProcessed = ImageProcessor.process(workingBitmap, mode, tuning.detail, subMode)
+                                var keepBaseBitmap = false
+                                try {
+                                    // Detail/gap repair runs before stroke planning so the
+                                    // preview and Accessibility executor share the same raster.
+                                    val enhanced = VyroxDetailGapEngine.enhance(
+                                        baseProcessed,
+                                        mode = mode,
+                                        detail = tuning.detail
+                                    )
+                                    processed = enhanced.bitmap
+                                    keepBaseBitmap = enhanced.bitmap === baseProcessed
+                                    processingContext.ensureActive()
+                                } finally {
+                                    if (!keepBaseBitmap && !baseProcessed.isRecycled) {
+                                        baseProcessed.recycle()
+                                    }
+                                }
                             } catch (memory: OutOfMemoryError) {
                                 lastOutOfMemory = memory
                                 sample *= 2
@@ -363,7 +383,7 @@ fun VyroxDashboard() {
                 imagePipelineMutex.lock()
                 try {
                     withContext(Dispatchers.Default) {
-                        result?.let { VyroxStrokePlanner.build(it, preserveExactColors = mode == "COLOR", mode = mode) }
+                        result?.let { VyroxStrokePlanner.build(it, preserveExactColors = mode == "COLOR" || mode == "GREEN", mode = mode, distributedScan = drawingRoute == "DISTRIBUTED") }
                     }
                 } finally {
                     imagePipelineMutex.unlock()
@@ -474,7 +494,7 @@ fun VyroxDashboard() {
                                 if (processing) LinearProgressIndicator(Modifier.fillMaxWidth(), color = Cyan, trackColor = Muted.copy(alpha = .2f))
                             }
                             PanelCard("DRAWING STYLE", "CHOOSE THE RESULT · VYROX HANDLES THE PREPARATION") {
-                                val modes = listOf("OUTLINE", "COLOR", "SHADING", "BLACK & WHITE", "12-SHADE", "SKETCH", "COMIC", "PIXEL ART")
+                                val modes = listOf("OUTLINE", "COLOR", "GREEN", "SHADING", "BLACK & WHITE", "12-SHADE", "SKETCH", "COMIC", "PIXEL ART")
                                 modes.chunked(3).forEach { rowModes ->
                                     Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                                         rowModes.forEach { item ->
@@ -488,7 +508,7 @@ fun VyroxDashboard() {
                                                     completedStrokes = 0
                                                     drawingActive = false
                                                     drawingPaused = false
-                                                    currentColorIndex = if (item == "COLOR" && ColorPalette.isLoaded) 0 else -1
+                                                    currentColorIndex = if ((item == "COLOR" || item == "GREEN") && ColorPalette.isLoaded) 0 else -1
                                                     completedColors = 0
                                                 }
                                             }
@@ -496,6 +516,22 @@ fun VyroxDashboard() {
                                         repeat(3 - rowModes.size) { Spacer(Modifier.weight(1f)) }
                                     }
                                 }
+                                Text("DRAWING ROUTE", color = Muted, fontSize = 9.sp, fontWeight = FontWeight.Bold)
+                                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                                    ModeChip("STANDARD", drawingRoute == "STANDARD", Modifier.weight(1f)) {
+                                        if (drawingRoute != "STANDARD") drawingRoute = "STANDARD"
+                                    }
+                                    ModeChip("DISTRIBUTED", drawingRoute == "DISTRIBUTED", Modifier.weight(1f)) {
+                                        if (drawingRoute != "DISTRIBUTED") drawingRoute = "DISTRIBUTED"
+                                    }
+                                }
+                                Text(
+                                    if (drawingRoute == "DISTRIBUTED")
+                                        "DISTRIBUTED WHOLE-CANVAS · NORMAL IMAGE STROKES · NO VISIBLE BLOCK/TILE EFFECT · DETAIL PASSES FOLLOW"
+                                    else "ORIGINAL LOCAL BLOCK ORDER · EXISTING ROUTE",
+                                    color = if (drawingRoute == "DISTRIBUTED") Cyan else Muted,
+                                    fontSize = 9.sp
+                                )
                                 // Expose the mode-specific processing styles. These options
                                 // were defined previously but were not rendered in the dashboard.
                                 Text("STYLE PRESET", color = Muted, fontSize = 9.sp, fontWeight = FontWeight.Bold)

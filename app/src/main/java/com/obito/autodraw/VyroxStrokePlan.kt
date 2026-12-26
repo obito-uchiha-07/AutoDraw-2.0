@@ -75,7 +75,8 @@ object VyroxStrokePlanner {
     fun build(
         bitmap: Bitmap,
         preserveExactColors: Boolean = false,
-        mode: String = "OUTLINE"
+        mode: String = "OUTLINE",
+        distributedScan: Boolean = false
     ): VyroxStrokePlan {
         require(!bitmap.isRecycled && bitmap.width > 0 && bitmap.height > 0) {
             "Image is empty or recycled"
@@ -89,8 +90,12 @@ object VyroxStrokePlanner {
         // Read the processed bitmap directly: do not scale it a second time.
         val pixels = IntArray(width * height)
         bitmap.getPixels(pixels, 0, width, 0, 0, width, height)
-        val colorMode = mode == "COLOR" && preserveExactColors
+        val colorMode = mode in setOf("COLOR", "GREEN") && preserveExactColors
         val twelveShadeMode = mode == "12-SHADE"
+        val tonalMode = mode == "BLACK & WHITE" || mode == "SHADING" ||
+            mode == "SKETCH" || mode == "COMIC" || mode == "PIXEL ART"
+        val diagonalMode = mode == "BLACK & WHITE" || mode == "12-SHADE" ||
+            mode == "SHADING" || mode == "SKETCH" || mode == "COMIC"
         val threshold = thresholdFor(mode)
         val strokes = ArrayList<VyroxStroke>(minOf(width * height / 4, MAX_STROKES))
 
@@ -191,7 +196,7 @@ object VyroxStrokePlanner {
             // Tonal modes must encode midtones as spatial pen density.
             // A single global cutoff erased every highlight and collapsed
             // grayscale photographs into a mostly-black silhouette.
-            if (mode in setOf("BLACK & WHITE", "SHADING", "SKETCH", "COMIC", "PIXEL ART")) {
+            if (tonalMode) {
                 val thresholdAtPixel = bayer4[(y and 3) * 4 + (x and 3)]
                 return if (darkBackground) lum > 255 - thresholdAtPixel else lum < thresholdAtPixel
             }
@@ -217,6 +222,21 @@ object VyroxStrokePlanner {
             return android.graphics.Color.BLACK
         }
 
+        // Cache per-pixel classification and routed pen colour once. The
+        // original planner recalculated local contrast and palette matching
+        // in horizontal, vertical and diagonal passes.
+        val drawableMask = BooleanArray(width * height)
+        val routedColors = IntArray(width * height)
+        for (y in 0 until height) {
+            for (x in 0 until width) {
+                val index = y * width + x
+                val pixel = pixels[index]
+                val drawable = isDrawable(pixel, x, y)
+                drawableMask[index] = drawable
+                if (drawable) routedColors[index] = routeColor(pixel)
+            }
+        }
+
         data class Run(val left: Int, val right: Int, val color: Int)
         val rows = ArrayList<MutableList<Run>>(height)
 
@@ -228,16 +248,16 @@ object VyroxStrokePlanner {
             var x = 0
             while (x < width) {
                 val first = pixels[y * width + x]
-                if (!isDrawable(first, x, y)) {
+                if (!drawableMask[y * width + x]) {
                     x++
                     continue
                 }
                 val left = x
-                val runColor = routeColor(first)
+                val runColor = routedColors[y * width + x]
                 x++
                 while (x < width) {
                     val next = pixels[y * width + x]
-                    if (!isDrawable(next, x, y) || routeColor(next) != runColor) break
+                    if (!drawableMask[y * width + x] || routedColors[y * width + x] != runColor) break
                     x++
                 }
                 rowRuns.add(Run(left, x - 1, runColor))
@@ -315,16 +335,16 @@ object VyroxStrokePlanner {
             var y = 0
             while (y < height) {
                 val pixel = pixels[y * width + x]
-                if (!isDrawable(pixel, x, y)) {
+                if (!drawableMask[y * width + x]) {
                     y++
                     continue
                 }
-                val runColor = routeColor(pixel)
+                val runColor = routedColors[y * width + x]
                 val startY = y
                 y++
                 while (y < height) {
                     val next = pixels[y * width + x]
-                    if (!isDrawable(next, x, y) || routeColor(next) != runColor) break
+                    if (!drawableMask[y * width + x] || routedColors[y * width + x] != runColor) break
                     y++
                 }
                 if (strokes.size >= MAX_STROKES) {
@@ -345,7 +365,7 @@ object VyroxStrokePlanner {
         // Adaptive diagonal cross-hatching supplements the orthogonal passes.
         // It is intentionally limited to tonal/monochrome modes: COLOR must keep
         // exact palette-colour regions and must not receive mixed-colour diagonals.
-        if (mode in setOf("BLACK & WHITE", "12-SHADE", "SHADING", "SKETCH", "COMIC")) {
+        if (diagonalMode) {
             val diagonalSpacing = when (mode) {
                 "SKETCH", "COMIC" -> 5
                 "12-SHADE", "SHADING" -> 6
@@ -396,9 +416,9 @@ object VyroxStrokePlanner {
                         }
                         val pixel = pixels[y * width + x]
                         val lum = luminance(pixel)
-                        val hatchEligible = isDrawable(pixel, x, y) &&
+                        val hatchEligible = drawableMask[y * width + x] &&
                             if (darkBackground) lum > 35 else lum < 224
-                        val color = if (hatchEligible) routeColor(pixel) else null
+                        val color = if (hatchEligible) routedColors[y * width + x] else null
                         if (color == null || (activeColor != null && color != activeColor)) {
                             flushSegment()
                             activeColor = null
@@ -424,6 +444,9 @@ object VyroxStrokePlanner {
             addDiagonalFamily(positiveSlope = false)
         }
 
+        // Planner-only 12px micro-blocks distribute ordinary pen strokes across the canvas.
+        // Blocks are never rendered, filled, outlined or sent as square gestures; only the
+        // original image-derived line/path strokes reach the preview and accessibility service.
         // Deterministic scattered order in tiny 12px micro-blocks. Colour
         // modes keep pen changes grouped, but still hop between distant blocks
         // within each selected colour rather than sweeping the full frame.
@@ -436,16 +459,72 @@ object VyroxStrokePlanner {
             value = value xor ((bx.toLong() shl 32) or by.toLong())
             return value and 0x7fffffffffffffffL
         }
-        if (colorMode || twelveShadeMode) {
+        // Precompute route-order keys once. Computing a block hash from normalized
+        // coordinates inside a comparison callback repeats the same math O(n log n).
+        if (distributedScan) {
+            // Progressive whole-canvas coverage: visit one stroke in every
+            // spatial block before returning for that block's next detail.
+            // Checkerboard parity + diagonal bands make consecutive visits
+            // jump across the canvas instead of completing a local cluster.
+            fun blockCoordinates(stroke: VyroxStroke): Pair<Int, Int> {
+                val bx = ((stroke.x1 * width).toInt().coerceAtLeast(0) / microBlock)
+                val by = ((stroke.y * height).toInt().coerceAtLeast(0) / microBlock)
+                return bx to by
+            }
+            fun spreadWithin(group: List<VyroxStroke>): List<VyroxStroke> {
+                val blocks = LinkedHashMap<Pair<Int, Int>, MutableList<VyroxStroke>>()
+                group.forEach { stroke ->
+                    val key = blockCoordinates(stroke)
+                    blocks.getOrPut(key) { ArrayList() }.add(stroke)
+                }
+                val orderedBlocks = blocks.keys.sortedWith(
+                    compareBy<Pair<Int, Int>> { it.first + it.second }
+                        .thenBy { (it.first + it.second) and 1 }
+                        .thenBy { it.second }
+                        .thenBy { it.first }
+                )
+                val result = ArrayList<VyroxStroke>(group.size)
+                var round = 0
+                while (result.size < group.size) {
+                    for (key in orderedBlocks) {
+                        val next = blocks[key]?.getOrNull(round)
+                        if (next != null) result.add(next)
+                    }
+                    round++
+                }
+                return result
+            }
+            val distributed = if (colorMode || twelveShadeMode) {
+                val paletteOrder = (0 until ColorPalette.SLOT_COUNT).associate { index ->
+                    (ColorPalette.swatchAt(index) ?: 0) to index
+                }
+                strokes.groupBy { paletteOrder[it.color] ?: Int.MAX_VALUE }
+                    .toSortedMap()
+                    .values
+                    .flatMap(::spreadWithin)
+            } else {
+                spreadWithin(strokes)
+            }
+            strokes.clear()
+            strokes.addAll(distributed)
+        } else if (colorMode || twelveShadeMode) {
             val paletteOrder = (0 until ColorPalette.SLOT_COUNT).associate { index ->
                 (ColorPalette.swatchAt(index) ?: 0) to index
             }
-            strokes.sortWith(compareBy<VyroxStroke> { paletteOrder[it.color] ?: Int.MAX_VALUE }
-                .thenBy { blockKey(it) })
+            val keyed = strokes.map { stroke ->
+                Triple(paletteOrder[stroke.color] ?: Int.MAX_VALUE, blockKey(stroke), stroke)
+            }.sortedWith(compareBy<Triple<Int, Long, VyroxStroke>> { it.first }.thenBy { it.second })
+            strokes.clear()
+            keyed.forEach { strokes.add(it.third) }
         } else {
-            strokes.sortWith(compareBy<VyroxStroke> { blockKey(it) }
-                .thenBy { (it.y * height).toInt() % microBlock }
-                .thenBy { (it.x1 * width).toInt() % microBlock })
+            val keyed = strokes.map { stroke ->
+                val row = (stroke.y * height).toInt()
+                val x = (stroke.x1 * width).toInt()
+                Triple(blockKey(stroke), row % microBlock, x % microBlock) to stroke
+            }.sortedWith(compareBy<Pair<Triple<Long, Int, Int>, VyroxStroke>> { it.first.first }
+                .thenBy { it.first.second }.thenBy { it.first.third })
+            strokes.clear()
+            keyed.forEach { strokes.add(it.second) }
         }
 
         return VyroxStrokePlan(width, height, strokes)

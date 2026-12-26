@@ -296,6 +296,24 @@ object ColorPalette {
     }
 
     /**
+     * Compensates for pale camera/source images before nearest-swatch mapping.
+     * The adjustment is deliberately modest and luminance-preserving: neutral
+     * grays stay neutral while chromatic regions gain usable pen saturation.
+     */
+    private fun vividInputColor(color: Int): Int {
+        val r = (color ushr 16) and 255
+        val g = (color ushr 8) and 255
+        val b = color and 255
+        val y = 0.299f * r + 0.587f * g + 0.114f * b
+        val contrastedY = ((y - 128f) * 1.07f + 128f).coerceIn(0f, 255f)
+        val saturation = 1.16f
+        val nr = (contrastedY + (r - y) * saturation).toInt().coerceIn(0, 255)
+        val ng = (contrastedY + (g - y) * saturation).toInt().coerceIn(0, 255)
+        val nb = (contrastedY + (b - y) * saturation).toInt().coerceIn(0, 255)
+        return Color.rgb(nr, ng, nb)
+    }
+
+    /**
      * Coroutine-aware COLOR conversion. Checks cancellation while building the
      * RGB lookup table and while mapping source pixels, so replacing an image
      * does not leave a long, stale colour-quantization job running.
@@ -326,9 +344,10 @@ object ColorPalette {
             val key = if (alpha < 128) {
                 (31 shl 10) or (31 shl 5) or 31
             } else {
-                val r = (p ushr 16) and 255
-                val g = (p ushr 8) and 255
-                val b = p and 255
+                val vivid = vividInputColor(p)
+                val r = Color.red(vivid)
+                val g = Color.green(vivid)
+                val b = Color.blue(vivid)
                 ((r ushr 3) shl 10) or ((g ushr 3) shl 5) or (b ushr 3)
             }
             pixels[i] = (0xFF shl 24) or table[key]
