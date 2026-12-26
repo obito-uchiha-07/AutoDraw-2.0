@@ -419,6 +419,9 @@ object VyroxDrawingSession {
 }
 
 class VyroxAccessibilityService : AccessibilityService() {
+    // Unique token per dispatched batch. A delayed callback from a timed-out
+    // gesture must never advance the checkpoint for a newer retry batch.
+    @Volatile private var dispatchSequence = 0L
     @Volatile var foregroundPackage: String? = null
         private set
     @Volatile var targetPackage: String? = null
@@ -672,6 +675,7 @@ class VyroxAccessibilityService : AccessibilityService() {
         }
         val gesture = builder.build()
         val planGeneration = VyroxDrawingSession.generation
+        val dispatchToken = ++dispatchSequence
         VyroxDrawingSession.inFlight = true
         // Accessibility callbacks can occasionally be lost or delayed by OEM
         // gesture dispatch. A watchdog prevents the session remaining forever
@@ -679,7 +683,8 @@ class VyroxAccessibilityService : AccessibilityService() {
         // marked complete unless Android actually calls onCompleted.
         val callbackHandler = Handler(Looper.getMainLooper())
         val gestureWatchdog = Runnable {
-            if (planGeneration == VyroxDrawingSession.generation && VyroxDrawingSession.inFlight) {
+            if (planGeneration == VyroxDrawingSession.generation &&
+                dispatchToken == dispatchSequence && VyroxDrawingSession.inFlight) {
                 VyroxDrawingSession.inFlight = false
                 VyroxDrawingSession.pause()
                 VyroxDrawingSession.status =
@@ -692,6 +697,8 @@ class VyroxAccessibilityService : AccessibilityService() {
         val accepted = runCatching { dispatchGesture(gesture, object : GestureResultCallback() {
             override fun onCompleted(gestureDescription: GestureDescription?) {
                 callbackHandler.removeCallbacks(gestureWatchdog)
+                if (planGeneration != VyroxDrawingSession.generation ||
+                    dispatchToken != dispatchSequence) return
                 if (planGeneration != VyroxDrawingSession.generation) {
                     VyroxDrawingSession.inFlight = false
                     VyroxDrawingSession.service?.showFrameOverlay()
@@ -710,6 +717,8 @@ class VyroxAccessibilityService : AccessibilityService() {
 
             override fun onCancelled(gestureDescription: GestureDescription?) {
                 callbackHandler.removeCallbacks(gestureWatchdog)
+                if (planGeneration != VyroxDrawingSession.generation ||
+                    dispatchToken != dispatchSequence) return
                 if (planGeneration != VyroxDrawingSession.generation) {
                     VyroxDrawingSession.inFlight = false
                     VyroxDrawingSession.service?.showFrameOverlay()
