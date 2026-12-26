@@ -70,7 +70,6 @@ private fun tuningFor(mode: String, profile: String = "BALANCED", context: andro
     }
     val base = when (mode) {
         "OUTLINE" -> ModeTuning(1024, 88f, "Fine edge tracing · preserved contours")
-        "GREEN" -> ModeTuning(1024, 88f, "High-contrast green ink · 8 tonal levels")
         "COLOR" -> ModeTuning(1024, 82f, "Perceptual 120-swatch palette mapping")
         "SHADING" -> ModeTuning(1024, 68f, "Smooth tonal transitions")
         "BLACK & WHITE" -> ModeTuning(1024, 76f, "Clean threshold separation")
@@ -149,7 +148,6 @@ private fun decodeWorkingBitmap(
 
 private fun defaultSubMode(mode: String) = when (mode) {
     "OUTLINE" -> "FULL"
-    "GREEN" -> "GREEN DETAIL"
     "COLOR" -> "120-SHADE PALETTE"
     "SHADING" -> "SOFT"
     "BLACK & WHITE" -> "PURE B&W"
@@ -160,7 +158,6 @@ private fun defaultSubMode(mode: String) = when (mode) {
 }
 private fun subModesFor(mode: String) = when (mode) {
     "OUTLINE" -> listOf("FULL", "OUTER", "INNER")
-    "GREEN" -> listOf("GREEN DETAIL")
     "COLOR" -> listOf("120-SHADE PALETTE")
     "SHADING" -> listOf("SOFT", "DETAILED")
     "BLACK & WHITE" -> listOf("PURE B&W", "GRAYSCALE")
@@ -251,7 +248,7 @@ fun VyroxDashboard() {
         if (VyroxDrawingSession.restorePlan(context)) {
             strokePlan = VyroxDrawingSession.plan
             completedStrokes = VyroxDrawingSession.completed
-            mode = VyroxDrawingSession.mode
+            mode = if (VyroxDrawingSession.mode == "GREEN") "OUTLINE" else VyroxDrawingSession.mode
             sessionMessage = "RECOVERED STROKE PLAN · READY TO RESUME"
             addEvent("Previous stroke plan recovered · resume from floating controller in WePlay")
         }
@@ -261,7 +258,7 @@ fun VyroxDashboard() {
         if (strokePlan == null && VyroxDrawingSession.plan != null) {
             strokePlan = VyroxDrawingSession.plan
             completedStrokes = VyroxDrawingSession.completed
-            mode = VyroxDrawingSession.mode
+            mode = if (VyroxDrawingSession.mode == "GREEN") "OUTLINE" else VyroxDrawingSession.mode
             sessionMessage = "RECOVERED STROKE PLAN · READY TO RESUME"
         }
     }
@@ -383,7 +380,7 @@ fun VyroxDashboard() {
                 imagePipelineMutex.lock()
                 try {
                     withContext(Dispatchers.Default) {
-                        result?.let { VyroxStrokePlanner.build(it, preserveExactColors = mode == "COLOR" || mode == "GREEN", mode = mode, distributedScan = drawingRoute == "DISTRIBUTED") }
+                        result?.let { VyroxStrokePlanner.build(it, preserveExactColors = mode == "COLOR", mode = mode, distributedScan = drawingRoute == "DISTRIBUTED") }
                     }
                 } finally {
                     imagePipelineMutex.unlock()
@@ -494,7 +491,7 @@ fun VyroxDashboard() {
                                 if (processing) LinearProgressIndicator(Modifier.fillMaxWidth(), color = Cyan, trackColor = Muted.copy(alpha = .2f))
                             }
                             PanelCard("DRAWING STYLE", "CHOOSE THE RESULT · VYROX HANDLES THE PREPARATION") {
-                                val modes = listOf("OUTLINE", "COLOR", "GREEN", "SHADING", "BLACK & WHITE", "12-SHADE", "SKETCH", "COMIC", "PIXEL ART")
+                                val modes = listOf("OUTLINE", "COLOR", "SHADING", "BLACK & WHITE", "12-SHADE", "SKETCH", "COMIC", "PIXEL ART")
                                 modes.chunked(3).forEach { rowModes ->
                                     Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                                         rowModes.forEach { item ->
@@ -508,7 +505,7 @@ fun VyroxDashboard() {
                                                     completedStrokes = 0
                                                     drawingActive = false
                                                     drawingPaused = false
-                                                    currentColorIndex = if ((item == "COLOR" || item == "GREEN") && ColorPalette.isLoaded) 0 else -1
+                                                    currentColorIndex = if (item == "COLOR" && ColorPalette.isLoaded) 0 else -1
                                                     completedColors = 0
                                                 }
                                             }
