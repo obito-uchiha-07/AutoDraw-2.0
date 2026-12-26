@@ -89,7 +89,7 @@ object VyroxStrokePlanner {
         // Read the processed bitmap directly: do not scale it a second time.
         val pixels = IntArray(width * height)
         bitmap.getPixels(pixels, 0, width, 0, 0, width, height)
-        val colorMode = mode == "COLOR" && preserveExactColors
+        val colorMode = mode in setOf("COLOR", "GREEN") && preserveExactColors
         val twelveShadeMode = mode == "12-SHADE"
         val threshold = thresholdFor(mode)
         val strokes = ArrayList<VyroxStroke>(minOf(width * height / 4, MAX_STROKES))
