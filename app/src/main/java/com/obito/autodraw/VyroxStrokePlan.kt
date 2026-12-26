@@ -91,6 +91,10 @@ object VyroxStrokePlanner {
         bitmap.getPixels(pixels, 0, width, 0, 0, width, height)
         val colorMode = mode in setOf("COLOR", "GREEN") && preserveExactColors
         val twelveShadeMode = mode == "12-SHADE"
+        val tonalMode = mode == "BLACK & WHITE" || mode == "SHADING" ||
+            mode == "SKETCH" || mode == "COMIC" || mode == "PIXEL ART"
+        val diagonalMode = mode == "BLACK & WHITE" || mode == "12-SHADE" ||
+            mode == "SHADING" || mode == "SKETCH" || mode == "COMIC"
         val threshold = thresholdFor(mode)
         val strokes = ArrayList<VyroxStroke>(minOf(width * height / 4, MAX_STROKES))
 
@@ -191,7 +195,7 @@ object VyroxStrokePlanner {
             // Tonal modes must encode midtones as spatial pen density.
             // A single global cutoff erased every highlight and collapsed
             // grayscale photographs into a mostly-black silhouette.
-            if (mode in setOf("BLACK & WHITE", "SHADING", "SKETCH", "COMIC", "PIXEL ART")) {
+            if (tonalMode) {
                 val thresholdAtPixel = bayer4[(y and 3) * 4 + (x and 3)]
                 return if (darkBackground) lum > 255 - thresholdAtPixel else lum < thresholdAtPixel
             }
@@ -360,7 +364,7 @@ object VyroxStrokePlanner {
         // Adaptive diagonal cross-hatching supplements the orthogonal passes.
         // It is intentionally limited to tonal/monochrome modes: COLOR must keep
         // exact palette-colour regions and must not receive mixed-colour diagonals.
-        if (mode in setOf("BLACK & WHITE", "12-SHADE", "SHADING", "SKETCH", "COMIC")) {
+        if (diagonalMode) {
             val diagonalSpacing = when (mode) {
                 "SKETCH", "COMIC" -> 5
                 "12-SHADE", "SHADING" -> 6
@@ -451,16 +455,26 @@ object VyroxStrokePlanner {
             value = value xor ((bx.toLong() shl 32) or by.toLong())
             return value and 0x7fffffffffffffffL
         }
+        // Precompute route-order keys once. Computing a block hash from normalized
+        // coordinates inside a comparison callback repeats the same math O(n log n).
         if (colorMode || twelveShadeMode) {
             val paletteOrder = (0 until ColorPalette.SLOT_COUNT).associate { index ->
                 (ColorPalette.swatchAt(index) ?: 0) to index
             }
-            strokes.sortWith(compareBy<VyroxStroke> { paletteOrder[it.color] ?: Int.MAX_VALUE }
-                .thenBy { blockKey(it) })
+            val keyed = strokes.map { stroke ->
+                Triple(paletteOrder[stroke.color] ?: Int.MAX_VALUE, blockKey(stroke), stroke)
+            }.sortedWith(compareBy<Triple<Int, Long, VyroxStroke>> { it.first }.thenBy { it.second })
+            strokes.clear()
+            keyed.forEach { strokes.add(it.third) }
         } else {
-            strokes.sortWith(compareBy<VyroxStroke> { blockKey(it) }
-                .thenBy { (it.y * height).toInt() % microBlock }
-                .thenBy { (it.x1 * width).toInt() % microBlock })
+            val keyed = strokes.map { stroke ->
+                val row = (stroke.y * height).toInt()
+                val x = (stroke.x1 * width).toInt()
+                Triple(blockKey(stroke), row % microBlock, x % microBlock) to stroke
+            }.sortedWith(compareBy<Pair<Triple<Long, Int, Int>, VyroxStroke>> { it.first.first }
+                .thenBy { it.first.second }.thenBy { it.first.third })
+            strokes.clear()
+            keyed.forEach { strokes.add(it.second) }
         }
 
         return VyroxStrokePlan(width, height, strokes)
