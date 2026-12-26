@@ -182,8 +182,8 @@ class VyroxFloatingService : Service() {
         expanded = false
         val bubble = TextView(this).apply {
             isClickable = true
-            text = if (VyroxDrawingSession.running && !VyroxDrawingSession.paused) "Ⅱ" else "O"
-            textSize = 13f
+            text = if (VyroxDrawingSession.running && !VyroxDrawingSession.paused) "PAUSE" else "O"
+            textSize = 9f
             typeface = android.graphics.Typeface.DEFAULT_BOLD
             setTextColor(Color.WHITE)
             gravity = Gravity.CENTER
@@ -195,7 +195,7 @@ class VyroxFloatingService : Service() {
             elevation = dp(10).toFloat()
             contentDescription = if (VyroxDrawingSession.running && !VyroxDrawingSession.paused) "Pause drawing and open VYROX controls" else "Open VYROX drawing controls"
         }
-        addOverlay(bubble, dp(30), dp(30), bubble, compact = true)
+        addOverlay(bubble, dp(64), dp(40), bubble, compact = true)
         bubble.setOnTouchListener { _, event ->
             val lp = params ?: return@setOnTouchListener false
             when (event.actionMasked) {
@@ -255,7 +255,7 @@ class VyroxFloatingService : Service() {
             setTextColor(Color.WHITE)
         }
         val toggle = controlButton(
-            if (VyroxDrawingSession.running && !VyroxDrawingSession.paused) "PAUSE" else if (VyroxDrawingSession.completed > 0) "RESUME" else "START"
+            if (VyroxDrawingSession.awaitingColor) "CONTINUE DRAWING" else if (VyroxDrawingSession.running && !VyroxDrawingSession.paused) "PAUSE" else if (VyroxDrawingSession.running || VyroxDrawingSession.completed > 0) "RESUME" else "START"
         )
         pauseButton = toggle
         toggle.setOnClickListener {
@@ -274,7 +274,7 @@ class VyroxFloatingService : Service() {
                 showBubble()
                 return@setOnClickListener
             }
-            toggle.text = if (VyroxDrawingSession.awaitingColor) "SELECT COLOUR" else if (VyroxDrawingSession.running && !VyroxDrawingSession.paused) "PAUSE" else if (VyroxDrawingSession.completed > 0) "RESUME" else "START"
+            toggle.text = if (VyroxDrawingSession.awaitingColor) "CONTINUE DRAWING" else if (VyroxDrawingSession.running && !VyroxDrawingSession.paused) "PAUSE" else if (VyroxDrawingSession.running || VyroxDrawingSession.completed > 0) "RESUME" else "START"
             stats.text = progressText()
             statusLine.text = VyroxDrawingSession.status
             if (!VyroxDrawingSession.running && !VyroxDrawingSession.awaitingColor) {
@@ -412,7 +412,7 @@ class VyroxFloatingService : Service() {
                     syncControllerTouchThrough()
                     stats.text = progressText()
                     statusLine.text = VyroxDrawingSession.status
-                    toggle.text = if (VyroxDrawingSession.awaitingColor) "CONTINUE DRAWING" else if (VyroxDrawingSession.running && !VyroxDrawingSession.paused) "PAUSE" else if (VyroxDrawingSession.completed > 0) "RESUME" else "START"
+                    toggle.text = if (VyroxDrawingSession.awaitingColor) "CONTINUE DRAWING" else if (VyroxDrawingSession.running && !VyroxDrawingSession.paused) "PAUSE" else if (VyroxDrawingSession.running || VyroxDrawingSession.completed > 0) "RESUME" else "START"
                     colourPrompt.visibility = if (VyroxDrawingSession.awaitingColor) View.VISIBLE else View.GONE
                     val liveIndex = VyroxDrawingSession.requiredColorIndex
                     colourName.text = if (liveIndex >= 0) ColorPalette.slotLabel(liveIndex) + " · " + (ColorPalette.colorNameAt(liveIndex) ?: "COLOUR") + "  " + (ColorPalette.hexAt(liveIndex) ?: "") else "WAITING FOR COLOUR"
