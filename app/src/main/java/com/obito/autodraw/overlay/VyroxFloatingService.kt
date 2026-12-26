@@ -169,18 +169,22 @@ class VyroxFloatingService : Service() {
         controllerTouchThrough = shouldPassTouches
     }
 
-    private fun addOverlay(view: View, width: Int, height: Int, dragHandle: View) {
+    private fun addOverlay(view: View, width: Int, height: Int, dragHandle: View, compact: Boolean = false) {
         val type = if (Build.VERSION.SDK_INT >= 26) WindowManager.LayoutParams.TYPE_APPLICATION_OVERLAY else WindowManager.LayoutParams.TYPE_PHONE
         val screenW = resources.displayMetrics.widthPixels
         val screenH = resources.displayMetrics.heightPixels
-        val w = width.coerceAtMost((screenW * 0.94f).toInt()).coerceAtLeast(dp(190))
+        val minW = if (compact) dp(34) else dp(190)
+        val minH = if (compact) dp(34) else dp(150)
+        val w = width.coerceAtMost((screenW * 0.94f).toInt()).coerceAtLeast(minW)
         val usableH = (screenH - dp(48)).coerceAtLeast(dp(180))
         view.measure(
             View.MeasureSpec.makeMeasureSpec(w, View.MeasureSpec.EXACTLY),
             View.MeasureSpec.makeMeasureSpec(usableH, View.MeasureSpec.AT_MOST)
         )
-        val measuredH = view.measuredHeight.coerceAtLeast(dp(150))
-        val h = if (height <= 0) measuredH.coerceAtMost(usableH) else max(height.coerceAtMost(usableH), measuredH.coerceAtMost(usableH))
+        val measuredH = view.measuredHeight.coerceAtLeast(minH)
+        val h = if (compact) height.coerceAtLeast(minH).coerceAtMost(usableH)
+            else if (height <= 0) measuredH.coerceAtMost(usableH)
+            else max(height.coerceAtMost(usableH), measuredH.coerceAtMost(usableH))
         val x = prefs.getInt("x", (screenW - w) / 2).coerceIn(0, max(0, screenW - w))
         val y = prefs.getInt("y", dp(180)).coerceIn(0, max(0, usableH - h))
         val lp = WindowManager.LayoutParams(
@@ -237,13 +241,19 @@ class VyroxFloatingService : Service() {
         expanded = false
         val bubble = TextView(this).apply {
             text = "O"
-            textSize = 19f
-            setTextColor(neon)
+            textSize = 16f
+            typeface = android.graphics.Typeface.DEFAULT_BOLD
+            setTextColor(Color.WHITE)
             gravity = Gravity.CENTER
-            background = panelBackground()
-            elevation = dp(8).toFloat()
+            background = GradientDrawable().apply {
+                shape = GradientDrawable.OVAL
+                setColor(Color.rgb(3, 18, 26))
+                setStroke(dp(2), neon)
+            }
+            elevation = dp(10).toFloat()
+            contentDescription = "Open VYROX drawing controls"
         }
-        addOverlay(bubble, dp(48), dp(48), bubble)
+        addOverlay(bubble, dp(36), dp(36), bubble, compact = true)
         bubble.setOnTouchListener { _, event ->
             val lp = params ?: return@setOnTouchListener false
             when (event.actionMasked) {
