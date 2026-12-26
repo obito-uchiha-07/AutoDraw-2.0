@@ -303,8 +303,7 @@ fun VyroxDashboard() {
         val uri = imageUri ?: return@LaunchedEffect
         if (mode == "COLOR" && !ColorPalette.isLoaded) {
             processing = false
-            processedPreview = null
-            strokePlan = null
+            // Keep the last image preview visible while the palette is prepared.
             VyroxDrawingSession.setPlan(null, mode)
             sessionMessage = "LOAD ORIGINAL 120-SHADE PALETTE"
             return@LaunchedEffect
@@ -312,10 +311,9 @@ fun VyroxDashboard() {
         val tuning = tuningFor(mode, performanceProfile, context)
         delay(180)
         context.startService(Intent(context, VyroxReferenceOverlayService::class.java).setAction(VyroxReferenceOverlayService.ACTION_HIDE))
-        VyroxDrawingSession.referenceBitmap = null
+        // Invalidate the old executor plan, but retain the last rendered preview
+        // until the replacement plan for this same uploaded image is ready.
         processing = true
-        processedPreview = null
-        strokePlan = null
         VyroxDrawingSession.setPlan(null, mode)
         VyroxDrawingSession.clearSavedPlan(context)
         completedStrokes = 0
@@ -392,8 +390,10 @@ fun VyroxDashboard() {
         }
         val result = processedPair
         if (imageUri == uri) {
-            processedPreview = result
-            VyroxDrawingSession.referenceBitmap = result
+            if (result != null) {
+                processedPreview = result
+                VyroxDrawingSession.referenceBitmap = result
+            }
             val generatedPlan = try {
                 imagePipelineMutex.lock()
                 try {
@@ -410,14 +410,17 @@ fun VyroxDashboard() {
             } catch (_: Exception) {
                 null
             }
-            strokePlan = generatedPlan
-            VyroxDrawingSession.setPlan(strokePlan, mode)
+            // Retain the old visible preview if planning fails, but never expose
+            // that stale plan to the drawing executor for the newly selected mode.
+            if (generatedPlan != null) strokePlan = generatedPlan
+            VyroxDrawingSession.setPlan(generatedPlan, mode)
             withContext(Dispatchers.IO) {
-                VyroxDrawingSession.savePlan(context)
+                if (generatedPlan != null) VyroxDrawingSession.savePlan(context)
+                else VyroxDrawingSession.clearSavedPlan(context)
             }
             completedStrokes = 0
             processing = false
-            if (result != null && strokePlan != null) {
+            if (result != null && generatedPlan != null) {
                 addEvent("Preview ready · ${result.width}×${result.height}")
                 addEvent("Shared stroke plan generated · ${strokePlan?.strokes?.size ?: 0} local strokes")
                 sessionMessage = "PREVIEW READY · LOCAL PREVIEW ONLY"
@@ -518,7 +521,6 @@ fun VyroxDashboard() {
                                                 if (mode != item) {
                                                     mode = item
                                                     subMode = defaultSubMode(item)
-                                                    strokePlan = null
                                                     VyroxDrawingSession.setPlan(null, item)
                                                     VyroxDrawingSession.clearSavedPlan(context)
                                                     completedStrokes = 0
@@ -539,7 +541,6 @@ fun VyroxDashboard() {
                                             brushProfile = "POINT_1"
                                             brushProfilePrefs.edit().putString("profile", brushProfile).apply()
                                             if (imageUri == null && strokePlan != null) {
-                                                strokePlan = null
                                                 VyroxDrawingSession.setPlan(null, mode)
                                                 VyroxDrawingSession.clearSavedPlan(context)
                                                 completedStrokes = 0
