@@ -683,22 +683,34 @@ class VyroxAccessibilityService : AccessibilityService() {
         // marked complete unless Android actually calls onCompleted.
         val callbackHandler = Handler(Looper.getMainLooper())
         val gestureWatchdog = Runnable {
-            if (planGeneration == VyroxDrawingSession.generation &&
-                dispatchToken == dispatchSequence && VyroxDrawingSession.inFlight) {
+            if (dispatchToken == dispatchSequence && VyroxDrawingSession.inFlight) {
                 VyroxDrawingSession.inFlight = false
-                VyroxDrawingSession.pause()
-                VyroxDrawingSession.status =
-                    "GESTURE CALLBACK TIMEOUT · CHECK DRAWING APP · RESUME TO RETRY CURRENT BATCH"
-                persistSessionProgress()
+                if (planGeneration == VyroxDrawingSession.generation) {
+                    VyroxDrawingSession.pause()
+                    VyroxDrawingSession.status =
+                        "GESTURE CALLBACK TIMEOUT · CHECK DRAWING APP · RESUME TO RETRY CURRENT BATCH"
+                    persistSessionProgress()
+                    Log.w("VYROX", "Gesture callback timeout; batch=$batchSize checkpoint=${VyroxDrawingSession.completed}")
+                } else {
+                    // The plan changed while this Android gesture was still active.
+                    // Release the old dispatch lock, but never count its strokes
+                    // against the replacement plan.
+                    Log.w("VYROX", "Stale gesture timed out after plan replacement")
+                }
                 showFrameOverlay()
-                Log.w("VYROX", "Gesture callback timeout; batch=$batchSize checkpoint=${VyroxDrawingSession.completed}")
             }
         }
         val accepted = runCatching { dispatchGesture(gesture, object : GestureResultCallback() {
             override fun onCompleted(gestureDescription: GestureDescription?) {
                 callbackHandler.removeCallbacks(gestureWatchdog)
-                if (planGeneration != VyroxDrawingSession.generation ||
-                    dispatchToken != dispatchSequence) return
+                if (dispatchToken != dispatchSequence) return
+                if (planGeneration != VyroxDrawingSession.generation) {
+                    // Finish the old dispatch lock without applying its progress
+                    // to a plan that replaced it while the gesture was in flight.
+                    VyroxDrawingSession.inFlight = false
+                    VyroxDrawingSession.service?.showFrameOverlay()
+                    return
+                }
                 VyroxDrawingSession.inFlight = false
                 // Always checkpoint an Android-confirmed batch, even if the
                 // user paused/stopped while that batch was still in progress.
@@ -712,9 +724,9 @@ class VyroxAccessibilityService : AccessibilityService() {
 
             override fun onCancelled(gestureDescription: GestureDescription?) {
                 callbackHandler.removeCallbacks(gestureWatchdog)
-                if (planGeneration != VyroxDrawingSession.generation ||
-                    dispatchToken != dispatchSequence) return
+                if (dispatchToken != dispatchSequence) return
                 if (planGeneration != VyroxDrawingSession.generation) {
+                    // Cancellation of a superseded gesture only releases the lock.
                     VyroxDrawingSession.inFlight = false
                     VyroxDrawingSession.service?.showFrameOverlay()
                     return
