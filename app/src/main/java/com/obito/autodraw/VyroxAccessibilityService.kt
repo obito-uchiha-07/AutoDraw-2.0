@@ -579,7 +579,7 @@ class VyroxAccessibilityService : AccessibilityService() {
         val paletteMode = VyroxDrawingSession.mode in setOf("COLOR", "12-SHADE")
         val firstColour = stroke.color
         val sameColourRun = if (paletteMode) {
-            (0 until minOf(24, remainingStrokes)).takeWhile { offset ->
+            (0 until minOf(20, remainingStrokes)).takeWhile { offset ->
                 plan.strokes[VyroxDrawingSession.completed + offset].color == firstColour
             }.size
         } else 0
