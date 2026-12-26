@@ -9,9 +9,6 @@ concurrency:
   group: vyrox-android-build-${{ github.ref }}
   cancel-in-progress: true
 
-permissions:
-  contents: write
-
 jobs:
   build:
     runs-on: ubuntu-latest
@@ -76,15 +73,3 @@ jobs:
           # APK is already a ZIP container; avoid recompressing it inside the artifact ZIP.
           compression-level: 0
 
-      # GitHub Actions artifacts are always ZIP downloads. Publish the APK as a release asset
-      # so Android users can download the .apk file directly without extracting an archive.
-      - name: Publish direct APK download
-        if: startsWith(github.ref, 'refs/heads/feature/')
-        uses: softprops/action-gh-release@v2
-        with:
-          tag_name: autodraw-debug-latest
-          name: AutoDraw Debug APK (Latest)
-          target_commitish: ${{ github.sha }}
-          prerelease: true
-          make_latest: false
-          files: app/build/outputs/apk/debug/*.apk
