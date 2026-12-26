@@ -107,7 +107,7 @@ class SmartDrawingFrameService : Service() {
 
     private fun addFrameGrip(isMove: Boolean) {
         val density = resources.displayMetrics.density
-        val size = (34f * density).toInt()
+        val size = (40f * density).toInt()
         val grip = android.widget.TextView(this).apply {
             text = if (isMove) "✥" else "↘"
             textSize = 16f
@@ -153,7 +153,7 @@ class SmartDrawingFrameService : Service() {
                     val displayMetrics = DisplayMetrics().also { manager.defaultDisplay.getRealMetrics(it) }
                     val sw = displayMetrics.widthPixels
                     val sh = displayMetrics.heightPixels
-                    val minSize = (140f * density).toInt()
+                    val minSize = min((140f * density).toInt(), min(sw, sh)).coerceAtLeast(1)
                     if (isMove) {
                         frameLp.x = (startX + dx).coerceIn(0, max(0, sw - frameLp.width))
                         frameLp.y = (startY + dy).coerceIn(0, max(0, sh - frameLp.height))
@@ -194,17 +194,17 @@ class SmartDrawingFrameService : Service() {
         private val outerPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
             color = 0xFF00D9FF.toInt()
             style = Paint.Style.STROKE
-            strokeWidth = 3.2f * density
+            strokeWidth = 5f * density
         }
         private val accentPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
             color = 0xFF8AF2FF.toInt()
             style = Paint.Style.STROKE
-            strokeWidth = 1.7f * density
+            strokeWidth = 2.6f * density
         }
         private val innerPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
             color = 0xCC00AFCF.toInt()
             style = Paint.Style.STROKE
-            strokeWidth = 1.15f * density
+            strokeWidth = 1.8f * density
         }
         private val tickPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
             color = 0xCC00D9FF.toInt()
@@ -238,8 +238,8 @@ class SmartDrawingFrameService : Service() {
             val inset = 5f * density
             val right = width - inset
             val bottom = height - inset
-            val corner = 34f * density
-            val gap = 4f * density
+            val corner = 40f * density
+            val gap = 6f * density
             // Full four-sided perimeter replaces the faint corner-only border.
             canvas.drawRect(inset, inset, right, bottom, outerPaint)
             canvas.drawRect(inset + gap, inset + gap, right - gap, bottom - gap, accentPaint)
@@ -253,8 +253,8 @@ class SmartDrawingFrameService : Service() {
             canvas.drawLine(inset, bottom, inset + corner, bottom, accentPaint)
             canvas.drawLine(right - corner, bottom, right, bottom, accentPaint)
             canvas.drawLine(right, bottom - corner, right, bottom, accentPaint)
-            val tick = 8f * density
-            val step = 28f * density
+            val tick = 11f * density
+            val step = 24f * density
             var x = inset + corner + step
             while (x < right - corner) { canvas.drawLine(x, inset, x, inset + tick, tickPaint); canvas.drawLine(x, bottom - tick, x, bottom, tickPaint); x += step }
             var y = inset + corner + step
@@ -274,7 +274,7 @@ class SmartDrawingFrameService : Service() {
 
         override fun onTouchEvent(event: MotionEvent): Boolean {
             val lp = params ?: return false
-            val handle = 30f * density
+            val handle = 40f * density
             when (event.actionMasked) {
                 MotionEvent.ACTION_DOWN -> {
                     downRawX = event.rawX
@@ -292,7 +292,7 @@ class SmartDrawingFrameService : Service() {
                     val displayMetrics = DisplayMetrics().also { manager.defaultDisplay.getRealMetrics(it) }
                     val sw = displayMetrics.widthPixels
                     val sh = displayMetrics.heightPixels
-                    val minSize = (140 * density).toInt()
+                    val minSize = min((140 * density).toInt(), min(sw, sh)).coerceAtLeast(1)
                     if (resizing) {
                         lp.width = (startW + dx).coerceIn(minSize, max(minSize, sw - startX))
                         lp.height = (startH + dy).coerceIn(minSize, max(minSize, sh - startY))
@@ -316,7 +316,7 @@ class SmartDrawingFrameService : Service() {
 
     private fun syncGripPositions() {
         val frameParams = params ?: return
-        val size = (34f * resources.displayMetrics.density).toInt()
+        val size = (40f * resources.displayMetrics.density).toInt()
         val moveParams = moveHandle?.layoutParams as? WindowManager.LayoutParams
         moveParams?.let {
             it.x = frameParams.x
