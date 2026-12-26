@@ -90,7 +90,7 @@ object VyroxStrokePlanner {
         // Read the processed bitmap directly: do not scale it a second time.
         val pixels = IntArray(width * height)
         bitmap.getPixels(pixels, 0, width, 0, 0, width, height)
-        val colorMode = mode in setOf("COLOR", "GREEN") && preserveExactColors
+        val colorMode = mode == "COLOR" && preserveExactColors
         val twelveShadeMode = mode == "12-SHADE"
         val tonalMode = mode == "BLACK & WHITE" || mode == "SHADING" ||
             mode == "SKETCH" || mode == "COMIC" || mode == "PIXEL ART"
@@ -176,13 +176,9 @@ object VyroxStrokePlanner {
             if (android.graphics.Color.alpha(color) < 128) return false
             val lum = luminance(color)
             if (colorMode) {
-                val dr = android.graphics.Color.red(color) - backgroundR
-                val dg = android.graphics.Color.green(color) - backgroundG
-                val db = android.graphics.Color.blue(color) - backgroundB
-                // Keep every visible palette hue, including near-white pastels
-                // and deep dark shades. Only suppress pixels matching the
-                // sampled canvas/background colour.
-                return dr * dr + dg * dg + db * db > 10 * 10
+                // Keep the entire uploaded colour image, including its background
+                // and exact black pixels. Border colour is image content too.
+                return true
             }
             if (twelveShadeMode) {
                 // Preserve tonal texture; draw it with grayscale pen strokes.
