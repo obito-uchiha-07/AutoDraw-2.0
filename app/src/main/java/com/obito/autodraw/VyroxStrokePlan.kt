@@ -217,6 +217,21 @@ object VyroxStrokePlanner {
             return android.graphics.Color.BLACK
         }
 
+        // Cache per-pixel classification and routed pen colour once. The
+        // original planner recalculated local contrast and palette matching
+        // in horizontal, vertical and diagonal passes.
+        val drawableMask = BooleanArray(width * height)
+        val routedColors = IntArray(width * height)
+        for (y in 0 until height) {
+            for (x in 0 until width) {
+                val index = y * width + x
+                val pixel = pixels[index]
+                val drawable = isDrawable(pixel, x, y)
+                drawableMask[index] = drawable
+                if (drawable) routedColors[index] = routedColors[y * width + x]
+            }
+        }
+
         data class Run(val left: Int, val right: Int, val color: Int)
         val rows = ArrayList<MutableList<Run>>(height)
 
@@ -228,16 +243,16 @@ object VyroxStrokePlanner {
             var x = 0
             while (x < width) {
                 val first = pixels[y * width + x]
-                if (!isDrawable(first, x, y)) {
+                if (!drawableMask[y * width + x]) {
                     x++
                     continue
                 }
                 val left = x
-                val runColor = routeColor(first)
+                val runColor = routedColors[y * width + x]
                 x++
                 while (x < width) {
                     val next = pixels[y * width + x]
-                    if (!isDrawable(next, x, y) || routeColor(next) != runColor) break
+                    if (!drawableMask[y * width + x] || routedColors[y * width + x] != runColor) break
                     x++
                 }
                 rowRuns.add(Run(left, x - 1, runColor))
@@ -315,16 +330,16 @@ object VyroxStrokePlanner {
             var y = 0
             while (y < height) {
                 val pixel = pixels[y * width + x]
-                if (!isDrawable(pixel, x, y)) {
+                if (!drawableMask[y * width + x]) {
                     y++
                     continue
                 }
-                val runColor = routeColor(pixel)
+                val runColor = routedColors[y * width + x]
                 val startY = y
                 y++
                 while (y < height) {
                     val next = pixels[y * width + x]
-                    if (!isDrawable(next, x, y) || routeColor(next) != runColor) break
+                    if (!drawableMask[y * width + x] || routedColors[y * width + x] != runColor) break
                     y++
                 }
                 if (strokes.size >= MAX_STROKES) {
@@ -396,9 +411,9 @@ object VyroxStrokePlanner {
                         }
                         val pixel = pixels[y * width + x]
                         val lum = luminance(pixel)
-                        val hatchEligible = isDrawable(pixel, x, y) &&
+                        val hatchEligible = drawableMask[y * width + x] &&
                             if (darkBackground) lum > 35 else lum < 224
-                        val color = if (hatchEligible) routeColor(pixel) else null
+                        val color = if (hatchEligible) routedColors[y * width + x] else null
                         if (color == null || (activeColor != null && color != activeColor)) {
                             flushSegment()
                             activeColor = null
