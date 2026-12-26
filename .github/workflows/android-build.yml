@@ -52,7 +52,7 @@ jobs:
           key: autodraw-debug-signing-v1
 
       - name: Build Debug APK
-        run: gradle assembleDebug
+        run: gradle assembleDebug --build-cache --parallel
 
       - name: Validate APK before packaging
         shell: bash
