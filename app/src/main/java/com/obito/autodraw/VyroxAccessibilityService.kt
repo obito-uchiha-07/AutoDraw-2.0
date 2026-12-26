@@ -584,15 +584,20 @@ class VyroxAccessibilityService : AccessibilityService() {
                 plan.strokes[VyroxDrawingSession.completed + offset].color == firstColour
             }.size
         } else 0
-        val batchSize = if (paletteMode) sameColourRun.coerceAtLeast(1) else minOf(16, remainingStrokes)
+        // Keep every GestureDescription below Android's 20-stroke ceiling.
+        // Non-palette modes can batch 20 consecutive strokes; palette modes
+        // additionally stop at the first colour change so the physical pen
+        // colour is never assumed to change mid-gesture.
+        val batchSize = if (paletteMode) sameColourRun.coerceAtLeast(1) else minOf(20, remainingStrokes)
         if (batchSize <= 0) {
             VyroxDrawingSession.stop()
             return
         }
-        // Give Android drawing apps enough touch time to register each run.
-        // Duration scales with the actual on-screen path length instead of forcing
-        // every stroke (including long lines) into an unreliable 28 ms gesture.
-        val interStrokeGap = 2L
+        // Fast sequential dispatch: remove artificial idle gaps and shorten
+        // the minimum hold, while scaling duration with path length so long
+        // lines still receive enough contact time to be registered.
+        // Actual throughput remains dependent on Android and the target app.
+        val interStrokeGap = 0L
         var nextStrokeStart = 0L
         val builder = GestureDescription.Builder()
         for (index in 0 until batchSize) {
@@ -616,7 +621,7 @@ class VyroxAccessibilityService : AccessibilityService() {
             } else {
                 kotlin.math.abs(item.x2 - item.x1) * contentW
             }
-            val gestureDuration = (38L + (pathLengthPx * 0.14f).toLong()).coerceIn(38L, 800L)
+            val gestureDuration = (12L + (pathLengthPx * 0.06f).toLong()).coerceIn(12L, 400L)
             val path = Path().apply {
                 if (item.pathPoints.size >= 4) {
                     moveTo(
