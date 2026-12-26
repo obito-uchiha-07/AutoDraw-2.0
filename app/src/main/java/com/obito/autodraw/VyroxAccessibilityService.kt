@@ -651,7 +651,7 @@ class VyroxAccessibilityService : AccessibilityService() {
                         // A one-pixel exact-colour run is a dot. Android rejects
                         // zero-length gesture paths, so give it a tiny in-frame
                         // horizontal travel while keeping the visible mark local.
-                        val pixelStep = (contentW / plan.width.toFloat()).coerceAtLeast(0.5f)
+                        val pixelStep = (contentW / plan.width.toFloat()).coerceAtLeast(1f)
                         val rightEdge = offsetX + contentW
                         val dotEndX = if (startX + pixelStep <= rightEdge) {
                             startX + pixelStep
