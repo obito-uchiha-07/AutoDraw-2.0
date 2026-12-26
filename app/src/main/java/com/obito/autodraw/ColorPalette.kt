@@ -45,10 +45,29 @@ object ColorPalette {
         return true
     }
 
+    private fun isValidPalette(colors: IntArray): Boolean {
+        if (colors.size != SLOT_COUNT || colors[0] != Color.BLACK) return false
+        // The first twelve slots are contractually grayscale pens. A stale or
+        // mis-oriented palette screenshot can otherwise put green/blue swatches
+        // into these slots and make monochrome source art preview in one colour.
+        for (index in 1 until 12) {
+            val color = colors[index]
+            val high = maxOf(Color.red(color), Color.green(color), Color.blue(color))
+            val low = minOf(Color.red(color), Color.green(color), Color.blue(color))
+            if (high - low > 32) return false
+        }
+        val chromaticCount = colors.drop(12).count { color ->
+            val high = maxOf(Color.red(color), Color.green(color), Color.blue(color))
+            val low = minOf(Color.red(color), Color.green(color), Color.blue(color))
+            high - low >= 28
+        }
+        return chromaticCount >= 48
+    }
+
     fun restore(context: Context): Boolean {
         val raw = context.getSharedPreferences(PREFS, Context.MODE_PRIVATE).getString(KEY_SWATCHES, null) ?: return false
         val parsed = raw.split(",").mapNotNull { it.toIntOrNull() }.toIntArray()
-        if (parsed.size != SLOT_COUNT || parsed[0] != Color.BLACK) return false
+        if (!isValidPalette(parsed)) return false
         swatches = parsed
         lookup = null
         return true
@@ -115,6 +134,7 @@ object ColorPalette {
                 colors[index] = sampleCellColor(bitmap, x, y, chromaticCellW, cellH)
             }
         }
+        if (!isValidPalette(colors)) return false
         loadExactSwatches(colors)
         context.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit()
             .putString(KEY_SWATCHES, colors.joinToString(",") { it.toString() })
