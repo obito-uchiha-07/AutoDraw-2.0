@@ -533,7 +533,6 @@ class VyroxFloatingService : Service() {
     private fun removeCurrent() {
         pauseButton = null
         root?.let { runCatching { wm.removeView(it) } }
-        touchableInsetsListener = null
         root = null
         params = null
     }
