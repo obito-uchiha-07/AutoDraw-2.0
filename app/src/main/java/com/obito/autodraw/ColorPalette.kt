@@ -248,25 +248,49 @@ object ColorPalette {
     }
     fun hexAt(index: Int): String? = swatchAt(index)?.let { "#%06X".format(it and 0xFFFFFF) }
 
+    private data class Lab(val l: Double, val a: Double, val b: Double)
+
+    private fun rgbToLab(color: Int): Lab {
+        fun linear(v: Int): Double {
+            val c = v / 255.0
+            return if (c <= 0.04045) c / 12.92 else Math.pow((c + 0.055) / 1.055, 2.4)
+        }
+        val r = linear((color ushr 16) and 255)
+        val g = linear((color ushr 8) and 255)
+        val b = linear(color and 255)
+        val x = (r * 0.4124564 + g * 0.3575761 + b * 0.1804375) / 0.95047
+        val y = (r * 0.2126729 + g * 0.7151522 + b * 0.0721750)
+        val z = (r * 0.0193339 + g * 0.1191920 + b * 0.9503041) / 1.08883
+        fun pivot(t: Double): Double =
+            if (t > 0.008856451679) Math.cbrt(t) else (7.787037037 * t) + (16.0 / 116.0)
+        val fx = pivot(x)
+        val fy = pivot(y)
+        val fz = pivot(z)
+        return Lab(116.0 * fy - 16.0, 500.0 * (fx - fy), 200.0 * (fy - fz))
+    }
+
+    private fun labDistance(a: Lab, b: Lab): Double {
+        val dl = a.l - b.l
+        val da = a.a - b.a
+        val db = a.b - b.b
+        return dl * dl + da * da + db * db
+    }
+
     private fun buildLookup(palette: IntArray): IntArray {
         val table = IntArray(32 * 32 * 32)
+        val paletteLab = palette.map(::rgbToLab)
         for (ri in 0 until 32) for (gi in 0 until 32) for (bi in 0 until 32) {
-            val r = ri * 8 + 4
-            val g = gi * 8 + 4
-            val b = bi * 8 + 4
-            var best = palette[0]
-            var bestDistance = Int.MAX_VALUE
-            for (candidate in palette) {
-                val dr = r - ((candidate ushr 16) and 255)
-                val dg = g - ((candidate ushr 8) and 255)
-                val db = b - (candidate and 255)
-                val distance = dr * dr + dg * dg + db * db
+            val sample = rgbToLab(Color.rgb(ri * 8 + 4, gi * 8 + 4, bi * 8 + 4))
+            var bestIndex = 0
+            var bestDistance = Double.POSITIVE_INFINITY
+            for (index in palette.indices) {
+                val distance = labDistance(sample, paletteLab[index])
                 if (distance < bestDistance) {
                     bestDistance = distance
-                    best = candidate
+                    bestIndex = index
                 }
             }
-            table[(ri shl 10) or (gi shl 5) or bi] = best and 0x00FFFFFF
+            table[(ri shl 10) or (gi shl 5) or bi] = palette[bestIndex] and 0x00FFFFFF
         }
         return table
     }
@@ -317,25 +341,22 @@ object ColorPalette {
 
     private suspend fun buildLookupCancellable(palette: IntArray): IntArray {
         val table = IntArray(32 * 32 * 32)
+        val paletteLab = palette.map(::rgbToLab)
         for (ri in 0 until 32) {
             currentCoroutineContext().ensureActive()
             for (gi in 0 until 32) for (bi in 0 until 32) {
-                val r = ri * 8 + 4
-                val g = gi * 8 + 4
-                val b = bi * 8 + 4
-                var best = palette[0]
-                var bestDistance = Int.MAX_VALUE
-                for (candidate in palette) {
-                    val dr = r - ((candidate ushr 16) and 255)
-                    val dg = g - ((candidate ushr 8) and 255)
-                    val db = b - (candidate and 255)
-                    val distance = dr * dr + dg * dg + db * db
+                val sample = rgbToLab(Color.rgb(ri * 8 + 4, gi * 8 + 4, bi * 8 + 4))
+                var bestIndex = 0
+                var bestDistance = Double.POSITIVE_INFINITY
+                for (index in palette.indices) {
+                    val distance = labDistance(sample, paletteLab[index])
                     if (distance < bestDistance) {
                         bestDistance = distance
-                        best = candidate
+                        bestIndex = index
                     }
                 }
-                table[(ri shl 10) or (gi shl 5) or bi] = best and 0x00FFFFFF
+                table[(ri shl 10) or (gi shl 5) or bi] =
+                    palette[bestIndex] and 0x00FFFFFF
             }
         }
         return table
