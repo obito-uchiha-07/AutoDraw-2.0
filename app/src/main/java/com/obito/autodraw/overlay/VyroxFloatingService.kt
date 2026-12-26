@@ -292,6 +292,7 @@ class VyroxFloatingService : Service() {
                     VyroxDrawingSession.paused -> VyroxDrawingSession.resume()
                     else -> VyroxDrawingSession.start()
                 }
+                true
             }.onFailure { error ->
                 Log.e("VYROX", "Drawing controller action failed", error)
                 VyroxDrawingSession.status = "START FAILED · ${error.javaClass.simpleName}"
