@@ -569,9 +569,9 @@ class VyroxAccessibilityService : AccessibilityService() {
         val contentH = plan.height * scale
         val offsetX = frameX + (frameW - contentW) / 2f
         val offsetY = frameY + (frameH - contentH) / 2f
-        // Restore the first Android executor's reliable dispatch pattern:
-        // exactly one continuous finger-drag per GestureDescription. Wait for
-        // onCompleted before sending the next stroke; never batch contacts.
+        // A GestureDescription can contain at most 20 sequential stroke
+        // contacts. Keep each contact non-overlapping in time and wait for the
+        // completion callback before dispatching the next batch.
         val powerManager = getSystemService(POWER_SERVICE) as PowerManager
         val thermalStatus = runCatching { powerManager.currentThermalStatus }
             .getOrDefault(PowerManager.THERMAL_STATUS_NONE)
@@ -699,11 +699,6 @@ class VyroxAccessibilityService : AccessibilityService() {
                 callbackHandler.removeCallbacks(gestureWatchdog)
                 if (planGeneration != VyroxDrawingSession.generation ||
                     dispatchToken != dispatchSequence) return
-                if (planGeneration != VyroxDrawingSession.generation) {
-                    VyroxDrawingSession.inFlight = false
-                    VyroxDrawingSession.service?.showFrameOverlay()
-                    return
-                }
                 VyroxDrawingSession.inFlight = false
                 // Always checkpoint an Android-confirmed batch, even if the
                 // user paused/stopped while that batch was still in progress.
