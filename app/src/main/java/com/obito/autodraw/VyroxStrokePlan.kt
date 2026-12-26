@@ -225,12 +225,26 @@ object VyroxStrokePlanner {
             // Thin connected outline pixels into ordinary smooth pen paths.
             // Preview and AccessibilityService consume these exact same points.
             VyroxSkeletonTracer.trace(drawableMask, width, height).forEach { points ->
+                if (points.isEmpty()) return@forEach
                 if (strokes.size >= MAX_STROKES) {
                     throw IllegalStateException("Image creates more than $MAX_STROKES outline paths; use a lower detail setting")
                 }
-                if (points.size < 2) return@forEach
                 val x1 = points[0]
                 val y1 = points[1]
+                if (points.size == 2) {
+                    // Preserve isolated outline pixels as tap-like dot strokes;
+                    // the executor expands zero-length paths by one frame pixel.
+                    strokes.add(
+                        VyroxStroke(
+                            x1 = x1,
+                            y = y1,
+                            x2 = x1,
+                            color = android.graphics.Color.BLACK,
+                            y2 = y1
+                        )
+                    )
+                    return@forEach
+                }
                 val x2 = points[points.size - 2]
                 val y2 = points[points.size - 1]
                 strokes.add(
@@ -240,7 +254,7 @@ object VyroxStrokePlanner {
                         x2 = x2,
                         color = android.graphics.Color.BLACK,
                         y2 = y2,
-                        pathPoints = if (points.size >= 4) points else floatArrayOf()
+                        pathPoints = points
                     )
                 )
             }
