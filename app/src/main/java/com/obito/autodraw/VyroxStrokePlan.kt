@@ -233,7 +233,7 @@ object VyroxStrokePlanner {
                 val pixel = pixels[index]
                 val drawable = isDrawable(pixel, x, y)
                 drawableMask[index] = drawable
-                if (drawable) routedColors[index] = routedColors[y * width + x]
+                if (drawable) routedColors[index] = routeColor(pixel)
             }
         }
 
@@ -444,6 +444,9 @@ object VyroxStrokePlanner {
             addDiagonalFamily(positiveSlope = false)
         }
 
+        // Planner-only 12px micro-blocks distribute ordinary pen strokes across the canvas.
+        // Blocks are never rendered, filled, outlined or sent as square gestures; only the
+        // original image-derived line/path strokes reach the preview and accessibility service.
         // Deterministic scattered order in tiny 12px micro-blocks. Colour
         // modes keep pen changes grouped, but still hop between distant blocks
         // within each selected colour rather than sweeping the full frame.
