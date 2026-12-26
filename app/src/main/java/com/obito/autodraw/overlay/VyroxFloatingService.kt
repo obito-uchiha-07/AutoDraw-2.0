@@ -32,6 +32,7 @@ class VyroxFloatingService : Service() {
     private val cyan = Color.rgb(0, 217, 255)
     private var pauseButton: TextView? = null
     private val prefs by lazy { getSharedPreferences(PREFS, MODE_PRIVATE) }
+    private val mainHandler = android.os.Handler(android.os.Looper.getMainLooper())
 
     override fun onCreate() {
         super.onCreate()
@@ -45,11 +46,13 @@ class VyroxFloatingService : Service() {
             startAsForeground()
             wm = getSystemService(WINDOW_SERVICE) as WindowManager
             showBubble()
+            activeInstance = this
             getSharedPreferences(PREFS, MODE_PRIVATE).edit().putBoolean("enabled", true).apply()
         } catch (error: Exception) {
             Log.e("VYROX", "Floating controller startup failed", error)
             runCatching { root?.let { wm.removeView(it) } }
             root = null
+            activeInstance = null
             getSharedPreferences(PREFS, MODE_PRIVATE).edit().putBoolean("enabled", false).apply()
             if (Build.VERSION.SDK_INT >= 24) stopForeground(STOP_FOREGROUND_REMOVE) else {
                 @Suppress("DEPRECATION")
@@ -177,6 +180,17 @@ class VyroxFloatingService : Service() {
         }
     }
 
+    private fun showBubbleSafely() {
+        runCatching { showBubble() }.onFailure { error ->
+            Log.e("VYROX", "Could not show compact bubble; restoring expanded controller", error)
+            runCatching { showExpanded() }.onFailure { fallbackError ->
+                Log.e("VYROX", "Could not restore floating controller", fallbackError)
+                prefs.edit().putBoolean("enabled", false).apply()
+                stopSelf()
+            }
+        }
+    }
+
     private fun showBubble() {
         removeCurrent()
         expanded = false
@@ -284,7 +298,12 @@ class VyroxFloatingService : Service() {
             if (VyroxDrawingSession.running &&
                 (!VyroxDrawingSession.paused || VyroxDrawingSession.awaitingColor)
             ) {
-                showBubble()
+                // Defer WindowManager remove/add until the current click dispatch ends.
+                mainHandler.postDelayed({
+                    if (VyroxDrawingSession.running &&
+                        (!VyroxDrawingSession.paused || VyroxDrawingSession.awaitingColor)
+                    ) showBubbleSafely()
+                }, 90L)
                 return@setOnClickListener
             }
             toggle.text = if (VyroxDrawingSession.awaitingColor) "CONTINUE DRAWING" else if (VyroxDrawingSession.running && !VyroxDrawingSession.paused) "PAUSE" else if (VyroxDrawingSession.running || VyroxDrawingSession.completed > 0) "RESUME" else "START"
@@ -569,6 +588,10 @@ class VyroxFloatingService : Service() {
     }
 
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
+        if (intent?.action == ACTION_STOP) {
+            stopSelf(startId)
+            return START_NOT_STICKY
+        }
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.M && !Settings.canDrawOverlays(this)) {
             getSharedPreferences(PREFS, MODE_PRIVATE).edit().putBoolean("enabled", false).apply()
             stopSelf(startId)
@@ -578,6 +601,7 @@ class VyroxFloatingService : Service() {
     }
 
     override fun onDestroy() {
+        activeInstance = null
         // Preserve the drawing checkpoint when the overlay service is closed.
         VyroxDrawingSession.pause()
         getSharedPreferences(PREFS, MODE_PRIVATE).edit().putBoolean("enabled", false).apply()
@@ -594,5 +618,7 @@ class VyroxFloatingService : Service() {
     companion object {
         const val ACTION_STOP = "com.obito.autodraw.STOP_FLOAT"
         private const val PREFS = "vyrox_floating_position"
+        @Volatile private var activeInstance: VyroxFloatingService? = null
+        fun isActive(): Boolean = activeInstance != null
     }
 }
