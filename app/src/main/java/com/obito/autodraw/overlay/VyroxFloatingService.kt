@@ -542,7 +542,9 @@ class VyroxFloatingService : Service() {
             val seconds = etaSeconds % 60L
             if (minutes > 0L) "ETA ${minutes}m ${seconds}s" else "ETA ${seconds}s"
         }
-        return "$percent%  ·  $done / $total STROKES  ·  $eta"
+        // This is the Android accessibility callback checkpoint, not a
+        // pixel-level verification that the target app rendered every mark.
+        return "$percent%  ·  $done / $total GESTURES CONFIRMED  ·  $eta"
     }
 
     private fun controlButton(text: String): TextView = label(text, 11f).apply {
