@@ -93,9 +93,21 @@ object VyroxDrawingSession {
                     stroke.pathPoints.forEach(out::writeFloat)
                 }
             }
-            if (!temp.renameTo(target)) {
-                target.delete()
-                temp.renameTo(target)
+            // Replace the previous checkpoint only after the new file is complete.
+            // Atomic move keeps the last known-good plan if the replacement fails.
+            try {
+                java.nio.file.Files.move(
+                    temp.toPath(),
+                    target.toPath(),
+                    java.nio.file.StandardCopyOption.REPLACE_EXISTING,
+                    java.nio.file.StandardCopyOption.ATOMIC_MOVE
+                )
+            } catch (_: java.nio.file.AtomicMoveNotSupportedException) {
+                java.nio.file.Files.move(
+                    temp.toPath(),
+                    target.toPath(),
+                    java.nio.file.StandardCopyOption.REPLACE_EXISTING
+                )
             }
             context.getSharedPreferences("vyrox_session", Context.MODE_PRIVATE).edit()
                 .putInt("completed", completed).putString("mode", mode).apply()
