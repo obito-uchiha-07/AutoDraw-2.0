@@ -78,7 +78,7 @@ object VyroxDrawingSession {
         val temp = File(context.filesDir, "vyrox-stroke-plan.tmp")
         runCatching {
             DataOutputStream(BufferedOutputStream(FileOutputStream(temp))).use { out ->
-                out.writeInt(0x5659525C) // VYR5 continuous orthogonal serpentine plan format marker
+                out.writeInt(0x5659525C) // VYR5 normalized path-plan format marker
                 out.writeInt(current.width)
                 out.writeInt(current.height)
                 out.writeUTF(mode)
@@ -111,7 +111,7 @@ object VyroxDrawingSession {
             }
             context.getSharedPreferences("vyrox_session", Context.MODE_PRIVATE).edit()
                 .putInt("completed", completed).putString("mode", mode).apply()
-        }
+        }.onFailure { Log.e("VYROX", "Unable to save drawing checkpoint", it) }
     }
 
     @Synchronized
@@ -151,7 +151,7 @@ object VyroxDrawingSession {
                     }
                     val pathPoints = if (isPathPlan) {
                         val pointCount = input.readInt()
-                        // VYR4 retains the existing path field for file-layout compatibility.
+                        // VYR5 stores normalized path points after each stroke's endpoint fields.
                         val maxPoints = 4096
                         require(pointCount in 0..maxPoints)
                         FloatArray(pointCount * 2) { input.readFloat() }.also { points ->
@@ -176,7 +176,7 @@ object VyroxDrawingSession {
                 status = "RECOVERED · READY TO RESUME · $completed/$count"
                 true
             }
-        }.getOrDefault(false)
+        }.onFailure { Log.e("VYROX", "Unable to restore drawing checkpoint", it) }.getOrDefault(false)
     }
 
     fun clearSavedPlan(context: Context) {

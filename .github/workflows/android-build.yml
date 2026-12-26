@@ -6,8 +6,8 @@ on:
   workflow_dispatch:
 
 concurrency:
-  group: vyrox-android-build-${{ github.ref }}
-  cancel-in-progress: true
+  group: vyrox-android-build-${{ github.run_id }}
+  cancel-in-progress: false
 
 jobs:
   build:

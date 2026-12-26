@@ -46,7 +46,7 @@ data class VyroxStrokePlan(
  * Pixel-mask planner:
  * - no Sobel/edge map and no additional resize in this stage;
  * - classify each pixel from the already processed mode bitmap;
- * - convert each contiguous row run into one horizontal pen stroke;
+ * - trace OUTLINE masks into smooth connected paths; retain pixel runs for colour/tonal modes;
  * - retain single-pixel marks rather than silently dropping details.
  *
  * This creates a screen-coordinate route, not a claim of physical 1:1 output:
@@ -221,41 +221,64 @@ object VyroxStrokePlanner {
             }
         }
 
-        // Emit each contiguous run directly while scanning the source rows.
-        // Avoid retaining a second hierarchy of per-row Run objects: on detailed
-        // images that duplicated a large amount of planner memory before routing.
-        // Each source pixel still belongs to exactly one horizontal stroke.
-        for (y in 0 until height) {
-            var x = 0
-            while (x < width) {
-                val index = y * width + x
-                if (!drawableMask[index]) {
-                    x++
-                    continue
-                }
-                val left = x
-                val runColor = routedColors[index]
-                x++
-                while (x < width) {
-                    val nextIndex = y * width + x
-                    if (!drawableMask[nextIndex] || routedColors[nextIndex] != runColor) break
-                    x++
-                }
+        if (mode == "OUTLINE") {
+            // Thin connected outline pixels into ordinary smooth pen paths.
+            // Preview and AccessibilityService consume these exact same points.
+            VyroxSkeletonTracer.trace(drawableMask, width, height).forEach { points ->
                 if (strokes.size >= MAX_STROKES) {
-                    throw IllegalStateException(
-                        "Image creates more than $MAX_STROKES separate pen paths; use a lower detail setting"
-                    )
+                    throw IllegalStateException("Image creates more than $MAX_STROKES outline paths; use a lower detail setting")
                 }
-                val normalizedY = y.toFloat() / height
+                if (points.size < 2) return@forEach
+                val x1 = points[0]
+                val y1 = points[1]
+                val x2 = points[points.size - 2]
+                val y2 = points[points.size - 1]
                 strokes.add(
                     VyroxStroke(
-                        x1 = left.toFloat() / width,
-                        y = normalizedY,
-                        x2 = (x - 1).toFloat() / width,
-                        color = runColor,
-                        y2 = normalizedY
+                        x1 = x1,
+                        y = y1,
+                        x2 = x2,
+                        color = android.graphics.Color.BLACK,
+                        y2 = y2,
+                        pathPoints = if (points.size >= 4) points else floatArrayOf()
                     )
                 )
+            }
+        } else {
+            // Colour and tonal modes retain exact horizontal pixel runs so palette
+            // boundaries, shading density and source coverage are not altered.
+            for (y in 0 until height) {
+                var x = 0
+                while (x < width) {
+                    val index = y * width + x
+                    if (!drawableMask[index]) {
+                        x++
+                        continue
+                    }
+                    val left = x
+                    val runColor = routedColors[index]
+                    x++
+                    while (x < width) {
+                        val nextIndex = y * width + x
+                        if (!drawableMask[nextIndex] || routedColors[nextIndex] != runColor) break
+                        x++
+                    }
+                    if (strokes.size >= MAX_STROKES) {
+                        throw IllegalStateException(
+                            "Image creates more than $MAX_STROKES separate pen paths; use a lower detail setting"
+                        )
+                    }
+                    val normalizedY = y.toFloat() / height
+                    strokes.add(
+                        VyroxStroke(
+                            x1 = left.toFloat() / width,
+                            y = normalizedY,
+                            x2 = (x - 1).toFloat() / width,
+                            color = runColor,
+                            y2 = normalizedY
+                        )
+                    )
+                }
             }
         }
 
