@@ -180,6 +180,7 @@ fun VyroxDashboard() {
     var imageUri by remember { mutableStateOf<Uri?>(null) }
     var mode by remember { mutableStateOf("OUTLINE") }
     var subMode by remember { mutableStateOf(defaultSubMode("OUTLINE")) }
+    var drawingRoute by remember { mutableStateOf("DISTRIBUTED") }
     var performanceProfile by remember { mutableStateOf("BALANCED") }
     var accessibilityEnabled by remember { mutableStateOf(isVyroxAccessibilityEnabled(context)) }
     var paletteUri by remember { mutableStateOf<Uri?>(null) }
@@ -283,7 +284,7 @@ fun VyroxDashboard() {
         if (loaded) { currentColorIndex = 0; completedColors = 0 }
     }
 
-    LaunchedEffect(imageUri, mode, subMode, paletteMessage) {
+    LaunchedEffect(imageUri, mode, subMode, paletteMessage, drawingRoute) {
         val uri = imageUri ?: return@LaunchedEffect
         if (mode == "COLOR" && !ColorPalette.isLoaded) {
             processing = false
@@ -382,7 +383,7 @@ fun VyroxDashboard() {
                 imagePipelineMutex.lock()
                 try {
                     withContext(Dispatchers.Default) {
-                        result?.let { VyroxStrokePlanner.build(it, preserveExactColors = mode == "COLOR" || mode == "GREEN", mode = mode) }
+                        result?.let { VyroxStrokePlanner.build(it, preserveExactColors = mode == "COLOR" || mode == "GREEN", mode = mode, distributedScan = drawingRoute == "DISTRIBUTED") }
                     }
                 } finally {
                     imagePipelineMutex.unlock()
@@ -515,6 +516,22 @@ fun VyroxDashboard() {
                                         repeat(3 - rowModes.size) { Spacer(Modifier.weight(1f)) }
                                     }
                                 }
+                                Text("DRAWING ROUTE", color = Muted, fontSize = 9.sp, fontWeight = FontWeight.Bold)
+                                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                                    ModeChip("STANDARD", drawingRoute == "STANDARD", Modifier.weight(1f)) {
+                                        if (drawingRoute != "STANDARD") drawingRoute = "STANDARD"
+                                    }
+                                    ModeChip("DISTRIBUTED", drawingRoute == "DISTRIBUTED", Modifier.weight(1f)) {
+                                        if (drawingRoute != "DISTRIBUTED") drawingRoute = "DISTRIBUTED"
+                                    }
+                                }
+                                Text(
+                                    if (drawingRoute == "DISTRIBUTED")
+                                        "WHOLE-CANVAS CHECKERBOARD · FIRST PASS SPREADS ACROSS ALL REGIONS · LATER PASSES ADD DETAIL"
+                                    else "ORIGINAL LOCAL BLOCK ORDER · EXISTING ROUTE",
+                                    color = if (drawingRoute == "DISTRIBUTED") Cyan else Muted,
+                                    fontSize = 9.sp
+                                )
                                 // Expose the mode-specific processing styles. These options
                                 // were defined previously but were not rendered in the dashboard.
                                 Text("STYLE PRESET", color = Muted, fontSize = 9.sp, fontWeight = FontWeight.Bold)
