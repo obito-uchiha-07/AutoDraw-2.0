@@ -486,9 +486,9 @@ fun VyroxDashboard() {
                                     VyroxStrokeCanvas(
                                         plan = strokePlan,
                                         completed = strokePlan?.strokes?.size ?: 0,
-                                        modifier = Modifier.fillMaxWidth().height(170.dp),
+                                        modifier = Modifier.fillMaxWidth().height(170.dp)
+                                            .border(1.dp, Cyan.copy(alpha = .45f), RoundedCornerShape(4.dp)),
                                         brushWidthPx = if (brushProfile == "POINT_2") 2 else 1
-                                            .border(1.dp, Cyan.copy(alpha = .45f), RoundedCornerShape(4.dp))
                                     )
                                 } else {
                                     Box(Modifier.fillMaxWidth().height(132.dp).background(Color(0xAA080B13), RoundedCornerShape(4.dp))
