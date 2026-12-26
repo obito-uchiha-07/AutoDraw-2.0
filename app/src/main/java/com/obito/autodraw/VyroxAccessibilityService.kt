@@ -363,10 +363,11 @@ object VyroxDrawingSession {
     internal fun strokeCompleted() = strokeBatchCompleted(1)
 
     internal fun strokeBatchCompleted(batchSize: Int) {
-        if (!running) {
-            service?.showFrameOverlay()
-            return
-        }
+        // A pause/stop can arrive while Android is executing a batch. If
+        // onCompleted confirms that batch, advance the checkpoint even though
+        // the session is no longer running; otherwise Resume repeats strokes
+        // that were already drawn and darkens the same area.
+        val wasRunning = running
         completed = (completed + batchSize.coerceAtLeast(1)).coerceAtMost(plan?.strokes?.size ?: completed)
         val total = plan?.strokes?.size ?: 0
         val activeNow = activeElapsedMs + if (lastResumeAtMs > 0L) (SystemClock.elapsedRealtime() - lastResumeAtMs).coerceAtLeast(0L) else 0L
@@ -385,12 +386,14 @@ object VyroxDrawingSession {
             service?.showFrameOverlay()
             service?.persistSessionProgress()
         } else {
-            if (paused && !awaitingColor) {
-                status = "DRAWING PAUSED · $completed COMPLETED"
+            if (!wasRunning || paused) {
+                if (paused && !awaitingColor) {
+                    status = "DRAWING PAUSED · $completed COMPLETED"
+                }
                 service?.showFrameOverlay()
             }
-            // Persist every completed stroke so a process kill does not roll
-            // the checkpoint back by a whole batch.
+            // Persist every Android-confirmed batch, including one that
+            // finishes just after the user presses Pause or Stop.
             service?.persistSessionProgress()
         }
     }
