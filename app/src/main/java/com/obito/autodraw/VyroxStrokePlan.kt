@@ -330,7 +330,7 @@ object VyroxStrokePlanner {
             // for every scanline. Long walks are split into overlapping chunks.
             val visited = BooleanArray(width * height)
             val stackNodes = IntArray(width * height)
-            val stackNext = IntArray(width * height)
+            val stackNext = ByteArray(width * height)
             val routeChunk = IntArray(512)
             val dx = intArrayOf(-1, 0, 1, -1, 1, -1, 0, 1)
             val dy = intArrayOf(-1, -1, -1, 0, 0, 1, 1, 1)
@@ -374,9 +374,9 @@ object VyroxStrokePlanner {
 
                 while (depth >= 0) {
                     val current = stackNodes[depth]
-                    val direction = stackNext[depth]
+                    val direction = stackNext[depth].toInt()
                     if (direction < 8) {
-                        stackNext[depth] = direction + 1
+                        stackNext[depth] = (direction + 1).toByte()
                         val nx = current % width + dx[direction]
                         val ny = current / width + dy[direction]
                         if (nx in 0 until width && ny in 0 until height) {
