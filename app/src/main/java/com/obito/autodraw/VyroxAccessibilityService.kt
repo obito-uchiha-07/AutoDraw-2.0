@@ -651,7 +651,7 @@ class VyroxAccessibilityService : AccessibilityService() {
             nextStrokeStart += gestureDuration + interStrokeGap
         }
             builder.build()
-        } catch (error: IllegalArgumentException) {
+        } catch (error: RuntimeException) {
             VyroxDrawingSession.inFlight = false
             VyroxDrawingSession.pause()
             VyroxDrawingSession.status = "ANDROID GESTURE LIMIT/BUILD ERROR · CHECK PLAN · RESUME TO RETRY"
