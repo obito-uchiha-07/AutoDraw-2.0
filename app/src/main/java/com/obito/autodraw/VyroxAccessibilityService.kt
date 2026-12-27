@@ -582,13 +582,13 @@ class VyroxAccessibilityService : AccessibilityService() {
             VyroxDrawingSession.stop()
             return
         }
-        // Experimental Super Fast profile: compress each <=20-stroke batch into
-        // a 500 ms touch-time budget. This deliberately prioritizes throughput over
-        // stroke fidelity for testing; normal profile keeps adaptive path durations.
+        // Accuracy-first fast profile: preserve every planned path point and
+        // scale touch duration with path length. Do not squeeze a whole batch into
+        // a fixed 500 ms window; that makes long/detail strokes unrealistically fast.
         val fastProfile = VyroxDrawingSession.superFastEnabled
         val interStrokeGap = if (fastProfile) 1L else 2L
-        val minimumStrokeMs = if (fastProfile) 8L else 38L
-        val pathDurationFactor = 0.14f
+        val minimumStrokeMs = if (fastProfile) 34L else 38L
+        val pathDurationFactor = if (fastProfile) 0.12f else 0.14f
         val batchPathLengths = (0 until batchSize).map { index ->
             val item = plan.strokes[VyroxDrawingSession.completed + index]
             if (item.pathPoints.size >= 4) {
@@ -611,31 +611,14 @@ class VyroxAccessibilityService : AccessibilityService() {
                 kotlin.math.abs(item.x2 - item.x1) * contentW
             }
         }
-        val gapBudgetMs = (batchSize - 1).coerceAtLeast(0) * interStrokeGap
-        val batchStrokeBudgetMs = if (fastProfile) {
-            (500L - gapBudgetMs).coerceAtLeast(batchSize * minimumStrokeMs)
-        } else Long.MAX_VALUE
-        val totalPathLength = batchPathLengths.sum().coerceAtLeast(1f)
-        var allocatedStrokeMs = 0L
         var nextStrokeStart = 0L
         val gesture = try {
             val builder = GestureDescription.Builder()
             for (index in 0 until batchSize) {
             val item = plan.strokes[VyroxDrawingSession.completed + index]
             val pathLengthPx = batchPathLengths[index]
-            val gestureDuration = if (fastProfile) {
-                val remainingBudget = (batchStrokeBudgetMs - allocatedStrokeMs).coerceAtLeast(minimumStrokeMs)
-                val remainingStrokes = batchSize - index
-                val proportional = (batchStrokeBudgetMs * (pathLengthPx / totalPathLength)).toLong()
-                val duration = if (remainingStrokes == 1) remainingBudget else {
-                    proportional.coerceAtLeast(minimumStrokeMs)
-                        .coerceAtMost(remainingBudget - (remainingStrokes - 1) * minimumStrokeMs)
-                }
-                allocatedStrokeMs += duration
-                duration
-            } else {
-                (38L + (pathLengthPx * pathDurationFactor).toLong()).coerceIn(38L, 800L)
-            }
+            val gestureDuration = (minimumStrokeMs + (pathLengthPx * pathDurationFactor).toLong())
+                .coerceIn(minimumStrokeMs, 800L)
             val path = Path().apply {
                 if (item.pathPoints.size >= 4) {
                     moveTo(
