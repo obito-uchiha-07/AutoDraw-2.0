@@ -137,5 +137,18 @@ internal object SourceStrokeTravelOptimizer {
             else if (bandA % 2 == 0) left(a).compareTo(left(b))
             else left(b).compareTo(left(a))
         }
+
+        // Match each spatial band's travel direction, not just its sort order.
+        // Reversing a path changes only its traversal direction; no geometry or
+        // pixel coverage is removed. This is the large-plan snake behavior used
+        // by the source PathOptimizer.
+        for (index in range.indices) {
+            val stroke = range[index]
+            val start = first(stroke)
+            val end = last(stroke)
+            val leftToRight = band(stroke) % 2 == 0
+            val shouldReverse = if (leftToRight) end.x < start.x else end.x > start.x
+            if (shouldReverse) range[index] = reverse(stroke)
+        }
     }
 }
