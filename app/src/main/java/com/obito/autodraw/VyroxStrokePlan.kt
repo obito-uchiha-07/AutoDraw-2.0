@@ -217,6 +217,42 @@ object VyroxStrokePlanner {
             return android.graphics.Color.BLACK
         }
 
+        // Repair only isolated one-pixel pinholes in the 12-shade grayscale mask.
+        // Wider paper highlights and every image-border pixel are deliberately preserved.
+        if (twelveShadeMode && width >= 3 && height >= 3) {
+            val repaired = pixels.copyOf()
+            for (y in 1 until height - 1) {
+                for (x in 1 until width - 1) {
+                    val index = y * width + x
+                    if (isDrawable(pixels[index], x, y)) continue
+                    val shadeCounts = IntArray(12)
+                    var inkNeighbors = 0
+                    for (dy in -1..1) for (dx in -1..1) {
+                        if (dx == 0 && dy == 0) continue
+                        val nx = x + dx
+                        val ny = y + dy
+                        val neighbor = pixels[ny * width + nx]
+                        if (!isDrawable(neighbor, nx, ny)) continue
+                        val shadeColor = routeColor(neighbor)
+                        val shadeIndex = (0 until 12).firstOrNull {
+                            ColorPalette.swatchAt(it) == shadeColor
+                        } ?: continue
+                        shadeCounts[shadeIndex]++
+                        inkNeighbors++
+                    }
+                    // Seven of eight surrounding pixels must be ink. This avoids
+                    // closing real gaps or erasing intentional small highlights.
+                    if (inkNeighbors >= 7) {
+                        val dominant = shadeCounts.indices.maxByOrNull { shadeCounts[it] } ?: 0
+                        if (shadeCounts[dominant] > 0) {
+                            repaired[index] = ColorPalette.swatchAt(dominant) ?: pixels[index]
+                        }
+                    }
+                }
+            }
+            for (i in pixels.indices) pixels[i] = repaired[i]
+        }
+
         data class Run(val left: Int, val right: Int, val color: Int)
         val rows = ArrayList<MutableList<Run>>(height)
 
