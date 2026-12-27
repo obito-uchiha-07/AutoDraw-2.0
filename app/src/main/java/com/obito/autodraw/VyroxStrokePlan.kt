@@ -322,9 +322,111 @@ object VyroxStrokePlanner {
                     )
                 )
             }
+        } else if (colorMode) {
+            // Trace each 8-connected region of one exact palette colour as a
+            // continuous depth-first walk. The walk only visits pixels belonging
+            // to that swatch; backtracking stays inside the same region and makes
+            // the pen travel connected instead of emitting one horizontal dash
+            // for every scanline. Long walks are split into overlapping chunks.
+            val visited = BooleanArray(width * height)
+            val stackNodes = IntArray(width * height)
+            val stackNext = IntArray(width * height)
+            val routeChunk = IntArray(512)
+            val dx = intArrayOf(-1, 0, 1, -1, 1, -1, 0, 1)
+            val dy = intArrayOf(-1, -1, -1, 0, 0, 1, 1, 1)
+
+            fun emitRoute(count: Int, color: Int) {
+                if (count <= 0) return
+                if (strokes.size >= MAX_STROKES) {
+                    throw IllegalStateException(
+                        "Image creates more than $MAX_STROKES connected colour paths; use a lower detail setting"
+                    )
+                }
+                val points = FloatArray(count * 2)
+                for (point in 0 until count) {
+                    val pixel = routeChunk[point]
+                    points[point * 2] = (pixel % width).toFloat() / width
+                    points[point * 2 + 1] = (pixel / width).toFloat() / height
+                }
+                val first = routeChunk[0]
+                val last = routeChunk[count - 1]
+                strokes.add(
+                    VyroxStroke(
+                        x1 = (first % width).toFloat() / width,
+                        y = (first / width).toFloat() / height,
+                        x2 = (last % width).toFloat() / width,
+                        color = color,
+                        y2 = (last / width).toFloat() / height,
+                        pathPoints = points
+                    )
+                )
+            }
+
+            for (seed in drawableMask.indices) {
+                if (!drawableMask[seed] || visited[seed]) continue
+                val componentColor = routedColors[seed]
+                var depth = 0
+                stackNodes[0] = seed
+                stackNext[0] = 0
+                visited[seed] = true
+                var chunkCount = 0
+                routeChunk[chunkCount++] = seed
+
+                while (depth >= 0) {
+                    val current = stackNodes[depth]
+                    val direction = stackNext[depth]
+                    if (direction < 8) {
+                        stackNext[depth] = direction + 1
+                        val nx = current % width + dx[direction]
+                        val ny = current / width + dy[direction]
+                        if (nx in 0 until width && ny in 0 until height) {
+                            val next = ny * width + nx
+                            if (drawableMask[next] && !visited[next] &&
+                                routedColors[next] == componentColor
+                            ) {
+                                visited[next] = true
+                                depth++
+                                stackNodes[depth] = next
+                                stackNext[depth] = 0
+                                routeChunk[chunkCount++] = next
+                                if (chunkCount == routeChunk.size) {
+                                    emitRoute(chunkCount, componentColor)
+                                    val last = routeChunk[chunkCount - 1]
+                                    routeChunk[0] = last
+                                    chunkCount = 1
+                                }
+                            }
+                        }
+                    } else {
+                        depth--
+                        if (depth >= 0) {
+                            // Retrace the tree edge to reach the next unvisited
+                            // branch without jumping across a different colour.
+                            routeChunk[chunkCount++] = stackNodes[depth]
+                            if (chunkCount == routeChunk.size) {
+                                emitRoute(chunkCount, componentColor)
+                                val last = routeChunk[chunkCount - 1]
+                                routeChunk[0] = last
+                                chunkCount = 1
+                            }
+                        }
+                    }
+                }
+                if (chunkCount == 1) {
+                    val pixel = routeChunk[0]
+                    val px = (pixel % width).toFloat() / width
+                    val py = (pixel / width).toFloat() / height
+                    if (strokes.size >= MAX_STROKES) {
+                        throw IllegalStateException("Image creates more than $MAX_STROKES connected colour paths")
+                    }
+                    strokes.add(VyroxStroke(px, py, px, componentColor, py))
+                } else {
+                    emitRoute(chunkCount, componentColor)
+                }
+            }
         } else {
-            // Colour and tonal modes retain exact horizontal pixel runs so palette
-            // boundaries, shading density and source coverage are not altered.
+            // Monochrome and 12-shade modes keep their established pixel-run
+            // geometry for now; the connected same-swatch tracer is COLOR-only.
             for (y in 0 until height) {
                 var x = 0
                 while (x < width) {
