@@ -398,17 +398,15 @@ object VyroxStrokePlanner {
                             }
                         }
                     } else {
+                        // Finish this branch without drawing the return journey.
+                        // The parent pixel starts the next sibling branch, so each
+                        // emitted segment covers new pixels without overpainting
+                        // the DFS backtrack or crossing into another palette colour.
                         depth--
                         if (depth >= 0) {
-                            // Retrace the tree edge to reach the next unvisited
-                            // branch without jumping across a different colour.
-                            routeChunk[chunkCount++] = stackNodes[depth]
-                            if (chunkCount == routeChunk.size) {
-                                emitRoute(chunkCount, componentColor)
-                                val last = routeChunk[chunkCount - 1]
-                                routeChunk[0] = last
-                                chunkCount = 1
-                            }
+                            if (chunkCount > 1) emitRoute(chunkCount, componentColor)
+                            routeChunk[0] = stackNodes[depth]
+                            chunkCount = 1
                         }
                     }
                 }
