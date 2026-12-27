@@ -367,6 +367,7 @@ object VyroxStrokePlanner {
             for (seed in drawableMask.indices) {
                 if (!drawableMask[seed] || visited[seed]) continue
                 val componentColor = routedColors[seed]
+                componentHasEdge = false
                 var depth = 0
                 stackNodes[0] = seed
                 stackNext[0] = 0
