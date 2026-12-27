@@ -582,19 +582,16 @@ class VyroxAccessibilityService : AccessibilityService() {
             VyroxDrawingSession.stop()
             return
         }
-        // Give Android drawing apps enough touch time to register each run.
-        // Duration scales with the actual on-screen path length instead of forcing
-        // every stroke (including long lines) into an unreliable 28 ms gesture.
+        // Experimental Super Fast profile: compress each <=20-stroke batch into
+        // a 500 ms touch-time budget. This deliberately prioritizes throughput over
+        // stroke fidelity for testing; normal profile keeps adaptive path durations.
         val fastProfile = VyroxDrawingSession.superFastEnabled
         val interStrokeGap = if (fastProfile) 1L else 2L
-        val minimumStrokeMs = if (fastProfile) 34L else 38L
-        val pathDurationFactor = if (fastProfile) 0.12f else 0.14f
-        var nextStrokeStart = 0L
-        val gesture = try {
-            val builder = GestureDescription.Builder()
-            for (index in 0 until batchSize) {
+        val minimumStrokeMs = if (fastProfile) 8L else 38L
+        val pathDurationFactor = 0.14f
+        val batchPathLengths = (0 until batchSize).map { index ->
             val item = plan.strokes[VyroxDrawingSession.completed + index]
-            val pathLengthPx = if (item.pathPoints.size >= 4) {
+            if (item.pathPoints.size >= 4) {
                 var length = 0f
                 var point = 2
                 var previousX = item.pathPoints[0] * contentW
@@ -613,8 +610,32 @@ class VyroxAccessibilityService : AccessibilityService() {
             } else {
                 kotlin.math.abs(item.x2 - item.x1) * contentW
             }
-            val gestureDuration = (minimumStrokeMs + (pathLengthPx * pathDurationFactor).toLong())
-                .coerceIn(minimumStrokeMs, 800L)
+        }
+        val gapBudgetMs = (batchSize - 1).coerceAtLeast(0) * interStrokeGap
+        val batchStrokeBudgetMs = if (fastProfile) {
+            (500L - gapBudgetMs).coerceAtLeast(batchSize * minimumStrokeMs)
+        } else Long.MAX_VALUE
+        val totalPathLength = batchPathLengths.sum().coerceAtLeast(1f)
+        var allocatedStrokeMs = 0L
+        var nextStrokeStart = 0L
+        val gesture = try {
+            val builder = GestureDescription.Builder()
+            for (index in 0 until batchSize) {
+            val item = plan.strokes[VyroxDrawingSession.completed + index]
+            val pathLengthPx = batchPathLengths[index]
+            val gestureDuration = if (fastProfile) {
+                val remainingBudget = (batchStrokeBudgetMs - allocatedStrokeMs).coerceAtLeast(minimumStrokeMs)
+                val remainingStrokes = batchSize - index
+                val proportional = (batchStrokeBudgetMs * (pathLengthPx / totalPathLength)).toLong()
+                val duration = if (remainingStrokes == 1) remainingBudget else {
+                    proportional.coerceAtLeast(minimumStrokeMs)
+                        .coerceAtMost(remainingBudget - (remainingStrokes - 1) * minimumStrokeMs)
+                }
+                allocatedStrokeMs += duration
+                duration
+            } else {
+                (38L + (pathLengthPx * pathDurationFactor).toLong()).coerceIn(38L, 800L)
+            }
             val path = Path().apply {
                 if (item.pathPoints.size >= 4) {
                     moveTo(
