@@ -641,7 +641,7 @@ class VyroxAccessibilityService : AccessibilityService() {
             } else {
                 kotlin.math.abs(item.x2 - item.x1) * contentW
             }
-            val gestureDuration = (12L + (pathLengthPx * 0.06f).toLong()).coerceIn(12L, 400L)
+            val gestureDuration = (6L + (pathLengthPx * 0.03f).toLong()).coerceIn(6L, 400L)
             val path = Path().apply {
                 if (item.pathPoints.size >= 4) {
                     moveTo(

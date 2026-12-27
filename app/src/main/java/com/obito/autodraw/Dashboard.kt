@@ -394,7 +394,7 @@ fun VyroxDashboard() {
                 imagePipelineMutex.lock()
                 try {
                     withContext(Dispatchers.Default) {
-                        result?.let { VyroxStrokePlanner.build(it, preserveExactColors = mode == "COLOR", mode = mode, distributedScan = drawingRoute == "DISTRIBUTED", brushWidthPx = if (brushProfile == "POINT_2") 2 else 1) }
+                        result?.let { VyroxStrokePlanner.build(it, preserveExactColors = mode == "COLOR", mode = mode, distributedScan = drawingRoute == "DISTRIBUTED", brushWidthPx = if (brushProfile == "POINT_2") 6 else 4) }
                     }
                 } finally {
                     imagePipelineMutex.unlock()
@@ -496,7 +496,7 @@ fun VyroxDashboard() {
                                         completed = strokePlan?.strokes?.size ?: 0,
                                         modifier = Modifier.fillMaxWidth().height(170.dp)
                                             .border(1.dp, Cyan.copy(alpha = .45f), RoundedCornerShape(4.dp)),
-                                        brushWidthPx = if (brushProfile == "POINT_2") 2 else 1
+                                        brushWidthPx = if (brushProfile == "POINT_2") 6 else 4
                                     )
                                 } else {
                                     Box(Modifier.fillMaxWidth().height(132.dp).background(Color(0xAA080B13), RoundedCornerShape(4.dp))
@@ -541,7 +541,7 @@ fun VyroxDashboard() {
                                 }
                                 Text("WEPLAY BRUSH PROFILE", color = Muted, fontSize = 9.sp, fontWeight = FontWeight.Bold)
                                 Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                                    ModeChip("POINT 1 · 1 PX", brushProfile == "POINT_1", Modifier.weight(1f)) {
+                                    ModeChip("POINT 1 · 4 PX", brushProfile == "POINT_1", Modifier.weight(1f)) {
                                         if (brushProfile != "POINT_1") {
                                             brushProfile = "POINT_1"
                                             brushProfilePrefs.edit().putString("profile", brushProfile).apply()
@@ -553,7 +553,7 @@ fun VyroxDashboard() {
                                             }
                                         }
                                     }
-                                    ModeChip("POINT 2 · 2 PX", brushProfile == "POINT_2", Modifier.weight(1f)) {
+                                    ModeChip("POINT 2 · 6 PX", brushProfile == "POINT_2", Modifier.weight(1f)) {
                                         if (brushProfile != "POINT_2") {
                                             brushProfile = "POINT_2"
                                             brushProfilePrefs.edit().putString("profile", brushProfile).apply()
@@ -568,8 +568,8 @@ fun VyroxDashboard() {
                                     }
                                 }
                                 Text(
-                                    if (brushProfile == "POINT_1") "FINE DETAIL · 1 PX BRUSH · SELECT POINT 1 IN WEPLAY"
-                                    else "BOLD COVERAGE · 2 PX BRUSH · DENSER OVERLAP · SELECT POINT 2 IN WEPLAY",
+                                    if (brushProfile == "POINT_1") "POINT 1 · 4 PX BRUSH · SELECT 4 PX IN WEPLAY"
+                                    else "POINT 2 · 6 PX BRUSH · SELECT 6 PX IN WEPLAY",
                                     color = Cyan, fontSize = 9.sp
                                 )
                                 Text("DRAWING ROUTE", color = Muted, fontSize = 9.sp, fontWeight = FontWeight.Bold)
@@ -632,7 +632,7 @@ fun VyroxDashboard() {
                                 VyroxLiveCenter(
                                     plan = strokePlan, completedStrokes = completedStrokes, drawingActive = drawingActive,
                                     paused = drawingPaused, events = emptyList(), sessionActive = imageUri != null || strokePlan != null,
-                                    currentMode = mode, currentSubMode = subMode, brushWidthPx = if (brushProfile == "POINT_2") 2 else 1,
+                                    currentMode = mode, currentSubMode = subMode, brushWidthPx = if (brushProfile == "POINT_2") 6 else 4,
                                     processing = processing, sessionMessage = sessionMessage,
                                     // Drawing execution is controlled by the floating overlay
                                     // while a target drawing app is foregrounded. Never fake

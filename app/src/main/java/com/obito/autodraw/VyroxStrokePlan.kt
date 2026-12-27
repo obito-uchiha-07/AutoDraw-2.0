@@ -563,7 +563,7 @@ private class StrokePreviewCache(val plan: VyroxStrokePlan, brushWidthPx: Int) {
         style = Paint.Style.STROKE
         strokeCap = Paint.Cap.SQUARE
         strokeJoin = Paint.Join.MITER
-        strokeWidth = brushWidthPx.coerceIn(1, 2).toFloat()
+        strokeWidth = brushWidthPx.coerceIn(1, 6).toFloat()
     }
     var renderedCount: Int = 0
         private set
