@@ -568,11 +568,12 @@ class VyroxAccessibilityService : AccessibilityService() {
         val paletteMode = VyroxDrawingSession.mode in setOf("COLOR", "12-SHADE")
         val firstColour = stroke.color
         val sameColourRun = if (paletteMode) {
-            (0 until minOf(24, remainingStrokes)).takeWhile { offset ->
+            (0 until minOf(20, remainingStrokes)).takeWhile { offset ->
                 plan.strokes[VyroxDrawingSession.completed + offset].color == firstColour
             }.size
         } else 0
-        val batchSize = if (paletteMode) sameColourRun.coerceAtLeast(1) else minOf(16, remainingStrokes)
+        // Android GestureDescription supports at most 20 StrokeDescription entries per gesture.
+        val batchSize = if (paletteMode) sameColourRun.coerceAtLeast(1) else minOf(20, remainingStrokes)
         if (batchSize <= 0) {
             VyroxDrawingSession.stop()
             return
@@ -582,8 +583,9 @@ class VyroxAccessibilityService : AccessibilityService() {
         // every stroke (including long lines) into an unreliable 28 ms gesture.
         val interStrokeGap = 2L
         var nextStrokeStart = 0L
-        val builder = GestureDescription.Builder()
-        for (index in 0 until batchSize) {
+        val gesture = try {
+            val builder = GestureDescription.Builder()
+            for (index in 0 until batchSize) {
             val item = plan.strokes[VyroxDrawingSession.completed + index]
             val pathLengthPx = if (item.pathPoints.size >= 4) {
                 var length = 0f
@@ -648,7 +650,14 @@ class VyroxAccessibilityService : AccessibilityService() {
             )
             nextStrokeStart += gestureDuration + interStrokeGap
         }
-        val gesture = builder.build()
+            builder.build()
+        } catch (error: IllegalArgumentException) {
+            VyroxDrawingSession.inFlight = false
+            VyroxDrawingSession.pause()
+            VyroxDrawingSession.status = "ANDROID GESTURE LIMIT/BUILD ERROR · CHECK PLAN · RESUME TO RETRY"
+            persistSessionProgress()
+            return
+        }
         val planGeneration = VyroxDrawingSession.generation
         VyroxDrawingSession.inFlight = true
         val accepted = runCatching { dispatchGesture(gesture, object : GestureResultCallback() {
