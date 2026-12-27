@@ -31,7 +31,6 @@ class VyroxFloatingService : Service() {
     private val neon = Color.rgb(0, 217, 255)
     private val cyan = Color.rgb(0, 217, 255)
     private var pauseButton: TextView? = null
-    private var emergencyStop: View? = null
     private var controllerTouchThrough = false
     private val prefs by lazy { getSharedPreferences(PREFS, MODE_PRIVATE) }
 
@@ -47,14 +46,11 @@ class VyroxFloatingService : Service() {
             startAsForeground()
             wm = getSystemService(WINDOW_SERVICE) as WindowManager
             showBubble()
-            showEmergencyStop()
             getSharedPreferences(PREFS, MODE_PRIVATE).edit().putBoolean("enabled", true).apply()
         } catch (error: Exception) {
             Log.e("VYROX", "Floating controller startup failed", error)
             runCatching { root?.let { wm.removeView(it) } }
             root = null
-            runCatching { emergencyStop?.let { wm.removeView(it) } }
-            emergencyStop = null
             getSharedPreferences(PREFS, MODE_PRIVATE).edit().putBoolean("enabled", false).apply()
             if (Build.VERSION.SDK_INT >= 24) stopForeground(STOP_FOREGROUND_REMOVE) else {
                 @Suppress("DEPRECATION")
@@ -62,47 +58,6 @@ class VyroxFloatingService : Service() {
             }
             stopSelf()
         }
-    }
-
-    /**
-     * A separate fully opaque touch target remains clickable while the main
-     * controller passes drawing gestures through to the target canvas.
-     */
-    private fun showEmergencyStop() {
-        val type = if (Build.VERSION.SDK_INT >= 26) WindowManager.LayoutParams.TYPE_APPLICATION_OVERLAY else WindowManager.LayoutParams.TYPE_PHONE
-        val stop = TextView(this).apply {
-            text = "STOP  ×"
-            textSize = 12f
-            typeface = android.graphics.Typeface.DEFAULT_BOLD
-            setTextColor(Color.WHITE)
-            gravity = Gravity.CENTER
-            background = GradientDrawable().apply {
-                setColor(Color.rgb(120, 18, 35))
-                cornerRadius = dp(7).toFloat()
-                setStroke(dp(2), Color.rgb(255, 85, 110))
-            }
-            elevation = dp(12).toFloat()
-            setPadding(dp(10), dp(5), dp(10), dp(5))
-            contentDescription = "Stop drawing and close VYROX floating controls"
-            setOnClickListener {
-                VyroxDrawingSession.stop()
-                prefs.edit().putBoolean("enabled", false).apply()
-                stopSelf()
-            }
-        }
-        val screenW = resources.displayMetrics.widthPixels
-        val lp = WindowManager.LayoutParams(
-            dp(82), dp(42), type,
-            WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE or WindowManager.LayoutParams.FLAG_LAYOUT_IN_SCREEN,
-            PixelFormat.TRANSLUCENT
-        ).apply {
-            gravity = Gravity.TOP or Gravity.START
-            x = (screenW - dp(94)).coerceAtLeast(0)
-            y = dp(72)
-            alpha = 1f
-        }
-        emergencyStop = stop
-        runCatching { wm.addView(stop, lp) }
     }
 
     private fun startAsForeground() {
@@ -164,7 +119,8 @@ class VyroxFloatingService : Service() {
         // Android 12+ blocks touches passing through an opaque application
         // overlay. Keep combined obscuring opacity safely below 0.8 while
         // drawing; restore the normal opacity when the controller is touchable.
-        lp.alpha = if (shouldPassTouches) 0.45f else 1f
+        // Keep the controller clearly visible while remaining under Android 12+'s 0.8 obscuring-opacity threshold.
+        lp.alpha = if (shouldPassTouches) 0.78f else 1f
         root?.let { view -> runCatching { wm.updateViewLayout(view, lp) } }
         controllerTouchThrough = shouldPassTouches
     }
@@ -617,8 +573,6 @@ class VyroxFloatingService : Service() {
     override fun onDestroy() {
         // Preserve the drawing checkpoint when the overlay service is closed.
         VyroxDrawingSession.pause()
-        emergencyStop?.let { runCatching { wm.removeView(it) } }
-        emergencyStop = null
         getSharedPreferences(PREFS, MODE_PRIVATE).edit().putBoolean("enabled", false).apply()
         runCatching {
             startService(Intent(this, VyroxReferenceOverlayService::class.java)
