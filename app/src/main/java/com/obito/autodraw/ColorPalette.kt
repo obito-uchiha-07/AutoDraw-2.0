@@ -331,7 +331,8 @@ object ColorPalette {
                 val b = p and 255
                 ((r ushr 3) shl 10) or ((g ushr 3) shl 5) or (b ushr 3)
             }
-            pixels[i] = (0xFF shl 24) or table[key]
+            val pureBlack = alpha >= 128 && maxOf((p ushr 16) and 255, (p ushr 8) and 255, p and 255) <= 10
+            pixels[i] = if (pureBlack) Color.BLACK else (0xFF shl 24) or table[key]
         }
         currentCoroutineContext().ensureActive()
         return Bitmap.createBitmap(width, height, Bitmap.Config.ARGB_8888).apply {
@@ -384,7 +385,8 @@ object ColorPalette {
                 val b = p and 255
                 ((r ushr 3) shl 10) or ((g ushr 3) shl 5) or (b ushr 3)
             }
-            pixels[i] = (0xFF shl 24) or table[key]
+            val pureBlack = alpha >= 128 && maxOf((p ushr 16) and 255, (p ushr 8) and 255, p and 255) <= 10
+            pixels[i] = if (pureBlack) Color.BLACK else (0xFF shl 24) or table[key]
         }
         return Bitmap.createBitmap(source.width, source.height, Bitmap.Config.ARGB_8888).apply {
             setPixels(pixels, 0, source.width, 0, 0, source.width, source.height)
