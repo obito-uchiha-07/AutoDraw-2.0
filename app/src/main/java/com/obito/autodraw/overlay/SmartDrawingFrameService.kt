@@ -194,22 +194,22 @@ class SmartDrawingFrameService : Service() {
         private val outerPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
             color = 0xFF00D9FF.toInt()
             style = Paint.Style.STROKE
-            strokeWidth = 5f * density
+            strokeWidth = 6f * density
         }
         private val accentPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
             color = 0xFF8AF2FF.toInt()
             style = Paint.Style.STROKE
-            strokeWidth = 2.6f * density
+            strokeWidth = 3.2f * density
         }
         private val innerPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
             color = 0xCC00AFCF.toInt()
             style = Paint.Style.STROKE
-            strokeWidth = 1.8f * density
+            strokeWidth = 2.2f * density
         }
         private val tickPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
             color = 0xCC00D9FF.toInt()
             style = Paint.Style.STROKE
-            strokeWidth = 1.15f * density
+            strokeWidth = 1.5f * density
         }
         private val handlePaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
             color = 0xEE00D9FF.toInt()
@@ -221,7 +221,7 @@ class SmartDrawingFrameService : Service() {
             typeface = Typeface.create(Typeface.MONOSPACE, Typeface.BOLD)
         }
         private val metaPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-            color = 0x8800D9FF.toInt()
+            color = 0xAA00D9FF.toInt()
             textSize = 7f * density
             typeface = Typeface.create(Typeface.MONOSPACE, Typeface.NORMAL)
         }
