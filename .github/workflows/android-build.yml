@@ -57,43 +57,33 @@ jobs:
       - name: Build Debug APK
         run: gradle assembleDebug
 
-      # Create two ordinary ZIPs: complete source project and installable APK.
-      # Store the APK without recompression because APK files are already ZIP containers.
-      - name: Package and verify downloads
+      # The only downloadable ZIP contains the installable APK, stored without recompression.
+      - name: Package and verify APK ZIP
         shell: bash
         run: |
           set -euo pipefail
           mkdir -p dist
-          git archive --format=zip --prefix=VYROX-Android-Project/ HEAD -o dist/VYROX-Android-Project.zip
-          zip -0 -j dist/VYROX-Install-Package.zip app/build/outputs/apk/debug/app-debug.apk
-          unzip -tq dist/VYROX-Android-Project.zip
-          unzip -tq dist/VYROX-Install-Package.zip
-          unzip -Z1 dist/VYROX-Install-Package.zip | grep -Fx 'app-debug.apk'
-          sha256sum dist/*.zip | tee dist/SHA256SUMS.txt
+          zip -0 -j dist/VYROX-APK.zip app/build/outputs/apk/debug/app-debug.apk
+          unzip -tq dist/VYROX-APK.zip
+          unzip -Z1 dist/VYROX-APK.zip | grep -Fx 'app-debug.apk'
+          sha256sum dist/VYROX-APK.zip | tee dist/SHA256SUMS.txt
           ls -lh dist/
 
-      - name: Upload verified ZIP downloads
+      - name: Upload APK ZIP
         uses: actions/upload-artifact@v4
         with:
-          name: VYROX-Verified-ZIP-Downloads
-          path: dist/*
+          name: VYROX-APK-ZIP
+          path: |
+            dist/VYROX-APK.zip
+            dist/SHA256SUMS.txt
           if-no-files-found: error
 
-      - name: Upload APK artifact
-        uses: actions/upload-artifact@v4
-        with:
-          name: AutoDraw-Debug-APK
-          path: app/build/outputs/apk/debug/*.apk
-
-      # Publish stable ZIP URLs on every successful build of the integrated branch.
-      - name: Publish verified ZIP downloads
+      # Publish only the APK ZIP on every successful build of the integrated branch.
+      - name: Publish APK ZIP
         if: github.ref == 'refs/heads/vyrox-integrated-dashboard'
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
           gh release upload autodraw-debug-latest \
-            dist/VYROX-Android-Project.zip \
-            dist/VYROX-Install-Package.zip \
-            dist/SHA256SUMS.txt \
-            app/build/outputs/apk/debug/app-debug.apk \
+            dist/VYROX-APK.zip \
             --repo "$GITHUB_REPOSITORY" --clobber
