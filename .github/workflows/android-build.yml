@@ -9,6 +9,9 @@ concurrency:
   group: vyrox-android-build-${{ github.ref }}
   cancel-in-progress: true
 
+permissions:
+  contents: write
+
 jobs:
   build:
     runs-on: ubuntu-latest
@@ -54,8 +57,16 @@ jobs:
       - name: Build Debug APK
         run: gradle assembleDebug
 
-      - name: Upload APK
+      - name: Upload APK artifact
         uses: actions/upload-artifact@v4
         with:
           name: AutoDraw-Debug-APK
           path: app/build/outputs/apk/debug/*.apk
+
+      # Publish a plain APK to a stable public URL for Chrome downloads.
+      - name: Publish direct APK download
+        if: github.ref == 'refs/heads/vyrox-integrated-dashboard'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release upload autodraw-debug-latest app/build/outputs/apk/debug/app-debug.apk --repo "$GITHUB_REPOSITORY" --clobber
