@@ -442,10 +442,16 @@ object VyroxStrokePlanner {
             }
             strokes.sortWith(compareBy<VyroxStroke> { paletteOrder[it.color] ?: Int.MAX_VALUE }
                 .thenBy { blockKey(it) })
+            // Keep all manual palette changes in their original palette order.
+            // Only optimize pen-up travel inside a consecutive same-colour group.
+            SourceStrokeTravelOptimizer.optimizeConsecutiveColors(strokes)
         } else {
             strokes.sortWith(compareBy<VyroxStroke> { blockKey(it) }
                 .thenBy { (it.y * height).toInt() % microBlock }
                 .thenBy { (it.x1 * width).toInt() % microBlock })
+            // Source engine's nearest-neighbour / spatial snake ordering reduces
+            // blank-canvas travel without changing or dropping a single stroke.
+            SourceStrokeTravelOptimizer.optimizeInPlace(strokes)
         }
 
         return VyroxStrokePlan(width, height, strokes)
