@@ -351,121 +351,13 @@ object VyroxStrokePlanner {
             }
         }
 
-        // Add a complementary vertical scan pass. Horizontal rows keep
-        // contours and broad structure; vertical runs close the small gaps
-        // between rows and preserve narrow upright details.
-        for (x in 0 until width) {
-            var y = 0
-            while (y < height) {
-                val pixel = pixels[y * width + x]
-                if (!isDrawable(pixel, x, y)) {
-                    y++
-                    continue
-                }
-                val runColor = routeColor(pixel)
-                val startY = y
-                y++
-                while (y < height) {
-                    val next = pixels[y * width + x]
-                    if (!isDrawable(next, x, y) || routeColor(next) != runColor) break
-                    y++
-                }
-                if (strokes.size >= MAX_STROKES) {
-                    throw IllegalStateException("Image creates more than $MAX_STROKES pen paths; reduce detail")
-                }
-                strokes.add(
-                    VyroxStroke(
-                        x1 = x.toFloat() / width,
-                        y = startY.toFloat() / height,
-                        x2 = x.toFloat() / width,
-                        y2 = (y - 1).toFloat() / height,
-                        color = runColor
-                    )
-                )
-            }
-        }
-
-        // Adaptive diagonal cross-hatching supplements the orthogonal passes.
-        // It is intentionally limited to tonal/monochrome modes: COLOR must keep
-        // exact palette-colour regions and must not receive mixed-colour diagonals.
-        if (mode in setOf("BLACK & WHITE", "12-SHADE", "SHADING", "SKETCH", "COMIC")) {
-            val diagonalSpacing = when (mode) {
-                "SKETCH", "COMIC" -> 5
-                "12-SHADE", "SHADING" -> 6
-                else -> 7
-            }
-            fun addDiagonalFamily(positiveSlope: Boolean) {
-                val firstOffset = if (positiveSlope) -(height - 1) else 0
-                val lastOffset = if (positiveSlope) width - 1 else width + height - 2
-                var offset = firstOffset
-                while (offset <= lastOffset) {
-                    val maxSteps = width + height
-                    var activeColor: Int? = null
-                    var startX = 0
-                    var startY = 0
-                    var endX = 0
-                    var endY = 0
-                    var count = 0
-                    fun flushSegment() {
-                        if (count >= 2 && strokes.size < MAX_STROKES) {
-                            strokes.add(
-                                VyroxStroke(
-                                    x1 = startX.toFloat() / width,
-                                    y = startY.toFloat() / height,
-                                    x2 = endX.toFloat() / width,
-                                    y2 = endY.toFloat() / height,
-                                    color = activeColor ?: android.graphics.Color.BLACK
-                                )
-                            )
-                        }
-                    }
-                    for (step in 0 until maxSteps) {
-                        val x: Int
-                        val y: Int
-                        if (positiveSlope) {
-                            // x - y = offset, traverse down-right.
-                            x = if (offset >= 0) offset + step else step
-                            y = if (offset >= 0) step else -offset + step
-                        } else {
-                            // x + y = offset, traverse down-left.
-                            x = step
-                            y = offset - step
-                        }
-                        if (x !in 0 until width || y !in 0 until height) {
-                            flushSegment()
-                            activeColor = null
-                            count = 0
-                            continue
-                        }
-                        val pixel = pixels[y * width + x]
-                        val lum = luminance(pixel)
-                        val hatchEligible = isDrawable(pixel, x, y) &&
-                            if (darkBackground) lum > 35 else lum < 224
-                        val color = if (hatchEligible) routeColor(pixel) else null
-                        if (color == null || (activeColor != null && color != activeColor)) {
-                            flushSegment()
-                            activeColor = null
-                            count = 0
-                        }
-                        if (color != null) {
-                            if (activeColor == null) {
-                                activeColor = color
-                                startX = x
-                                startY = y
-                                count = 0
-                            }
-                            endX = x
-                            endY = y
-                            count++
-                        }
-                    }
-                    flushSegment()
-                    offset += diagonalSpacing
-                }
-            }
-            addDiagonalFamily(positiveSlope = true)
-            addDiagonalFamily(positiveSlope = false)
-        }
+        // Accuracy fix: horizontal row runs already cover every drawable
+        // source pixel. A second vertical pass only redraws the same mask as
+        // perpendicular strokes, making outlines look like extra grid lines.
+        // The previous diagonal cross-hatching likewise overlaid additional
+        // strokes on pixels already represented by the row runs. Keep one
+        // deterministic source-faithful pass so each selected pixel is drawn
+        // once; this changes geometry duplication, not dispatch speed/batching.
 
         // Deterministic scattered order in tiny 12px micro-blocks. Colour
         // modes keep pen changes grouped, but still hop between distant blocks
