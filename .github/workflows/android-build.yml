@@ -37,8 +37,8 @@ jobs:
 
       - name: Install Android SDK
         run: |
-          "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" \
-            "platforms;android-35" \
+          "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" \\
+            "platforms;android-35" \\
             "build-tools;35.0.0"
 
       - name: Setup Gradle
@@ -46,28 +46,24 @@ jobs:
         with:
           gradle-version: '8.11.1'
 
-      # Keep the same debug signing key between ephemeral GitHub runners.
-      # Without this cache, every APK gets a new certificate and Android refuses in-place updates.
       - name: Restore persistent debug signing key
         uses: actions/cache@v4
         with:
           path: ~/.android/debug.keystore
           key: autodraw-debug-signing-v1
 
-      # Create the key before the cache post-step so the first successful build
-      # can save it. All later APKs then keep the same signing certificate.
       - name: Ensure persistent debug signing key exists
         shell: bash
         run: |
           set -euo pipefail
           mkdir -p "$HOME/.android"
           if [ ! -s "$HOME/.android/debug.keystore" ]; then
-            keytool -genkeypair -v \
-              -keystore "$HOME/.android/debug.keystore" \
-              -storepass android \
-              -alias androiddebugkey \
-              -keypass android \
-              -keyalg RSA -keysize 2048 -validity 10000 \
+            keytool -genkeypair -v \\
+              -keystore "$HOME/.android/debug.keystore" \\
+              -storepass android \\
+              -alias androiddebugkey \\
+              -keypass android \\
+              -keyalg RSA -keysize 2048 -validity 10000 \\
               -dname "CN=Android Debug,O=Android,C=US"
           fi
           test -s "$HOME/.android/debug.keystore"
@@ -76,33 +72,51 @@ jobs:
       - name: Build Debug APK
         run: gradle assembleDebug
 
-      # The only downloadable ZIP contains the installable APK, stored without recompression.
-      - name: Package and verify APK ZIP
+      # Release ZIP is a single-level archive containing exactly one APK.
+      - name: Package and verify single-level APK ZIP
         shell: bash
         run: |
           set -euo pipefail
+          APK="app/build/outputs/apk/debug/app-debug.apk"
           mkdir -p dist
-          zip -0 -j dist/VYROX-APK.zip app/build/outputs/apk/debug/app-debug.apk
+          test -s "$APK"
+          unzip -tq "$APK"
+          rm -f dist/VYROX-APK.zip
+          zip -0 -j dist/VYROX-APK.zip "$APK"
           unzip -tq dist/VYROX-APK.zip
-          unzip -Z1 dist/VYROX-APK.zip | grep -Fx 'app-debug.apk'
+          mapfile -t ZIP_ENTRIES < <(unzip -Z1 dist/VYROX-APK.zip)
+          test "${#ZIP_ENTRIES[@]}" -eq 1
+          test "${ZIP_ENTRIES[0]}" = "app-debug.apk"
+          unzip -p dist/VYROX-APK.zip app-debug.apk | sha256sum
           sha256sum dist/VYROX-APK.zip | tee dist/SHA256SUMS.txt
-          ls -lh dist/
+          ls -lh "$APK" dist/VYROX-APK.zip
 
-      - name: Upload APK ZIP
+      # Actions artifacts are already ZIP-wrapped by GitHub; upload the APK
+      # itself so extracting the artifact produces the APK directly, not a ZIP-in-ZIP.
+      - name: Upload plain APK artifact
         uses: actions/upload-artifact@v4
         with:
-          name: VYROX-APK-ZIP
+          name: VYROX-APK
           path: |
-            dist/VYROX-APK.zip
+            app/build/outputs/apk/debug/app-debug.apk
             dist/SHA256SUMS.txt
           if-no-files-found: error
+          compression-level: 0
 
-      # Publish only the APK ZIP on every successful build of the integrated branch.
-      - name: Publish APK ZIP
+      # Keep the release download clean: one ZIP asset only, containing one APK.
+      - name: Publish single APK ZIP
         if: github.ref == 'refs/heads/vyrox-integrated-dashboard'
         env:
           GH_TOKEN: ${{ github.token }}
+        shell: bash
         run: |
-          gh release upload autodraw-debug-latest \
-            dist/VYROX-APK.zip \
-            --repo "$GITHUB_REPOSITORY" --clobber
+          set -euo pipefail
+          RELEASE_ID="$(gh release view autodraw-debug-latest --repo "$GITHUB_REPOSITORY" --json databaseId --jq '.databaseId')"
+          gh api --paginate "repos/$GITHUB_REPOSITORY/releases/$RELEASE_ID/assets" --jq '.[].id' |
+          while read -r ASSET_ID; do
+            [ -n "$ASSET_ID" ] || continue
+            gh api --method DELETE "repos/$GITHUB_REPOSITORY/releases/assets/$ASSET_ID"
+          done
+          gh release upload autodraw-debug-latest dist/VYROX-APK.zip --repo "$GITHUB_REPOSITORY"
+          gh release view autodraw-debug-latest --repo "$GITHUB_REPOSITORY" --json assets --jq '.assets[].name' |
+            grep -Fx 'VYROX-APK.zip'
