@@ -50,6 +50,10 @@ object VyroxDrawingSession {
     @Volatile internal var inFlight = false
     @Volatile internal var generation = 0L
     private var selectedColorIndex = -1
+    @Volatile var superFastEnabled = true
+        private set
+    fun resetSpeedToNormal() { superFastEnabled = false }
+    fun enableSuperFastSpeed() { superFastEnabled = true }
 
     fun setPlan(value: VyroxStrokePlan?, selectedMode: String) {
         val wasRunning = running
@@ -581,7 +585,10 @@ class VyroxAccessibilityService : AccessibilityService() {
         // Give Android drawing apps enough touch time to register each run.
         // Duration scales with the actual on-screen path length instead of forcing
         // every stroke (including long lines) into an unreliable 28 ms gesture.
-        val interStrokeGap = 2L
+        val fastProfile = VyroxDrawingSession.superFastEnabled
+        val interStrokeGap = if (fastProfile) 1L else 2L
+        val minimumStrokeMs = if (fastProfile) 34L else 38L
+        val pathDurationFactor = if (fastProfile) 0.12f else 0.14f
         var nextStrokeStart = 0L
         val gesture = try {
             val builder = GestureDescription.Builder()
@@ -606,7 +613,8 @@ class VyroxAccessibilityService : AccessibilityService() {
             } else {
                 kotlin.math.abs(item.x2 - item.x1) * contentW
             }
-            val gestureDuration = (38L + (pathLengthPx * 0.14f).toLong()).coerceIn(38L, 800L)
+            val gestureDuration = (minimumStrokeMs + (pathLengthPx * pathDurationFactor).toLong())
+                .coerceIn(minimumStrokeMs, 800L)
             val path = Path().apply {
                 if (item.pathPoints.size >= 4) {
                     moveTo(
