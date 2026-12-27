@@ -217,9 +217,10 @@ object VyroxStrokePlanner {
             return android.graphics.Color.BLACK
         }
 
-        // Repair only isolated one-pixel pinholes in the 12-shade grayscale mask.
-        // Wider paper highlights and every image-border pixel are deliberately preserved.
-        if (twelveShadeMode && width >= 3 && height >= 3) {
+        // Repair isolated pinholes in grayscale and pure-black COLOR regions.
+        // Only a 7-of-8 neighbour majority is repaired; broad highlights, colour
+        // boundaries and image-border pixels remain untouched.
+        if ((twelveShadeMode || colorMode) && width >= 3 && height >= 3) {
             val repaired = pixels.copyOf()
             for (y in 1 until height - 1) {
                 for (x in 1 until width - 1) {
@@ -227,22 +228,27 @@ object VyroxStrokePlanner {
                     if (isDrawable(pixels[index], x, y)) continue
                     val shadeCounts = IntArray(12)
                     var inkNeighbors = 0
+                    var blackNeighbors = 0
                     for (dy in -1..1) for (dx in -1..1) {
                         if (dx == 0 && dy == 0) continue
                         val nx = x + dx
                         val ny = y + dy
                         val neighbor = pixels[ny * width + nx]
                         if (!isDrawable(neighbor, nx, ny)) continue
-                        val shadeColor = routeColor(neighbor)
-                        val shadeIndex = (0 until 12).firstOrNull {
-                            ColorPalette.swatchAt(it) == shadeColor
-                        } ?: continue
-                        shadeCounts[shadeIndex]++
-                        inkNeighbors++
+                        val neighborColor = routeColor(neighbor)
+                        if (colorMode) {
+                            if (neighborColor == android.graphics.Color.BLACK) blackNeighbors++
+                        } else {
+                            val shadeIndex = (0 until 12).firstOrNull {
+                                ColorPalette.swatchAt(it) == neighborColor
+                            } ?: continue
+                            shadeCounts[shadeIndex]++
+                            inkNeighbors++
+                        }
                     }
-                    // Seven of eight surrounding pixels must be ink. This avoids
-                    // closing real gaps or erasing intentional small highlights.
-                    if (inkNeighbors >= 7) {
+                    if (colorMode && blackNeighbors >= 7) {
+                        repaired[index] = android.graphics.Color.BLACK
+                    } else if (twelveShadeMode && inkNeighbors >= 7) {
                         val dominant = shadeCounts.indices.maxByOrNull { shadeCounts[it] } ?: 0
                         if (shadeCounts[dominant] > 0) {
                             repaired[index] = ColorPalette.swatchAt(dominant) ?: pixels[index]
