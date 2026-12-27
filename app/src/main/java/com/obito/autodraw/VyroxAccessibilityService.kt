@@ -16,6 +16,9 @@ import android.graphics.Bitmap
 import android.os.Build
 import android.os.PowerManager
 import android.os.SystemClock
+import android.os.Handler
+import android.os.Looper
+import android.util.Log
 import kotlin.math.min
 import android.widget.Toast
 import android.view.accessibility.AccessibilityEvent
@@ -75,7 +78,7 @@ object VyroxDrawingSession {
         val temp = File(context.filesDir, "vyrox-stroke-plan.tmp")
         runCatching {
             DataOutputStream(BufferedOutputStream(FileOutputStream(temp))).use { out ->
-                out.writeInt(0x5659525C) // VYR5 continuous orthogonal serpentine plan format marker
+                out.writeInt(0x5659525C) // VYR5 normalized path-plan format marker
                 out.writeInt(current.width)
                 out.writeInt(current.height)
                 out.writeUTF(mode)
@@ -90,13 +93,25 @@ object VyroxDrawingSession {
                     stroke.pathPoints.forEach(out::writeFloat)
                 }
             }
-            if (!temp.renameTo(target)) {
-                target.delete()
-                temp.renameTo(target)
+            // Replace the previous checkpoint only after the new file is complete.
+            // Atomic move keeps the last known-good plan if the replacement fails.
+            try {
+                java.nio.file.Files.move(
+                    temp.toPath(),
+                    target.toPath(),
+                    java.nio.file.StandardCopyOption.REPLACE_EXISTING,
+                    java.nio.file.StandardCopyOption.ATOMIC_MOVE
+                )
+            } catch (_: java.nio.file.AtomicMoveNotSupportedException) {
+                java.nio.file.Files.move(
+                    temp.toPath(),
+                    target.toPath(),
+                    java.nio.file.StandardCopyOption.REPLACE_EXISTING
+                )
             }
             context.getSharedPreferences("vyrox_session", Context.MODE_PRIVATE).edit()
                 .putInt("completed", completed).putString("mode", mode).apply()
-        }
+        }.onFailure { Log.e("VYROX", "Unable to save drawing checkpoint", it) }
     }
 
     @Synchronized
@@ -136,7 +151,7 @@ object VyroxDrawingSession {
                     }
                     val pathPoints = if (isPathPlan) {
                         val pointCount = input.readInt()
-                        // VYR4 retains the existing path field for file-layout compatibility.
+                        // VYR5 stores normalized path points after each stroke's endpoint fields.
                         val maxPoints = 4096
                         require(pointCount in 0..maxPoints)
                         FloatArray(pointCount * 2) { input.readFloat() }.also { points ->
@@ -161,7 +176,7 @@ object VyroxDrawingSession {
                 status = "RECOVERED · READY TO RESUME · $completed/$count"
                 true
             }
-        }.getOrDefault(false)
+        }.onFailure { Log.e("VYROX", "Unable to restore drawing checkpoint", it) }.getOrDefault(false)
     }
 
     fun clearSavedPlan(context: Context) {
@@ -360,10 +375,11 @@ object VyroxDrawingSession {
     internal fun strokeCompleted() = strokeBatchCompleted(1)
 
     internal fun strokeBatchCompleted(batchSize: Int) {
-        if (!running) {
-            service?.showFrameOverlay()
-            return
-        }
+        // A pause/stop can arrive while Android is executing a batch. If
+        // onCompleted confirms that batch, advance the checkpoint even though
+        // the session is no longer running; otherwise Resume repeats strokes
+        // that were already drawn and darkens the same area.
+        val wasRunning = running
         completed = (completed + batchSize.coerceAtLeast(1)).coerceAtMost(plan?.strokes?.size ?: completed)
         val total = plan?.strokes?.size ?: 0
         val activeNow = activeElapsedMs + if (lastResumeAtMs > 0L) (SystemClock.elapsedRealtime() - lastResumeAtMs).coerceAtLeast(0L) else 0L
@@ -382,12 +398,14 @@ object VyroxDrawingSession {
             service?.showFrameOverlay()
             service?.persistSessionProgress()
         } else {
-            if (paused && !awaitingColor) {
-                status = "DRAWING PAUSED · $completed COMPLETED"
+            if (!wasRunning || paused) {
+                if (paused && !awaitingColor) {
+                    status = "DRAWING PAUSED · $completed COMPLETED"
+                }
                 service?.showFrameOverlay()
             }
-            // Persist every completed stroke so a process kill does not roll
-            // the checkpoint back by a whole batch.
+            // Persist every Android-confirmed batch, including one that
+            // finishes just after the user presses Pause or Stop.
             service?.persistSessionProgress()
         }
     }
@@ -413,6 +431,9 @@ object VyroxDrawingSession {
 }
 
 class VyroxAccessibilityService : AccessibilityService() {
+    // Unique token per dispatched batch. A delayed callback from a timed-out
+    // gesture must never advance the checkpoint for a newer retry batch.
+    @Volatile private var dispatchSequence = 0L
     @Volatile var foregroundPackage: String? = null
         private set
     @Volatile var targetPackage: String? = null
@@ -485,13 +506,24 @@ class VyroxAccessibilityService : AccessibilityService() {
     }
 
     internal fun hideFrameOverlay() {
-        startService(Intent(this, SmartDrawingFrameService::class.java).setAction(SmartDrawingFrameService.ACTION_HIDE))
+        // Overlay visibility must never abort START/RESUME. Android may reject a
+        // background service start on some OEM builds; keep drawing session alive
+        // and record the precise platform error for diagnostics.
+        runCatching {
+            startService(Intent(this, SmartDrawingFrameService::class.java).setAction(SmartDrawingFrameService.ACTION_HIDE))
+        }.onFailure { error ->
+            Log.e("VYROX", "Unable to hide Smart Drawing Frame", error)
+        }
     }
 
     internal fun showFrameOverlay() {
         val enabled = getSharedPreferences("vyrox_frame_bounds", MODE_PRIVATE).getBoolean("enabled", false)
         if (enabled && !VyroxDrawingSession.awaitingColor) {
-            startService(Intent(this, SmartDrawingFrameService::class.java).setAction(SmartDrawingFrameService.ACTION_SHOW))
+            runCatching {
+                startService(Intent(this, SmartDrawingFrameService::class.java).setAction(SmartDrawingFrameService.ACTION_SHOW))
+            }.onFailure { error ->
+                Log.e("VYROX", "Unable to show Smart Drawing Frame", error)
+            }
         }
     }
 
@@ -549,9 +581,9 @@ class VyroxAccessibilityService : AccessibilityService() {
         val contentH = plan.height * scale
         val offsetX = frameX + (frameW - contentW) / 2f
         val offsetY = frameY + (frameH - contentH) / 2f
-        // Restore the first Android executor's reliable dispatch pattern:
-        // exactly one continuous finger-drag per GestureDescription. Wait for
-        // onCompleted before sending the next stroke; never batch contacts.
+        // A GestureDescription can contain at most 20 sequential stroke
+        // contacts. Keep each contact non-overlapping in time and wait for the
+        // completion callback before dispatching the next batch.
         val powerManager = getSystemService(POWER_SERVICE) as PowerManager
         val thermalStatus = runCatching { powerManager.currentThermalStatus }
             .getOrDefault(PowerManager.THERMAL_STATUS_NONE)
@@ -568,19 +600,24 @@ class VyroxAccessibilityService : AccessibilityService() {
         val paletteMode = VyroxDrawingSession.mode in setOf("COLOR", "12-SHADE")
         val firstColour = stroke.color
         val sameColourRun = if (paletteMode) {
-            (0 until minOf(24, remainingStrokes)).takeWhile { offset ->
+            (0 until minOf(20, remainingStrokes)).takeWhile { offset ->
                 plan.strokes[VyroxDrawingSession.completed + offset].color == firstColour
             }.size
         } else 0
-        val batchSize = if (paletteMode) sameColourRun.coerceAtLeast(1) else minOf(16, remainingStrokes)
+        // Keep every GestureDescription below Android's 20-stroke ceiling.
+        // Non-palette modes can batch 20 consecutive strokes; palette modes
+        // additionally stop at the first colour change so the physical pen
+        // colour is never assumed to change mid-gesture.
+        val batchSize = if (paletteMode) sameColourRun.coerceAtLeast(1) else minOf(20, remainingStrokes)
         if (batchSize <= 0) {
             VyroxDrawingSession.stop()
             return
         }
-        // Give Android drawing apps enough touch time to register each run.
-        // Duration scales with the actual on-screen path length instead of forcing
-        // every stroke (including long lines) into an unreliable 28 ms gesture.
-        val interStrokeGap = 2L
+        // Fast sequential dispatch: remove artificial idle gaps and shorten
+        // the minimum hold, while scaling duration with path length so long
+        // lines still receive enough contact time to be registered.
+        // Actual throughput remains dependent on Android and the target app.
+        val interStrokeGap = 0L
         var nextStrokeStart = 0L
         val builder = GestureDescription.Builder()
         for (index in 0 until batchSize) {
@@ -604,7 +641,7 @@ class VyroxAccessibilityService : AccessibilityService() {
             } else {
                 kotlin.math.abs(item.x2 - item.x1) * contentW
             }
-            val gestureDuration = (38L + (pathLengthPx * 0.14f).toLong()).coerceIn(38L, 800L)
+            val gestureDuration = (8L + (pathLengthPx * 0.04f).toLong()).coerceIn(8L, 400L)
             val path = Path().apply {
                 if (item.pathPoints.size >= 4) {
                     moveTo(
@@ -629,7 +666,7 @@ class VyroxAccessibilityService : AccessibilityService() {
                         // A one-pixel exact-colour run is a dot. Android rejects
                         // zero-length gesture paths, so give it a tiny in-frame
                         // horizontal travel while keeping the visible mark local.
-                        val pixelStep = (contentW / plan.width.toFloat()).coerceAtLeast(0.5f)
+                        val pixelStep = (contentW / plan.width.toFloat()).coerceAtLeast(1f)
                         val rightEdge = offsetX + contentW
                         val dotEndX = if (startX + pixelStep <= rightEdge) {
                             startX + pixelStep
@@ -650,25 +687,58 @@ class VyroxAccessibilityService : AccessibilityService() {
         }
         val gesture = builder.build()
         val planGeneration = VyroxDrawingSession.generation
+        val dispatchToken = ++dispatchSequence
         VyroxDrawingSession.inFlight = true
+        // Accessibility callbacks can occasionally be lost or delayed by OEM
+        // gesture dispatch. A watchdog prevents the session remaining forever
+        // inFlight with a frozen floating controller. The current batch is not
+        // marked complete unless Android actually calls onCompleted.
+        val callbackHandler = Handler(Looper.getMainLooper())
+        val gestureWatchdog = Runnable {
+            if (dispatchToken == dispatchSequence && VyroxDrawingSession.inFlight) {
+                VyroxDrawingSession.inFlight = false
+                if (planGeneration == VyroxDrawingSession.generation) {
+                    VyroxDrawingSession.pause()
+                    VyroxDrawingSession.status =
+                        "GESTURE CALLBACK TIMEOUT · CHECK DRAWING APP · RESUME TO RETRY CURRENT BATCH"
+                    persistSessionProgress()
+                    Log.w("VYROX", "Gesture callback timeout; batch=$batchSize checkpoint=${VyroxDrawingSession.completed}")
+                } else {
+                    // The plan changed while this Android gesture was still active.
+                    // Release the old dispatch lock, but never count its strokes
+                    // against the replacement plan.
+                    Log.w("VYROX", "Stale gesture timed out after plan replacement")
+                }
+                showFrameOverlay()
+            }
+        }
         val accepted = runCatching { dispatchGesture(gesture, object : GestureResultCallback() {
             override fun onCompleted(gestureDescription: GestureDescription?) {
+                callbackHandler.removeCallbacks(gestureWatchdog)
+                if (dispatchToken != dispatchSequence) return
                 if (planGeneration != VyroxDrawingSession.generation) {
+                    // Finish the old dispatch lock without applying its progress
+                    // to a plan that replaced it while the gesture was in flight.
                     VyroxDrawingSession.inFlight = false
                     VyroxDrawingSession.service?.showFrameOverlay()
                     return
                 }
                 VyroxDrawingSession.inFlight = false
-                if (!VyroxDrawingSession.running) {
-                    VyroxDrawingSession.service?.showFrameOverlay()
-                    return
-                }
+                // Always checkpoint an Android-confirmed batch, even if the
+                // user paused/stopped while that batch was still in progress.
                 VyroxDrawingSession.strokeBatchCompleted(batchSize)
-                dispatchNextStroke()
+                if (VyroxDrawingSession.running && !VyroxDrawingSession.paused) {
+                    dispatchNextStroke()
+                } else {
+                    VyroxDrawingSession.service?.showFrameOverlay()
+                }
             }
 
             override fun onCancelled(gestureDescription: GestureDescription?) {
+                callbackHandler.removeCallbacks(gestureWatchdog)
+                if (dispatchToken != dispatchSequence) return
                 if (planGeneration != VyroxDrawingSession.generation) {
+                    // Cancellation of a superseded gesture only releases the lock.
                     VyroxDrawingSession.inFlight = false
                     VyroxDrawingSession.service?.showFrameOverlay()
                     return
@@ -683,7 +753,13 @@ class VyroxAccessibilityService : AccessibilityService() {
                 persistSessionProgress()
             }
         }, null) }.getOrDefault(false)
+        if (accepted) {
+            // Leave generous headroom over the planned sequential stroke time;
+            // slow OEMs get time to finish, but a lost callback cannot deadlock.
+            callbackHandler.postDelayed(gestureWatchdog, (nextStrokeStart + 12_000L).coerceAtLeast(18_000L))
+        }
         if (!accepted) {
+            callbackHandler.removeCallbacks(gestureWatchdog)
             VyroxDrawingSession.inFlight = false
             // Android did not accept this dispatch, so keep the current
             // checkpoint and allow a safe manual retry from the controller.

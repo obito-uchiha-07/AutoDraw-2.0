@@ -112,10 +112,8 @@ object ImageProcessor {
         if (mode in listOf("OUTLINE", "BLACK & WHITE", "SKETCH", "COMIC")) {
             working = edgeAwareDenoise(working, width, height, 14f + (1f - strength) * 24f, faceMask)
         }
-        // Remove only a near-uniform light background connected to the image border.
-        if (mode in listOf("OUTLINE", "SKETCH", "COMIC")) {
-            working = removeUniformLightBackground(working, width, height)
-        }
+        // Preserve the uploaded raster: never erase a border-connected light
+        // background or convert it to transparency during preprocessing.
         if (mode in listOf("OUTLINE", "BLACK & WHITE", "SKETCH", "COMIC")) {
             working = autoContrast(working)
         }
@@ -147,7 +145,7 @@ object ImageProcessor {
                 // The stroke planner maps these values to the 12 grayscale
                 // palette slots, so shading is drawn with pen lines, not fills.
                 val contrasted = autoContrast(working)
-                val contrast = if (subMode == "PURE B&W") 1.08f else 1.0f
+                val contrast = if (subMode == "PURE B&W") 1.22f else 1.12f
                 for (i in contrasted.indices) {
                     if ((i and 4095) == 0) currentCoroutineContext().ensureActive()
                     output[i] = opaqueGray(((contrasted[i] - 128f) * contrast + 128f).toInt().coerceIn(0, 255))
@@ -155,8 +153,11 @@ object ImageProcessor {
             }
             "SHADING" -> {
                 val contrasted = autoContrast(working)
-                val contrast = 1.15f + strength * 1.35f
-                val gamma = 0.85f + (1f - strength) * 0.45f
+                // Keep midtones alive instead of crushing them into flat white
+                // or black. A modest contrast lift plus a gentle gamma curve
+                // gives the pen-density planner more usable tonal information.
+                val contrast = 1.28f + strength * 0.52f
+                val gamma = 0.78f + (1f - strength) * 0.22f
                 for (i in working.indices) {
                     if ((i and 4095) == 0) currentCoroutineContext().ensureActive()
                     val normalized = contrasted[i] / 255f
@@ -166,18 +167,20 @@ object ImageProcessor {
             }
             "SKETCH" -> {
                 val edges = edgeMap(working, width, height)
-                val threshold = 24f + (1f - strength) * 34f
+                val threshold = 20f + (1f - strength) * 26f
                 for (i in working.indices) {
                     if ((i and 4095) == 0) currentCoroutineContext().ensureActive()
-                    val pencil = (255f - edges[i] * 0.82f - (255 - working[i]) * 0.12f).toInt()
-                    output[i] = opaqueGray(if (edges[i] > threshold) pencil.coerceIn(20, 235) else 248)
+                    // Stronger edge ink and a little more shadow carry-over
+                    // retain facial features, hair and object contours.
+                    val pencil = (255f - edges[i] * 1.02f - (255 - working[i]) * 0.20f).toInt()
+                    output[i] = opaqueGray(if (edges[i] > threshold) pencil.coerceIn(8, 232) else 250)
                 }
             }
             "COMIC" -> {
                 val edges = edgeMap(working, width, height)
-                val levels = if (subMode == "MANGA") 2 else 3 + (strength * 2f).toInt()
+                val levels = if (subMode == "MANGA") 3 else 4 + (strength * 2f).toInt()
                 val step = 256 / levels
-                val threshold = 62f - strength * 22f
+                val threshold = 54f - strength * 16f
                 for (i in working.indices) {
                     if ((i and 4095) == 0) currentCoroutineContext().ensureActive()
                     val poster = ((working[i] / step) * step + step / 2).coerceIn(0, 255)
@@ -185,8 +188,8 @@ object ImageProcessor {
                 }
             }
             "PIXEL ART" -> {
-                val block = if (subMode == "8-BIT") 12 else (3 + ((1f - strength) * 9f).toInt()).coerceIn(3, 12)
-                val levels = 5
+                val block = if (subMode == "8-BIT") 9 else (2 + ((1f - strength) * 6f).toInt()).coerceIn(2, 8)
+                val levels = 6
                 for (by in 0 until height step block) {
                     currentCoroutineContext().ensureActive()
                     for (bx in 0 until width step block) {

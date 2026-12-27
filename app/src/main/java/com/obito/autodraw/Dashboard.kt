@@ -69,13 +69,13 @@ private fun tuningFor(mode: String, profile: String = "BALANCED", context: andro
         else -> 1024
     }
     val base = when (mode) {
-        "OUTLINE" -> ModeTuning(1024, 82f, "Fine edge tracing · preserved contours")
-        "COLOR" -> ModeTuning(1024, 72f, "Exact 120-swatch palette mapping")
-        "SHADING" -> ModeTuning(1024, 68f, "Smooth tonal transitions")
-        "BLACK & WHITE" -> ModeTuning(1024, 76f, "Clean threshold separation")
-        "SKETCH" -> ModeTuning(1024, 64f, "Pencil-like line extraction")
-        "COMIC" -> ModeTuning(1024, 78f, "Bold contours · simplified tones")
-        else -> ModeTuning(1024, 70f, "Pixel art")
+        "OUTLINE" -> ModeTuning(1024, 88f, "Fine edge tracing · preserved contours")
+        "COLOR" -> ModeTuning(1024, 82f, "Perceptual 120-swatch palette mapping")
+        "SHADING" -> ModeTuning(1024, 80f, "Rich tonal depth · preserved highlights")
+        "BLACK & WHITE" -> ModeTuning(1024, 86f, "Crisp contrast · fine shadow detail")
+        "SKETCH" -> ModeTuning(1024, 80f, "Sharper pencil contours · deeper strokes")
+        "COMIC" -> ModeTuning(1024, 86f, "Bold ink contours · richer tone separation")
+        else -> ModeTuning(1024, 80f, "Fine pixel detail · stronger tonal steps")
     }
     // Never upscale beyond the device's safe working-resolution tier.
     return base.copy(maxDimension = minOf(base.maxDimension, deviceLimit))
@@ -177,6 +177,9 @@ fun VyroxDashboard() {
     var imageUri by remember { mutableStateOf<Uri?>(null) }
     var mode by remember { mutableStateOf("OUTLINE") }
     var subMode by remember { mutableStateOf(defaultSubMode("OUTLINE")) }
+    var drawingRoute by remember { mutableStateOf("DISTRIBUTED") }
+    val brushProfilePrefs = remember { context.getSharedPreferences("vyrox_brush_profile", android.content.Context.MODE_PRIVATE) }
+    var brushProfile by remember { mutableStateOf(brushProfilePrefs.getString("profile", "POINT_1") ?: "POINT_1") }
     var performanceProfile by remember { mutableStateOf("BALANCED") }
     var accessibilityEnabled by remember { mutableStateOf(isVyroxAccessibilityEnabled(context)) }
     var paletteUri by remember { mutableStateOf<Uri?>(null) }
@@ -245,20 +248,36 @@ fun VyroxDashboard() {
     LaunchedEffect(Unit) {
         paletteMessage = if (ColorPalette.restore(context)) "EXACT 120-COLOUR PALETTE RESTORED" else if (ColorPalette.loadBundledDefault(context)) "ORIGINAL 120-COLOUR PALETTE READY · BUNDLED" else "PALETTE LOAD FAILED"
         if (VyroxDrawingSession.restorePlan(context)) {
-            strokePlan = VyroxDrawingSession.plan
-            completedStrokes = VyroxDrawingSession.completed
-            mode = VyroxDrawingSession.mode
-            sessionMessage = "RECOVERED STROKE PLAN · READY TO RESUME"
-            addEvent("Previous stroke plan recovered · resume from floating controller in WePlay")
+            if (VyroxDrawingSession.mode == "GREEN") {
+                // Do not resume a saved plan from the removed green-only renderer.
+                VyroxDrawingSession.setPlan(null, "OUTLINE")
+                VyroxDrawingSession.clearSavedPlan(context)
+                mode = "OUTLINE"
+                sessionMessage = "OLD GREEN SESSION CLEARED · SELECT AN IMAGE"
+                addEvent("Legacy GREEN plan cleared · select the image again")
+            } else {
+                strokePlan = VyroxDrawingSession.plan
+                completedStrokes = VyroxDrawingSession.completed
+                mode = VyroxDrawingSession.mode
+                sessionMessage = "RECOVERED STROKE PLAN · READY TO RESUME"
+                addEvent("Previous stroke plan recovered · resume from floating controller in WePlay")
+            }
         }
     }
 
     LaunchedEffect(VyroxDrawingSession.status) {
         if (strokePlan == null && VyroxDrawingSession.plan != null) {
-            strokePlan = VyroxDrawingSession.plan
-            completedStrokes = VyroxDrawingSession.completed
-            mode = VyroxDrawingSession.mode
-            sessionMessage = "RECOVERED STROKE PLAN · READY TO RESUME"
+            if (VyroxDrawingSession.mode == "GREEN") {
+                VyroxDrawingSession.setPlan(null, "OUTLINE")
+                VyroxDrawingSession.clearSavedPlan(context)
+                mode = "OUTLINE"
+                sessionMessage = "OLD GREEN SESSION CLEARED · SELECT AN IMAGE"
+            } else {
+                strokePlan = VyroxDrawingSession.plan
+                completedStrokes = VyroxDrawingSession.completed
+                mode = VyroxDrawingSession.mode
+                sessionMessage = "RECOVERED STROKE PLAN · READY TO RESUME"
+            }
         }
     }
 
@@ -280,12 +299,11 @@ fun VyroxDashboard() {
         if (loaded) { currentColorIndex = 0; completedColors = 0 }
     }
 
-    LaunchedEffect(imageUri, mode, subMode, paletteMessage) {
+    LaunchedEffect(imageUri, mode, subMode, paletteMessage, drawingRoute, brushProfile) {
         val uri = imageUri ?: return@LaunchedEffect
         if (mode == "COLOR" && !ColorPalette.isLoaded) {
             processing = false
-            processedPreview = null
-            strokePlan = null
+            // Keep the last image preview visible while the palette is prepared.
             VyroxDrawingSession.setPlan(null, mode)
             sessionMessage = "LOAD ORIGINAL 120-SHADE PALETTE"
             return@LaunchedEffect
@@ -293,10 +311,9 @@ fun VyroxDashboard() {
         val tuning = tuningFor(mode, performanceProfile, context)
         delay(180)
         context.startService(Intent(context, VyroxReferenceOverlayService::class.java).setAction(VyroxReferenceOverlayService.ACTION_HIDE))
-        VyroxDrawingSession.referenceBitmap = null
+        // Invalidate the old executor plan, but retain the last rendered preview
+        // until the replacement plan for this same uploaded image is ready.
         processing = true
-        processedPreview = null
-        strokePlan = null
         VyroxDrawingSession.setPlan(null, mode)
         VyroxDrawingSession.clearSavedPlan(context)
         completedStrokes = 0
@@ -332,8 +349,24 @@ fun VyroxDashboard() {
                                     context, uri, sample, targetWidth, targetHeight
                                 )
                                 decoded = workingBitmap
-                                processed = ImageProcessor.process(workingBitmap, mode, tuning.detail, subMode)
-                                processingContext.ensureActive()
+                                val baseProcessed = ImageProcessor.process(workingBitmap, mode, tuning.detail, subMode)
+                                var keepBaseBitmap = false
+                                try {
+                                    // Detail/gap repair runs before stroke planning so the
+                                    // preview and Accessibility executor share the same raster.
+                                    val enhanced = VyroxDetailGapEngine.enhance(
+                                        baseProcessed,
+                                        mode = mode,
+                                        detail = tuning.detail
+                                    )
+                                    processed = enhanced.bitmap
+                                    keepBaseBitmap = enhanced.bitmap === baseProcessed
+                                    processingContext.ensureActive()
+                                } finally {
+                                    if (!keepBaseBitmap && !baseProcessed.isRecycled) {
+                                        baseProcessed.recycle()
+                                    }
+                                }
                             } catch (memory: OutOfMemoryError) {
                                 lastOutOfMemory = memory
                                 sample *= 2
@@ -357,32 +390,42 @@ fun VyroxDashboard() {
         }
         val result = processedPair
         if (imageUri == uri) {
-            processedPreview = result
-            VyroxDrawingSession.referenceBitmap = result
             val generatedPlan = try {
                 imagePipelineMutex.lock()
                 try {
                     withContext(Dispatchers.Default) {
-                        result?.let { VyroxStrokePlanner.build(it, preserveExactColors = mode == "COLOR", mode = mode) }
+                        result?.let { VyroxStrokePlanner.build(it, preserveExactColors = mode == "COLOR", mode = mode, distributedScan = drawingRoute == "DISTRIBUTED", brushWidthPx = if (brushProfile == "POINT_2") 6 else 4) }
                     }
                 } finally {
                     imagePipelineMutex.unlock()
                 }
             } catch (cancelled: CancellationException) {
                 throw cancelled
-            } catch (_: OutOfMemoryError) {
+            } catch (memory: OutOfMemoryError) {
+                android.util.Log.e("VYROX", "Stroke plan allocation failed · mode=$mode", memory)
                 null
-            } catch (_: Exception) {
+            } catch (error: Exception) {
+                android.util.Log.e("VYROX", "Stroke plan generation failed · mode=$mode", error)
                 null
             }
-            strokePlan = generatedPlan
-            VyroxDrawingSession.setPlan(strokePlan, mode)
+            // Publish the processed preview and its plan atomically. If planning
+            // fails, keep the previous preview visible instead of pairing a new
+            // bitmap with stale stroke coordinates from the previous image/mode.
+            if (generatedPlan != null && result != null) {
+                processedPreview = result
+                VyroxDrawingSession.referenceBitmap = result
+                strokePlan = generatedPlan
+            } else if (result != null && !result.isRecycled) {
+                result.recycle()
+            }
+            VyroxDrawingSession.setPlan(generatedPlan, mode)
             withContext(Dispatchers.IO) {
-                VyroxDrawingSession.savePlan(context)
+                if (generatedPlan != null) VyroxDrawingSession.savePlan(context)
+                else VyroxDrawingSession.clearSavedPlan(context)
             }
             completedStrokes = 0
             processing = false
-            if (result != null && strokePlan != null) {
+            if (result != null && generatedPlan != null) {
                 addEvent("Preview ready · ${result.width}×${result.height}")
                 addEvent("Shared stroke plan generated · ${strokePlan?.strokes?.size ?: 0} local strokes")
                 sessionMessage = "PREVIEW READY · LOCAL PREVIEW ONLY"
@@ -452,7 +495,8 @@ fun VyroxDashboard() {
                                         plan = strokePlan,
                                         completed = strokePlan?.strokes?.size ?: 0,
                                         modifier = Modifier.fillMaxWidth().height(170.dp)
-                                            .border(1.dp, Cyan.copy(alpha = .45f), RoundedCornerShape(4.dp))
+                                            .border(1.dp, Cyan.copy(alpha = .45f), RoundedCornerShape(4.dp)),
+                                        brushWidthPx = if (brushProfile == "POINT_2") 6 else 4
                                     )
                                 } else {
                                     Box(Modifier.fillMaxWidth().height(132.dp).background(Color(0xAA080B13), RoundedCornerShape(4.dp))
@@ -482,7 +526,6 @@ fun VyroxDashboard() {
                                                 if (mode != item) {
                                                     mode = item
                                                     subMode = defaultSubMode(item)
-                                                    strokePlan = null
                                                     VyroxDrawingSession.setPlan(null, item)
                                                     VyroxDrawingSession.clearSavedPlan(context)
                                                     completedStrokes = 0
@@ -496,6 +539,55 @@ fun VyroxDashboard() {
                                         repeat(3 - rowModes.size) { Spacer(Modifier.weight(1f)) }
                                     }
                                 }
+                                Text("WEPLAY BRUSH PROFILE", color = Muted, fontSize = 9.sp, fontWeight = FontWeight.Bold)
+                                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                                    ModeChip("POINT 1 · 4 PX", brushProfile == "POINT_1", Modifier.weight(1f)) {
+                                        if (brushProfile != "POINT_1") {
+                                            brushProfile = "POINT_1"
+                                            brushProfilePrefs.edit().putString("profile", brushProfile).apply()
+                                            if (imageUri == null && strokePlan != null) {
+                                                VyroxDrawingSession.setPlan(null, mode)
+                                                VyroxDrawingSession.clearSavedPlan(context)
+                                                completedStrokes = 0
+                                                sessionMessage = "POINT 1 SELECTED · SELECT IMAGE TO REBUILD PLAN"
+                                            }
+                                        }
+                                    }
+                                    ModeChip("POINT 2 · 6 PX", brushProfile == "POINT_2", Modifier.weight(1f)) {
+                                        if (brushProfile != "POINT_2") {
+                                            brushProfile = "POINT_2"
+                                            brushProfilePrefs.edit().putString("profile", brushProfile).apply()
+                                            if (imageUri == null && strokePlan != null) {
+                                                strokePlan = null
+                                                VyroxDrawingSession.setPlan(null, mode)
+                                                VyroxDrawingSession.clearSavedPlan(context)
+                                                completedStrokes = 0
+                                                sessionMessage = "POINT 2 SELECTED · SELECT IMAGE TO REBUILD PLAN"
+                                            }
+                                        }
+                                    }
+                                }
+                                Text(
+                                    if (brushProfile == "POINT_1") "POINT 1 · 4 PX BRUSH · SELECT 4 PX IN WEPLAY"
+                                    else "POINT 2 · 6 PX BRUSH · SELECT 6 PX IN WEPLAY",
+                                    color = Cyan, fontSize = 9.sp
+                                )
+                                Text("DRAWING ROUTE", color = Muted, fontSize = 9.sp, fontWeight = FontWeight.Bold)
+                                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                                    ModeChip("STANDARD", drawingRoute == "STANDARD", Modifier.weight(1f)) {
+                                        if (drawingRoute != "STANDARD") drawingRoute = "STANDARD"
+                                    }
+                                    ModeChip("DISTRIBUTED", drawingRoute == "DISTRIBUTED", Modifier.weight(1f)) {
+                                        if (drawingRoute != "DISTRIBUTED") drawingRoute = "DISTRIBUTED"
+                                    }
+                                }
+                                Text(
+                                    if (drawingRoute == "DISTRIBUTED")
+                                        "DISTRIBUTED WHOLE-CANVAS · NORMAL IMAGE STROKES · NO VISIBLE BLOCK/TILE EFFECT · DETAIL PASSES FOLLOW"
+                                    else "ORIGINAL LOCAL BLOCK ORDER · EXISTING ROUTE",
+                                    color = if (drawingRoute == "DISTRIBUTED") Cyan else Muted,
+                                    fontSize = 9.sp
+                                )
                                 // Expose the mode-specific processing styles. These options
                                 // were defined previously but were not rendered in the dashboard.
                                 Text("STYLE PRESET", color = Muted, fontSize = 9.sp, fontWeight = FontWeight.Bold)
@@ -540,7 +632,8 @@ fun VyroxDashboard() {
                                 VyroxLiveCenter(
                                     plan = strokePlan, completedStrokes = completedStrokes, drawingActive = drawingActive,
                                     paused = drawingPaused, events = emptyList(), sessionActive = imageUri != null || strokePlan != null,
-                                    currentMode = mode, currentSubMode = subMode, processing = processing, sessionMessage = sessionMessage,
+                                    currentMode = mode, currentSubMode = subMode, brushWidthPx = if (brushProfile == "POINT_2") 6 else 4,
+                                    processing = processing, sessionMessage = sessionMessage,
                                     // Drawing execution is controlled by the floating overlay
                                     // while a target drawing app is foregrounded. Never fake
                                     // progress locally from this preview panel.

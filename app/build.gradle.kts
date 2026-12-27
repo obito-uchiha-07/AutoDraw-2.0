@@ -45,6 +45,8 @@ dependencies {
     implementation("androidx.compose.material:material-icons-extended")
 
     implementation("androidx.lifecycle:lifecycle-runtime-ktx:2.8.7")
+    // Explicit coroutine Android runtime for cancellable image/detail processing.
+    implementation("org.jetbrains.kotlinx:kotlinx-coroutines-android:1.9.0")
 
     // Bundled on-device face detection for detail protection (no cloud image upload).
     implementation("com.google.mlkit:face-detection:16.1.7")
