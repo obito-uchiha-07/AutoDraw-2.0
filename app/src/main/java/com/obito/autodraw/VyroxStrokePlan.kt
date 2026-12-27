@@ -332,11 +332,13 @@ object VyroxStrokePlanner {
             val stackNodes = IntArray(width * height)
             val stackNext = ByteArray(width * height)
             val routeChunk = IntArray(512)
+            var componentHasEdge = false
             val dx = intArrayOf(-1, 0, 1, -1, 1, -1, 0, 1)
             val dy = intArrayOf(-1, -1, -1, 0, 0, 1, 1, 1)
 
             fun emitRoute(count: Int, color: Int) {
                 if (count <= 0) return
+                if (count > 1) componentHasEdge = true
                 if (strokes.size >= MAX_STROKES) {
                     throw IllegalStateException(
                         "Image creates more than $MAX_STROKES connected colour paths; use a lower detail setting"
@@ -410,7 +412,7 @@ object VyroxStrokePlanner {
                         }
                     }
                 }
-                if (chunkCount == 1) {
+                if (chunkCount == 1 && !componentHasEdge) {
                     val pixel = routeChunk[0]
                     val px = (pixel % width).toFloat() / width
                     val py = (pixel / width).toFloat() / height
