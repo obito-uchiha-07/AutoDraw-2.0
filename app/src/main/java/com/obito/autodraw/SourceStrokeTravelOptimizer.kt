@@ -1,31 +1,22 @@
 package com.obito.autodraw
 
-import kotlin.math.abs
-
 /**
- * Port of AutoDraw's two-tier stroke ordering strategy.
- *
- * It changes travel order only: every input stroke and every pixel coordinate
- * are retained. Small groups use nearest-endpoint ordering; large groups use
- * alternating spatial bands to keep planning bounded on mobile devices.
+ * Port of the supplied AutoDraw source's two-tier path ordering strategy.
+ * It changes only stroke order and direction; geometry, colour and coverage stay intact.
  */
 internal object SourceStrokeTravelOptimizer {
-    fun optimize(strokes: List<VyroxStroke>): List<VyroxStroke> {
-        if (strokes.size < 3) return strokes
-        return if (strokes.size <= 1200) nearestNeighbor(strokes) else boustrophedon(strokes)
+    fun optimizeInPlace(strokes: MutableList<VyroxStroke>) {
+        optimizeRange(strokes, 0, strokes.size)
     }
 
-    /** Keep palette changes grouped while optimizing pen travel inside each colour. */
+    /** Preserve manual pen-change grouping and optimize travel within each colour run. */
     fun optimizeConsecutiveColors(strokes: MutableList<VyroxStroke>) {
         var start = 0
         while (start < strokes.size) {
             val color = strokes[start].color
             var end = start + 1
             while (end < strokes.size && strokes[end].color == color) end++
-            if (end - start > 2) {
-                val optimized = optimize(strokes.subList(start, end).toList())
-                for (index in optimized.indices) strokes[start + index] = optimized[index]
-            }
+            optimizeRange(strokes, start, end)
             start = end
         }
     }
@@ -42,43 +33,53 @@ internal object SourceStrokeTravelOptimizer {
             Point(p[p.size - 2], p[p.size - 1])
         } else Point(stroke.x2, stroke.y2)
 
-    private fun distance(a: Point, b: Point): Float {
+    private fun distanceSquared(a: Point, b: Point): Float {
         val dx = a.x - b.x
         val dy = a.y - b.y
         return dx * dx + dy * dy
     }
 
-    private fun reversed(stroke: VyroxStroke): VyroxStroke {
+    private fun reverse(stroke: VyroxStroke): VyroxStroke {
         val path = stroke.pathPoints
         if (path.size < 4) {
             return stroke.copy(x1 = stroke.x2, y = stroke.y2, x2 = stroke.x1, y2 = stroke.y)
         }
-        val reverse = FloatArray(path.size)
+        val reversed = FloatArray(path.size)
         var source = path.size - 2
         var target = 0
         while (source >= 0) {
-            reverse[target] = path[source]
-            reverse[target + 1] = path[source + 1]
+            reversed[target] = path[source]
+            reversed[target + 1] = path[source + 1]
             source -= 2
             target += 2
         }
         return stroke.copy(
-            x1 = reverse[0],
-            y = reverse[1],
-            x2 = reverse[reverse.size - 2],
-            y2 = reverse[reverse.size - 1],
-            pathPoints = reverse
+            x1 = reversed[0], y = reversed[1],
+            x2 = reversed[reversed.size - 2], y2 = reversed[reversed.size - 1],
+            pathPoints = reversed
         )
     }
 
+    private fun optimizeRange(strokes: MutableList<VyroxStroke>, start: Int, end: Int) {
+        val count = end - start
+        if (count < 3) return
+        if (count <= 1200) {
+            val ordered = nearestNeighbor(strokes.subList(start, end))
+            for (i in ordered.indices) strokes[start + i] = ordered[i]
+        } else {
+            boustrophedon(strokes.subList(start, end))
+        }
+    }
+
+    /** Nearest endpoint first, reversing a candidate path when its far end is closer. */
     private fun nearestNeighbor(input: List<VyroxStroke>): List<VyroxStroke> {
         val visited = BooleanArray(input.size)
         val result = ArrayList<VyroxStroke>(input.size)
         var startIndex = 0
         var bestOrigin = Float.POSITIVE_INFINITY
         for (index in input.indices) {
-            val p = first(input[index])
-            val score = p.x * p.x + p.y * p.y
+            val point = first(input[index])
+            val score = point.x * point.x + point.y * point.y
             if (score < bestOrigin) {
                 bestOrigin = score
                 startIndex = index
@@ -89,7 +90,6 @@ internal object SourceStrokeTravelOptimizer {
         visited[startIndex] = true
         result += current
         var endpoint = last(current)
-
         repeat(input.size - 1) {
             var bestIndex = -1
             var bestDistance = Float.POSITIVE_INFINITY
@@ -97,18 +97,18 @@ internal object SourceStrokeTravelOptimizer {
             for (index in input.indices) {
                 if (visited[index]) continue
                 val candidate = input[index]
-                val dStart = distance(endpoint, first(candidate))
-                val dEnd = distance(endpoint, last(candidate))
-                val candidateDistance = minOf(dStart, dEnd)
+                val fromStart = distanceSquared(endpoint, first(candidate))
+                val fromEnd = distanceSquared(endpoint, last(candidate))
+                val candidateDistance = minOf(fromStart, fromEnd)
                 if (candidateDistance < bestDistance) {
                     bestDistance = candidateDistance
                     bestIndex = index
-                    reverseCandidate = dEnd < dStart
+                    reverseCandidate = fromEnd < fromStart
                 }
             }
             if (bestIndex >= 0) {
                 visited[bestIndex] = true
-                current = if (reverseCandidate) reversed(input[bestIndex]) else input[bestIndex]
+                current = if (reverseCandidate) reverse(input[bestIndex]) else input[bestIndex]
                 result += current
                 endpoint = last(current)
             }
@@ -116,29 +116,26 @@ internal object SourceStrokeTravelOptimizer {
         return result
     }
 
-    private fun boustrophedon(input: List<VyroxStroke>): List<VyroxStroke> {
-        if (input.size < 3) return input
-        val ordered = input.withIndex().sortedWith(
-            compareBy<IndexedValue<VyroxStroke>> { (first(it.value).y + last(it.value).y) * 0.5f }
-                .thenBy { minOf(first(it.value).x, last(it.value).x) }
-        )
-        val minY = ordered.first().value.let { (first(it).y + last(it).y) * 0.5f }
-        val maxY = ordered.last().value.let { (first(it).y + last(it).y) * 0.5f }
+    /** O(n log n) spatial snake ordering for large plans; sorts the supplied range in place. */
+    private fun boustrophedon(range: MutableList<VyroxStroke>) {
+        if (range.size < 3) return
+        var minY = Float.POSITIVE_INFINITY
+        var maxY = Float.NEGATIVE_INFINITY
+        for (stroke in range) {
+            val y = (first(stroke).y + last(stroke).y) * 0.5f
+            minY = minOf(minY, y)
+            maxY = maxOf(maxY, y)
+        }
         val bandHeight = ((maxY - minY) / 40f).coerceIn(0.0125f, 0.05f)
-        val bandCount = (((maxY - minY) / bandHeight).toInt() + 1).coerceAtLeast(1)
-        val bands = Array(bandCount) { ArrayList<IndexedValue<VyroxStroke>>() }
-        for (entry in ordered) {
-            val y = (first(entry.value).y + last(entry.value).y) * 0.5f
-            val band = (((y - minY) / bandHeight).toInt()).coerceIn(0, bandCount - 1)
-            bands[band] += entry
+        fun band(stroke: VyroxStroke): Int =
+            (((((first(stroke).y + last(stroke).y) * 0.5f) - minY) / bandHeight).toInt())
+        fun left(stroke: VyroxStroke): Float = minOf(first(stroke).x, last(stroke).x)
+        range.sortWith { a, b ->
+            val bandA = band(a)
+            val bandB = band(b)
+            if (bandA != bandB) bandA.compareTo(bandB)
+            else if (bandA % 2 == 0) left(a).compareTo(left(b))
+            else left(b).compareTo(left(a))
         }
-        val result = ArrayList<VyroxStroke>(input.size)
-        for (bandIndex in bands.indices) {
-            val band = bands[bandIndex]
-            band.sortBy { minOf(first(it.value).x, last(it.value).x) }
-            if (bandIndex % 2 == 1) band.reverse()
-            band.forEach { result += it.value }
-        }
-        return result
     }
 }
