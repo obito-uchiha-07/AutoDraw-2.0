@@ -78,7 +78,7 @@ jobs:
           test -s "$APK"
           unzip -tq "$APK"
           rm -f dist/VYROX-APK.zip
-          zip -0 -j dist/VYROX-APK.zip "$APK"
+          zip -9 -j dist/VYROX-APK.zip "$APK"
           unzip -tq dist/VYROX-APK.zip
           mapfile -t ZIP_ENTRIES < <(unzip -Z1 dist/VYROX-APK.zip)
           test "${#ZIP_ENTRIES[@]}" -eq 1
