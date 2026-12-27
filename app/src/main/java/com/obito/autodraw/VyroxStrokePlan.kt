@@ -171,17 +171,18 @@ object VyroxStrokePlanner {
             if (android.graphics.Color.alpha(color) < 128) return false
             val lum = luminance(color)
             if (colorMode) {
-                val dr = android.graphics.Color.red(color) - backgroundR
-                val dg = android.graphics.Color.green(color) - backgroundG
-                val db = android.graphics.Color.blue(color) - backgroundB
-                // Keep every visible palette hue, including near-white pastels
-                // and deep dark shades. Only suppress pixels matching the
-                // sampled canvas/background colour.
-                return dr * dr + dg * dg + db * db > 10 * 10
+                // Full-image fidelity: the canvas/background is part of the
+                // source artwork too. Do not discard pixels matching the edge
+                // colour; that erased dark navy/black backgrounds and also
+                // removed genuine black regions touching the border.
+                return true
             }
             if (twelveShadeMode) {
-                // Preserve tonal texture; draw it with grayscale pen strokes.
-                return if (darkBackground) lum > 8 else lum < 248
+                // Advanced 12-pen photo mode maps every source pixel, including
+                // pure black shadows and the full background, to its nearest
+                // grayscale pen. White paper is therefore represented as the
+                // lightest shade instead of being silently omitted.
+                return true
             }
             if (mode == "OUTLINE") {
                 val mean = localMean(x, y)
