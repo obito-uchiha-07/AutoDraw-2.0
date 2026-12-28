@@ -139,8 +139,9 @@ object VyroxDrawingSession {
         // One master slider starts at the tested ULTRA/100% baseline.
         // Moving right shortens contact time gradually for controlled stress testing.
         val modeScale = if (speedMode == "ULTRA") 0.95f else 1.30f
+        val minimumDuration = (24L - (masterSpeedLevel * 16L / 100L)).coerceIn(8L, 24L)
         return (baseDuration * modeScale * 0.90f * overdriveScale())
-            .toLong().coerceIn(8L, 2500L)
+            .toLong().coerceIn(minimumDuration, 2500L)
     }
 
     /** Back off the master slider after an Android cancellation/rejection. */
