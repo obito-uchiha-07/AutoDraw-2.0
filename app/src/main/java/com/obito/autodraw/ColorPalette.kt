@@ -361,6 +361,12 @@ object ColorPalette {
         currentCoroutineContext().ensureActive()
         val pixels = IntArray(width * height)
         source.getPixels(pixels, 0, width, 0, 0, width, height)
+        val bayer = intArrayOf(
+            0, 8, 2, 10,
+            12, 4, 14, 6,
+            3, 11, 1, 9,
+            15, 7, 13, 5
+        )
         for (i in pixels.indices) {
             if ((i and 4095) == 0) currentCoroutineContext().ensureActive()
             val pixel = pixels[i]
@@ -370,12 +376,6 @@ object ColorPalette {
             } else {
                 val x = i % width
                 val y = i / width
-                val bayer = intArrayOf(
-                    0, 8, 2, 10,
-                    12, 4, 14, 6,
-                    3, 11, 1, 9,
-                    15, 7, 13, 5
-                )
                 // Gentle ordered RGB perturbation lets neighbouring pixels
                 // choose nearby real palette swatches in gradients, producing
                 // a richer, non-flat 120-colour pattern without changing COLOR.
