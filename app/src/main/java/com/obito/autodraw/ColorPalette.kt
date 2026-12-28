@@ -368,9 +368,21 @@ object ColorPalette {
             val key = if (alpha < 128) {
                 (63 shl 12) or (63 shl 6) or 63
             } else {
-                val red = (pixel ushr 16) and 255
-                val green = (pixel ushr 8) and 255
-                val blue = pixel and 255
+                val x = i % width
+                val y = i / width
+                val bayer = intArrayOf(
+                    0, 8, 2, 10,
+                    12, 4, 14, 6,
+                    3, 11, 1, 9,
+                    15, 7, 13, 5
+                )
+                // Gentle ordered RGB perturbation lets neighbouring pixels
+                // choose nearby real palette swatches in gradients, producing
+                // a richer, non-flat 120-colour pattern without changing COLOR.
+                val adjustment = (bayer[(y and 3) * 4 + (x and 3)] - 7) * 2
+                val red = (((pixel ushr 16) and 255) + adjustment).coerceIn(0, 255)
+                val green = (((pixel ushr 8) and 255) + adjustment).coerceIn(0, 255)
+                val blue = ((pixel and 255) + adjustment).coerceIn(0, 255)
                 ((red ushr 2) shl 12) or ((green ushr 2) shl 6) or (blue ushr 2)
             }
             val pureBlack = alpha >= 128 &&
