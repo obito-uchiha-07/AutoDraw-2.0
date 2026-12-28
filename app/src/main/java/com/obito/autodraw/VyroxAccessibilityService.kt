@@ -625,18 +625,12 @@ class VyroxAccessibilityService : AccessibilityService() {
             for (index in 0 until batchSize) {
             val item = plan.strokes[VyroxDrawingSession.completed + index]
             val pathLengthPx = batchPathLengths[index]
-            val gestureDuration = if (fastProfile) {
-                // Broad short scan blocks use a very short touch window for
-                // throughput. Tiny isolated marks get a little extra time so
-                // eyes, whiskers and other fine details are still registered.
-                if (pathLengthPx <= 3.0f) {
-                    12L
-                } else {
-                    (7L + kotlin.math.ceil(pathLengthPx / 8.0f).toLong()).coerceIn(8L, 90L)
-                }
-            } else {
-                (48L + (pathLengthPx * 0.16f).toLong()).coerceIn(48L, 900L)
-            }
+            // Keep a real, registerable finger-down window even in fast mode.
+            // The previous 8–12 ms fast gestures were too brief for some drawing
+            // apps (including WePlay) and could be interpreted as isolated dots.
+            // Speed is controlled by the batch-start interval below, not by
+            // shortening the actual pen contact to a few milliseconds.
+            val gestureDuration = (48L + (pathLengthPx * 0.16f).toLong()).coerceIn(48L, 900L)
             val path = Path().apply {
                 if (item.pathPoints.size >= 4) {
                     moveTo(
