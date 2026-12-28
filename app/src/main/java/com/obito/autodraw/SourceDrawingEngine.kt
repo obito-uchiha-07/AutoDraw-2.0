@@ -380,7 +380,9 @@ internal object SourceDrawingEngine {
             while (steps++ < edgeMask.size && current != start && !visited[current]) {
                 visited[current] = true
                 raw += point(current)
-                if (collect(current) != 2) break
+                // Continue through junctions using the straightest available edge.
+                // Stopping at every branch split contours into many tiny fragments;
+                // choosing the best directional continuation keeps long natural strokes.
                 val next = nextPoint(current, previous, start)
                 if (next < 0) break
                 previous = current
