@@ -18,6 +18,7 @@ object ColorPalette {
 
     @Volatile private var swatches: IntArray = intArrayOf()
     @Volatile private var lookup: IntArray? = null
+    @Volatile private var quantizedLookup: IntArray? = null
     // 120 source swatches sampled from the user's supplied 1536×1277 reference image.
     // Order: black, 11 remaining grayscale cells, then 9×12 chromatic cells row-major.
     private val BUNDLED_SWATCHES = intArrayOf(
@@ -182,6 +183,7 @@ object ColorPalette {
         require(colors[BLACK_FIRST_INDEX] == Color.BLACK) { "Palette slot 1 must be black" }
         swatches = colors.copyOf()
         lookup = null
+        quantizedLookup = null
     }
 
     fun slotLabel(index: Int): String {
@@ -335,7 +337,68 @@ object ColorPalette {
             pixels[i] = if (pureBlack) Color.BLACK else (0xFF shl 24) or table[key]
         }
         currentCoroutineContext().ensureActive()
+        return Bitmap.createBitmap(width, height, Bitmap.Config.ARGB_    suspend fun applyQuantizedIfLoadedCancellable(source: Bitmap): Bitmap {
+        val width = source.width
+        val height = source.height
+        require(width > 0 && height > 0 && width.toLong() * height.toLong() <= 1_100_000L) {
+            "Image exceeds the safe processing budget"
+        }
+        currentCoroutineContext().ensureActive()
+        if (!isLoaded) return source.copy(Bitmap.Config.ARGB_8888, false)
+
+        val palette = swatches
+        val table = quantizedLookup ?: buildQuantizedLookupCancellable(palette).let { built ->
+            synchronized(this) {
+                if (quantizedLookup == null) quantizedLookup = built
+                quantizedLookup!!
+            }
+        }
+        currentCoroutineContext().ensureActive()
+        val pixels = IntArray(width * height)
+        source.getPixels(pixels, 0, width, 0, 0, width, height)
+        for (i in pixels.indices) {
+            if ((i and 4095) == 0) currentCoroutineContext().ensureActive()
+            val p = pixels[i]
+            val alpha = (p ushr 24) and 255
+            val key = if (alpha < 128) {
+                (63 shl 12) or (63 shl 6) or 63
+            } else {
+                val r = (p ushr 16) and 255
+                val g = (p ushr 8) and 255
+                val b = p and 255
+                ((r ushr 2) shl 12) or ((g ushr 2) shl 6) or (b ushr 2)
+            }
+            val pureBlack = alpha >= 128 && maxOf((p ushr 16) and 255, (p ushr 8) and 255, p and 255) <= 10
+            pixels[i] = if (pureBlack) Color.BLACK else (0xFF shl 24) or table[key]
+        }
+        currentCoroutineContext().ensureActive()
         return Bitmap.createBitmap(width, height, Bitmap.Config.ARGB_8888).apply {
+            setPixels(pixels, 0, width, 0, 0, width, height)
+        }
+    }
+
+    private suspend fun buildQuantizedLookupCancellable(palette: IntArray): IntArray {
+        val table = IntArray(64 * 64 * 64)
+        val paletteLab = palette.map(::rgbToLab)
+        for (ri in 0 until 64) {
+            currentCoroutineContext().ensureActive()
+            for (gi in 0 until 64) for (bi in 0 until 64) {
+                val sample = rgbToLab(Color.rgb(ri * 4 + 2, gi * 4 + 2, bi * 4 + 2))
+                var bestIndex = 0
+                var bestDistance = Double.POSITIVE_INFINITY
+                for (index in palette.indices) {
+                    val distance = labDistance(sample, paletteLab[index])
+                    if (distance < bestDistance) {
+                        bestDistance = distance
+                        bestIndex = index
+                    }
+                }
+                table[(ri shl 12) or (gi shl 6) or bi] = palette[bestIndex] and 0x00FFFFFF
+            }
+        }
+        return table
+    }
+8888).apply {
             setPixels(pixels, 0, width, 0, 0, width, height)
         }
     }
