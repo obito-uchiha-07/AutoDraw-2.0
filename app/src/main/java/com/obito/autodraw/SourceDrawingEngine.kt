@@ -163,31 +163,30 @@ internal object SourceDrawingEngine {
         return VyroxStrokePlan(bitmap.width, bitmap.height, strokes)
     }
 
-    private fun addColorVerticalSweep(
+    private fun addColorVerticalRunsForSlot(
         assignments: IntArray,
         width: Int,
         height: Int,
+        slot: Int,
         scaleX: Float,
         scaleY: Float,
         canvasWidth: Int,
         canvasHeight: Int,
-        palette: IntArray,
+        color: Int,
         strokes: MutableList<VyroxStroke>
     ) {
         for (x in 0 until width) {
             var y = 0
             while (y < height) {
-                val slot = assignments[y * width + x]
-                if (slot < 0) {
+                if (assignments[y * width + x] != slot) {
                     y++
                     continue
                 }
                 val start = y
                 y++
                 while (y < height && assignments[y * width + x] == slot) y++
-                val color = palette[slot]
-                // Pixel-centre endpoints keep the pass inside the assigned
-                // source pixels instead of touching adjacent colour regions.
+                // Pixel-centre endpoints keep the pass inside this colour's
+                // contiguous source-mask run, including at image boundaries.
                 addLine(
                     strokes,
                     (x + 0.5f) * scaleX,
