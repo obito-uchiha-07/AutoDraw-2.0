@@ -481,7 +481,7 @@ fun VyroxDashboard() {
                                 modes.chunked(3).forEach { rowModes ->
                                     Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                                         rowModes.forEach { item ->
-                                            ModeChip(item, mode == item, Modifier.weight(1f)) {
+                                            ModeChip(if (item == "COLOR-QUANTIZATION") "COLOR QUANT." else item, mode == item, Modifier.weight(1f)) {
                                                 if (mode != item) {
                                                     mode = item
                                                     subMode = defaultSubMode(item)
