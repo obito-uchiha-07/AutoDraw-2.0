@@ -70,7 +70,8 @@ private fun tuningFor(mode: String, profile: String = "BALANCED", context: andro
     }
     val base = when (mode) {
         "OUTLINE" -> ModeTuning(1024, 82f, "Fine edge tracing · preserved contours")
-        "COLOR" -> ModeTuning(1024, 72f, "Exact 120-swatch palette mapping")
+        "COLOR" -> ModeTuning(1024, 72f, "Original 120-swatch colour system")
+        "COLOR-QUANTIZATION" -> ModeTuning(1024, 72f, "Fine 6-bit RGB quantization · 120-swatch palette")
         "SHADING" -> ModeTuning(1024, 68f, "Smooth tonal transitions")
         "BLACK & WHITE" -> ModeTuning(1024, 76f, "Clean threshold separation")
         "SKETCH" -> ModeTuning(1024, 64f, "Pencil-like line extraction")
@@ -149,6 +150,7 @@ private fun decodeWorkingBitmap(
 private fun defaultSubMode(mode: String) = when (mode) {
     "OUTLINE" -> "FULL"
     "COLOR" -> "120-SHADE PALETTE"
+    "COLOR-QUANTIZATION" -> "120-SHADE QUANTIZATION"
     "SHADING" -> "SOFT"
     "BLACK & WHITE" -> "PURE B&W"
     "12-SHADE" -> "12 GREYSCALE PENS"
@@ -159,6 +161,7 @@ private fun defaultSubMode(mode: String) = when (mode) {
 private fun subModesFor(mode: String) = when (mode) {
     "OUTLINE" -> listOf("FULL", "OUTER", "INNER")
     "COLOR" -> listOf("120-SHADE PALETTE")
+    "COLOR-QUANTIZATION" -> listOf("120-SHADE QUANTIZATION")
     "SHADING" -> listOf("SOFT", "DETAILED")
     "BLACK & WHITE" -> listOf("PURE B&W", "GRAYSCALE")
     "12-SHADE" -> listOf("12 GREYSCALE PENS")
@@ -282,7 +285,7 @@ fun VyroxDashboard() {
 
     LaunchedEffect(imageUri, mode, subMode, paletteMessage) {
         val uri = imageUri ?: return@LaunchedEffect
-        if (mode == "COLOR" && !ColorPalette.isLoaded) {
+        if (mode in setOf("COLOR", "COLOR-QUANTIZATION") && !ColorPalette.isLoaded) {
             processing = false
             processedPreview = null
             strokePlan = null
@@ -315,7 +318,7 @@ fun VyroxDashboard() {
                     require(bounds.outWidth > 0 && bounds.outHeight > 0) { "Unsupported image" }
                     var sample = 1
                     while (bounds.outWidth / sample > tuning.maxDimension || bounds.outHeight / sample > tuning.maxDimension) sample *= 2
-                    if (mode == "COLOR") require(ColorPalette.isLoaded) { "Load your original 120-shade palette first" }
+                    if (mode in setOf("COLOR", "COLOR-QUANTIZATION")) require(ColorPalette.isLoaded) { "Load your original 120-shade palette first" }
 
                     // Retry at progressively smaller decode sizes only when the
                     // device actually runs out of memory. Large originals are never
@@ -363,7 +366,7 @@ fun VyroxDashboard() {
                 imagePipelineMutex.lock()
                 try {
                     withContext(Dispatchers.Default) {
-                        result?.let { VyroxStrokePlanner.build(it, preserveExactColors = mode == "COLOR", mode = mode) }
+                        result?.let { VyroxStrokePlanner.build(it, preserveExactColors = mode in setOf("COLOR", "COLOR-QUANTIZATION"), mode = mode) }
                     }
                 } finally {
                     imagePipelineMutex.unlock()
@@ -386,7 +389,7 @@ fun VyroxDashboard() {
                 addEvent("Preview ready · ${result.width}×${result.height}")
                 addEvent("Shared stroke plan generated · ${strokePlan?.strokes?.size ?: 0} local strokes")
                 sessionMessage = "PREVIEW READY · LOCAL PREVIEW ONLY"
-                if (mode == "COLOR" && ColorPalette.isLoaded && currentColorIndex < 0) currentColorIndex = 0
+                if (mode in setOf("COLOR", "COLOR-QUANTIZATION") && ColorPalette.isLoaded && currentColorIndex < 0) currentColorIndex = 0
             } else if (result != null) {
                 addEvent("ERROR · preview ready but stroke plan could not be allocated")
                 sessionMessage = "PLAN FAILED · TRY A SMALLER IMAGE"
@@ -474,7 +477,7 @@ fun VyroxDashboard() {
                                 if (processing) LinearProgressIndicator(Modifier.fillMaxWidth(), color = Cyan, trackColor = Muted.copy(alpha = .2f))
                             }
                             PanelCard("DRAWING STYLE", "CHOOSE THE RESULT · VYROX HANDLES THE PREPARATION") {
-                                val modes = listOf("OUTLINE", "COLOR", "SHADING", "BLACK & WHITE", "12-SHADE", "SKETCH", "COMIC", "PIXEL ART")
+                                val modes = listOf("OUTLINE", "COLOR", "COLOR-QUANTIZATION", "SHADING", "BLACK & WHITE", "12-SHADE", "SKETCH", "COMIC", "PIXEL ART")
                                 modes.chunked(3).forEach { rowModes ->
                                     Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                                         rowModes.forEach { item ->
@@ -488,7 +491,7 @@ fun VyroxDashboard() {
                                                     completedStrokes = 0
                                                     drawingActive = false
                                                     drawingPaused = false
-                                                    currentColorIndex = if (item == "COLOR" && ColorPalette.isLoaded) 0 else -1
+                                                    currentColorIndex = if (item in setOf("COLOR", "COLOR-QUANTIZATION") && ColorPalette.isLoaded) 0 else -1
                                                     completedColors = 0
                                                 }
                                             }
@@ -514,9 +517,9 @@ fun VyroxDashboard() {
                                         }
                                     }
                                 }
-                                if (mode == "COLOR" || mode == "12-SHADE") {
+                                if (mode in setOf("COLOR", "COLOR-QUANTIZATION", "12-SHADE")) {
                                     Text(
-                                        if (ColorPalette.isLoaded) (if (mode == "12-SHADE") "12 GREYSCALE PENS READY · FIRST 12 PALETTE SLOTS" else "120 / 120 SWATCHES LOADED · RGB + HEX STORED LOCALLY")
+                                        if (ColorPalette.isLoaded) (if (mode == "12-SHADE") "12 GREYSCALE PENS READY · FIRST 12 PALETTE SLOTS" else if (mode == "COLOR-QUANTIZATION") "120 / 120 SWATCHES · 6-BIT RGB QUANTIZATION ACTIVE" else "120 / 120 SWATCHES LOADED · ORIGINAL COLOUR SYSTEM")
                                         else "LOAD THE ORIGINAL 120-COLOUR PALETTE FIRST.",
                                         color = if (ColorPalette.isLoaded) Cyan else Muted, fontSize = 9.sp
                                     )
