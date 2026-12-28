@@ -302,13 +302,12 @@ object VyroxStrokePlanner {
             }
         }
 
-        // Extract short, colour-safe scan segments. Short segments reduce brush
-        // overshoot at image borders and keep narrow fur/shading boundaries
-        // from being dragged across adjacent regions. Every drawable pixel
-        // remains represented; segmenting never drops the tail of a run.
-        // Direction is selected from the drawable-region geometry (not colour
-        // runs), so colour changes do not fragment vertical features into rows.
-        val maxSegmentPixels = 10
+        // Adaptive-size scan blocks: broad, uniform areas use a slightly larger
+        // segment to reduce dispatch overhead, while short colour runs and
+        // narrow features naturally remain short. Every drawable pixel is
+        // still emitted, including the final partial segment; no tail is lost.
+        // Keep the cap modest so long strokes cannot sweep across fine edges.
+        val maxSegmentPixels = 14
         for (y in 0 until height) {
             var x = 0
             while (x < width) {
