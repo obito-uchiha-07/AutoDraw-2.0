@@ -52,24 +52,78 @@ object VyroxDrawingSession {
     @Volatile internal var inFlight = false
     @Volatile internal var generation = 0L
     private var selectedColorIndex = -1
-    var speedMode by mutableStateOf("FAST")
+    var speedMode by mutableStateOf("ULTRA")
         private set
-    var speedPercent by mutableIntStateOf(50)
+    var speedPercent by mutableIntStateOf(100)
         private set
-    var batchesPerSecond by mutableIntStateOf(4)
+    var batchesPerSecond by mutableIntStateOf(10)
         private set
+    var masterSpeedLevel by mutableIntStateOf(0)
+        private set
+    var completedBatches by mutableIntStateOf(0)
+        private set
+    var failedBatches by mutableIntStateOf(0)
+        private set
+    var actualBatchesPerSecond by mutableStateOf(0f)
+        private set
+    var lastBatchDurationMs by mutableLongStateOf(0L)
+        private set
+    var lastSpeedFailure by mutableStateOf("")
+        private set
+    private var lastBatchStartAtMs = 0L
+
+    fun updateMasterSpeed(value: Int) {
+        masterSpeedLevel = value.coerceIn(0, 100)
+        speedMode = "ULTRA"
+        speedPercent = 100
+        batchesPerSecond = 10 + (masterSpeedLevel * 20 / 100)
+    }
+
+    internal fun overdriveScale(): Float =
+        (1f - (masterSpeedLevel / 100f) * 0.55f).coerceIn(0.45f, 1f)
+
+    fun overdriveScaleLabel(): String = "CONTACT SCALE " + (overdriveScale() * 100).toInt() + "%"
+
+    fun recordBatchCompleted(startedAtMs: Long) {
+        completedBatches += 1
+        lastBatchDurationMs = (SystemClock.elapsedRealtime() - startedAtMs).coerceAtLeast(0L)
+        if (lastBatchStartAtMs > 0L) {
+            val interval = (startedAtMs - lastBatchStartAtMs).coerceAtLeast(1L)
+            actualBatchesPerSecond = 1000f / interval.toFloat()
+        }
+        lastBatchStartAtMs = startedAtMs
+    }
+
+    fun recordBatchFailure(reason: String) {
+        failedBatches += 1
+        lastSpeedFailure = reason
+    }
+
+    fun speedTestReport(): String = buildString {
+        appendLine("VYROX MASTER SPEED TEST")
+        appendLine("Slider: $masterSpeedLevel/100")
+        appendLine("Mode: ULTRA")
+        appendLine("Speed: 100%")
+        appendLine("Requested batch target: $batchesPerSecond/sec")
+        appendLine("Measured batch rate: " + (if (actualBatchesPerSecond > 0f) "%.2f".format(actualBatchesPerSecond) else "not measured") + "/sec")
+        appendLine("Contact scale: " + (overdriveScale() * 100).toInt() + "%")
+        appendLine("Confirmed batches: $completedBatches")
+        appendLine("Failed/cancelled batches: $failedBatches")
+        appendLine("Last batch duration: $lastBatchDurationMs ms")
+        appendLine("Confirmed strokes: $completed")
+        appendLine("Last failure: " + lastSpeedFailure.ifBlank { "none" })
+        appendLine("Engine status: $status")
+    }
 
     fun updateSpeedMode(value: String) {
-        if (value in setOf("SAFE", "FAST", "TURBO", "ULTRA")) speedMode = value
+        if (value in setOf("SAFE", "FAST", "TURBO", "ULTRA")) {
+            speedMode = value
+            if (value != "ULTRA") updateMasterSpeed(0)
+        }
     }
 
-    fun updateSpeedPercent(value: Int) {
-        speedPercent = value.coerceIn(1, 100)
-    }
-
-    fun updateBatchesPerSecond(value: Int) {
-        batchesPerSecond = value.coerceIn(1, 10)
-    }
+    fun updateSpeedPercent(value: Int) { speedPercent = value.coerceIn(1, 100) }
+    fun updateBatchesPerSecond(value: Int) { batchesPerSecond = value.coerceIn(1, 30) }
 
     /**
      * Execution-only timing: preserves the existing plan, coordinates, stroke order
@@ -82,30 +136,17 @@ object VyroxDrawingSession {
         val distanceDriven = 12L + (length * 0.08f).toLong()
         val baseDuration = maxOf(24L, pointDriven, distanceDriven)
 
-        // Presets alter only contact duration. The slider smoothly scales that
-        // preset, while the hard 24 ms floor prevents ultra-short tap-like drags.
-        val modeScale = when (speedMode) {
-            "SAFE" -> 1.65f
-            "TURBO" -> 1.10f
-            "ULTRA" -> 0.95f
-            else -> 1.30f
-        }
-        val sliderScale = (1.35f - ((speedPercent - 1).coerceIn(0, 99) / 99f) * 0.45f)
-            .coerceIn(0.90f, 1.35f)
-        return (baseDuration * modeScale * sliderScale)
-            .toLong().coerceIn(24L, 2500L)
+        // One master slider starts at the tested ULTRA/100% baseline.
+        // Moving right shortens contact time gradually for controlled stress testing.
+        val modeScale = if (speedMode == "ULTRA") 0.95f else 1.30f
+        return (baseDuration * modeScale * 0.90f * overdriveScale())
+            .toLong().coerceIn(8L, 2500L)
     }
 
-    /** Downgrade one preset after an Android cancellation/rejection; retry stays at the checkpoint. */
+    /** Back off the master slider after an Android cancellation/rejection. */
     internal fun applyQualityFallback(): String {
-        speedMode = when (speedMode) {
-            "ULTRA" -> "TURBO"
-            "TURBO" -> "FAST"
-            "FAST" -> "SAFE"
-            else -> "SAFE"
-        }
-        speedPercent = minOf(speedPercent, 65)
-        return "AUTO FALLBACK · $speedMode · $speedPercent%"
+        updateMasterSpeed((masterSpeedLevel - 10).coerceAtLeast(0))
+        return "AUTO FALLBACK · ULTRA 100% · MASTER $masterSpeedLevel · $batchesPerSecond BATCHES/SEC"
     }
 
     // Keep older UI/service entry points source-compatible.
@@ -647,7 +688,7 @@ class VyroxAccessibilityService : AccessibilityService() {
         // Android completion still gates every next batch, so this is a maximum
         // pacing target, never a forced rate. Stroke order/checkpoints stay intact.
         val batchDispatchStartedAt = SystemClock.elapsedRealtime()
-        val interStrokeGap = 4L
+        val interStrokeGap = (4L - (VyroxDrawingSession.masterSpeedLevel * 3L / 100L)).coerceIn(1L, 4L)
         // Primitive array avoids the temporary List/boxed Float allocations per batch.
         val batchPathLengths = FloatArray(batchSize) { index ->
             val item = plan.strokes[VyroxDrawingSession.completed + index]
@@ -754,13 +795,14 @@ class VyroxAccessibilityService : AccessibilityService() {
                 // Android's completion callback is the authoritative success signal.
                 // Commit only this confirmed batch, including STOP-during-flight.
                 VyroxDrawingSession.strokeBatchCompleted(batchSize)
+                VyroxDrawingSession.recordBatchCompleted(batchDispatchStartedAt)
                 if (!VyroxDrawingSession.running || VyroxDrawingSession.paused) {
                     VyroxDrawingSession.service?.showFrameOverlay()
                     return
                 }
                 // Selected batch starts/second is an upper target, not a forced rate:
                 // Android completion always gates the next dispatch.
-                val minimumBatchIntervalMs = 1000L / VyroxDrawingSession.batchesPerSecond.coerceIn(1, 10)
+                val minimumBatchIntervalMs = 1000L / VyroxDrawingSession.batchesPerSecond.coerceIn(1, 30)
                 val elapsedSinceDispatch = SystemClock.elapsedRealtime() - batchDispatchStartedAt
                 val remainingPacingDelay = (minimumBatchIntervalMs - elapsedSinceDispatch).coerceAtLeast(0L)
                 if (remainingPacingDelay > 0L) {
@@ -779,6 +821,7 @@ class VyroxAccessibilityService : AccessibilityService() {
                 VyroxDrawingSession.inFlight = false
                 // Cancellation is not success. Keep the last confirmed checkpoint;
                 // the current batch remains pending for an explicit safe retry.
+                VyroxDrawingSession.recordBatchFailure("ANDROID_GESTURE_CANCELLED")
                 val fallback = VyroxDrawingSession.applyQualityFallback()
                 VyroxDrawingSession.pause()
                 VyroxDrawingSession.status =
@@ -790,6 +833,7 @@ class VyroxAccessibilityService : AccessibilityService() {
             VyroxDrawingSession.inFlight = false
             // Rejected dispatches are not counted. Keep the checkpoint and
             // downgrade the execution profile before the user retries.
+            VyroxDrawingSession.recordBatchFailure("ANDROID_DISPATCH_REJECTED")
             val fallback = VyroxDrawingSession.applyQualityFallback()
             VyroxDrawingSession.pause()
             VyroxDrawingSession.status = "ANDROID REJECTED GESTURE · $fallback · CHECK APP/FRAME · RESUME TO RETRY"
