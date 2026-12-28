@@ -345,21 +345,30 @@ internal object SourceDrawingEngine {
                 ).toFloat()
             }
             if (length < 2.5f && smoothed.size > 1) return
-            val coords = FloatArray(smoothed.size * 2)
-            smoothed.forEachIndexed { index, p ->
-                coords[index * 2] = (p.first / canvasWidth.toFloat()).coerceIn(0f, 1f)
-                coords[index * 2 + 1] = (p.second / canvasHeight.toFloat()).coerceIn(0f, 1f)
+            // Saved VYR6 plans cap each polyline at 4096 points. Split longer
+            // contours with one shared endpoint so every segment survives restore.
+            var chunkStart = 0
+            while (chunkStart < smoothed.size) {
+                val chunkEnd = minOf(chunkStart + 4096, smoothed.size)
+                val chunk = smoothed.subList(chunkStart, chunkEnd)
+                val coords = FloatArray(chunk.size * 2)
+                chunk.forEachIndexed { index, p ->
+                    coords[index * 2] = (p.first / canvasWidth.toFloat()).coerceIn(0f, 1f)
+                    coords[index * 2 + 1] = (p.second / canvasHeight.toFloat()).coerceIn(0f, 1f)
+                }
+                val first = chunk.first()
+                val last = chunk.last()
+                output += VyroxStroke(
+                    x1 = (first.first / canvasWidth.toFloat()).coerceIn(0f, 1f),
+                    y = (first.second / canvasHeight.toFloat()).coerceIn(0f, 1f),
+                    x2 = (last.first / canvasWidth.toFloat()).coerceIn(0f, 1f),
+                    y2 = (last.second / canvasHeight.toFloat()).coerceIn(0f, 1f),
+                    color = Color.BLACK,
+                    pathPoints = coords
+                )
+                if (chunkEnd >= smoothed.size) break
+                chunkStart = chunkEnd - 1
             }
-            val first = smoothed.first()
-            val last = smoothed.last()
-            output += VyroxStroke(
-                x1 = (first.first / canvasWidth.toFloat()).coerceIn(0f, 1f),
-                y = (first.second / canvasHeight.toFloat()).coerceIn(0f, 1f),
-                x2 = (last.first / canvasWidth.toFloat()).coerceIn(0f, 1f),
-                y2 = (last.second / canvasHeight.toFloat()).coerceIn(0f, 1f),
-                color = Color.BLACK,
-                pathPoints = coords
-            )
         }
 
         fun trace(start: Int, first: Int) {

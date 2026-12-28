@@ -81,7 +81,7 @@ object VyroxDrawingSession {
         val temp = File(context.filesDir, "vyrox-stroke-plan.tmp")
         runCatching {
             DataOutputStream(BufferedOutputStream(FileOutputStream(temp))).use { out ->
-                out.writeInt(0x5659525D) // VYR6 continuous orthogonal serpentine plan format marker
+                out.writeInt(0x5659525C) // VYR5 continuous orthogonal serpentine plan format marker
                 out.writeInt(current.width)
                 out.writeInt(current.height)
                 out.writeUTF(mode)
@@ -113,9 +113,9 @@ object VyroxDrawingSession {
         return runCatching {
             DataInputStream(BufferedInputStream(FileInputStream(file))).use { input ->
                 val first = input.readInt()
-                // Only restore VYR6 plans. Older formats use the row-run planner and
+                // Only restore VYR5 plans. Older formats use the row-run planner and
                 // must be regenerated so preview and execution share the new route.
-                require(first == 0x5659525D) {
+                require(first == 0x5659525C) {
                     "Saved route uses an older planner; regenerate the drawing plan"
                 }
                 val isPathPlan = true
