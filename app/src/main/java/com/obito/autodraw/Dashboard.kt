@@ -562,6 +562,9 @@ fun VyroxDashboard() {
                                     }
                                 )
                             }
+                            PanelCard("EXECUTION SPEED", "TIMING ONLY · ORIGINAL STROKE PLAN AND COLOUR ORDER ARE PRESERVED") {
+                                SpeedExecutionControls()
+                            }
                             PanelCard("QUICK CONTROLS", "FLOATING CONTROLLER · SMART FRAME · ACCESSIBILITY") {
                                 FloatingLauncherControls(Modifier.fillMaxWidth())
                                 SmartDrawingFrameControl(Modifier.fillMaxWidth())
@@ -579,6 +582,41 @@ fun VyroxDashboard() {
                 letterSpacing = 1.2.sp
             )
         }
+    }
+}
+
+@Composable
+private fun SpeedExecutionControls() {
+    val selectedMode = VyroxDrawingSession.speedMode
+    val selectedSpeed = VyroxDrawingSession.speedPercent
+    Column(verticalArrangement = Arrangement.spacedBy(7.dp)) {
+        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+            listOf("SAFE", "FAST", "TURBO", "ULTRA").forEach { preset ->
+                ModeChip(preset, selectedMode == preset, Modifier.weight(1f)) {
+                    VyroxDrawingSession.setSpeedMode(preset)
+                }
+            }
+        }
+        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+            Text("SPEED SLIDER", color = Muted, fontSize = 9.sp, fontWeight = FontWeight.Bold)
+            Text("$selectedSpeed / 100", color = Neon, fontSize = 10.sp, fontWeight = FontWeight.Bold)
+        }
+        Slider(
+            value = selectedSpeed.toFloat(),
+            onValueChange = { VyroxDrawingSession.setSpeedPercent(it.toInt().coerceIn(1, 100)) },
+            valueRange = 1f..100f,
+            steps = 98
+        )
+        Text(
+            "4 BATCHES/SEC MAX · 250 MS MINIMUM START INTERVAL",
+            color = Muted,
+            fontSize = 8.sp
+        )
+        Text(
+            "MODE: $selectedMode · FAILED/CANCELLED GESTURES DOWNGRADE ONE MODE",
+            color = Neon.copy(alpha = .85f),
+            fontSize = 8.sp
+        )
     }
 }
 
