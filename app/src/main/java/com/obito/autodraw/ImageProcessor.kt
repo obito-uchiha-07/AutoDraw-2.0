@@ -67,9 +67,13 @@ object ImageProcessor {
             "Image exceeds the safe processing budget"
         }
         currentCoroutineContext().ensureActive()
-        if (mode == "COLOR") {
-            require(ColorPalette.isLoaded) { "Load the original 120-colour palette before COLOR mode" }
-            return ColorPalette.applyIfLoadedCancellable(source)
+        if (mode == "COLOR" || mode == "COLOR-QUANTIZATION") {
+            require(ColorPalette.isLoaded) { "Load the original 120-colour palette before colour mode" }
+            return if (mode == "COLOR-QUANTIZATION") {
+                ColorPalette.applyQuantizedIfLoadedCancellable(source)
+            } else {
+                ColorPalette.applyIfLoadedCancellable(source)
+            }
         }
         if (mode == "12-SHADE") {
             require(ColorPalette.isLoaded) { "Load the 120-colour palette before 12-SHADE mode" }
