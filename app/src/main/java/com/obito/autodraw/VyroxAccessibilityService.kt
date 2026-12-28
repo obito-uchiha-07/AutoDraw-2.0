@@ -625,12 +625,12 @@ class VyroxAccessibilityService : AccessibilityService() {
             val pathLengthPx = batchPathLengths[index]
             val gestureDuration = if (fastProfile) {
                 if (pathLengthPx < 24f) {
-                    8L
+                    18L
                 } else {
-                    kotlin.math.ceil(pathLengthPx / 2.5f).toLong().coerceIn(16L, 800L)
+                    kotlin.math.ceil(pathLengthPx / 2.0f).toLong().coerceIn(24L, 900L)
                 }
             } else {
-                (38L + (pathLengthPx * pathDurationFactor).toLong()).coerceIn(38L, 800L)
+                (50L + (pathLengthPx * pathDurationFactor).toLong()).coerceIn(50L, 900L)
             }
             val path = Path().apply {
                 if (item.pathPoints.size >= 4) {
