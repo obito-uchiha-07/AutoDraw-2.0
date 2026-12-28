@@ -186,7 +186,7 @@ internal object SourceDrawingEngine {
                 y++
                 while (y < height && assignments[y * width + x] == slot) y++
                 // Pixel-centre endpoints keep every vertical segment inside this
-                // colour's contiguous source-mask run, including image edges.
+                // colour's contiguous source-mask run, including image edges.\n                // Horizontal scanlines use the same pixel-centre convention.
                 addLine(
                     strokes,
                     (x + 0.5f) * scaleX,
