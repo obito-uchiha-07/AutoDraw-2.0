@@ -46,12 +46,20 @@ internal object SourceDrawingEngine {
         val edgeMask = sobelMask(luminance, workWidth, workHeight, 50, 1)
         val sx = bitmap.width.toFloat() / workWidth
         val sy = bitmap.height.toFloat() / workHeight
-        val strokes = traceEdgeMask(edgeMask, workWidth, workHeight, sx, sy, bitmap.width, bitmap.height)
+        // Convert the edge mask into short, bounded horizontal AND vertical
+        // runs. Each edge pixel is assigned to its stronger local axis, so the
+        // same pixel is not double-painted while gaps between contour fragments
+        // are reduced. Short segments also limit brush spill at the canvas edges.
+        val strokes = ArrayList<VyroxStroke>()
+        addOrthogonalEdgeRuns(edgeMask, workWidth, workHeight, sx, sy,
+            bitmap.width, bitmap.height, strokes, 18)
 
-        // The source engine's full-tone pass adds dense scanline shading. Keep
-        // it alongside contour paths for tonal modes; OUTLINE remains contour-only.
+        // Tonal modes receive a second, complementary vertical coverage pass.
+        // The horizontal and vertical runs use the same source mask and segment
+        // limit; no speed/batch settings are changed here.
         if (mode in setOf("SHADING", "BLACK & WHITE", "SKETCH", "COMIC", "PIXEL ART")) {
             addFullToneRuns(luminance, workWidth, workHeight, sx, sy, bitmap.width, bitmap.height, strokes, 180)
+            addVerticalFullToneRuns(luminance, workWidth, workHeight, sx, sy, bitmap.width, bitmap.height, strokes, 180)
         }
 
         SourceStrokeTravelOptimizer.optimizeInPlace(strokes)
@@ -168,6 +176,99 @@ internal object SourceDrawingEngine {
             y2 = (y2 / canvasHeight.toFloat()).coerceIn(0f, 1f),
             color = color
         )
+    }
+
+    private fun addOrthogonalEdgeRuns(
+        mask: BooleanArray,
+        width: Int,
+        height: Int,
+        scaleX: Float,
+        scaleY: Float,
+        canvasWidth: Int,
+        canvasHeight: Int,
+        strokes: MutableList<VyroxStroke>,
+        maxSegment: Int
+    ) {
+        val horizontalSpan = IntArray(mask.size)
+        val verticalSpan = IntArray(mask.size)
+        for (y in 0 until height) {
+            var x = 0
+            while (x < width) {
+                if (!mask[y * width + x]) { x++; continue }
+                val start = x
+                while (x < width && mask[y * width + x]) x++
+                for (xx in start until x) horizontalSpan[y * width + xx] = x - start
+            }
+        }
+        for (x in 0 until width) {
+            var y = 0
+            while (y < height) {
+                if (!mask[y * width + x]) { y++; continue }
+                val start = y
+                while (y < height && mask[y * width + x]) y++
+                for (yy in start until y) verticalSpan[yy * width + x] = y - start
+            }
+        }
+        // Horizontal owns ties; vertical owns pixels with a longer vertical run.
+        for (y in 0 until height) {
+            var x = 0
+            while (x < width) {
+                val i = y * width + x
+                if (!mask[i] || verticalSpan[i] > horizontalSpan[i]) { x++; continue }
+                val start = x
+                val limit = minOf(width, start + maxSegment)
+                x++
+                while (x < limit) {
+                    val j = y * width + x
+                    if (!mask[j] || verticalSpan[j] > horizontalSpan[j]) break
+                    x++
+                }
+                addLine(strokes, (start + 0.5f) * scaleX, (y + 0.5f) * scaleY,
+                    (x - 0.5f) * scaleX, (y + 0.5f) * scaleY, Color.BLACK, canvasWidth, canvasHeight)
+            }
+        }
+        for (x in 0 until width) {
+            var y = 0
+            while (y < height) {
+                val i = y * width + x
+                if (!mask[i] || horizontalSpan[i] >= verticalSpan[i]) { y++; continue }
+                val start = y
+                val limit = minOf(height, start + maxSegment)
+                y++
+                while (y < limit) {
+                    val j = y * width + x
+                    if (!mask[j] || horizontalSpan[j] >= verticalSpan[j]) break
+                    y++
+                }
+                addLine(strokes, (x + 0.5f) * scaleX, (start + 0.5f) * scaleY,
+                    (x + 0.5f) * scaleX, (y - 0.5f) * scaleY, Color.BLACK, canvasWidth, canvasHeight)
+            }
+        }
+    }
+
+    private fun addVerticalFullToneRuns(
+        luminance: IntArray,
+        width: Int,
+        height: Int,
+        scaleX: Float,
+        scaleY: Float,
+        canvasWidth: Int,
+        canvasHeight: Int,
+        strokes: MutableList<VyroxStroke>,
+        threshold: Int
+    ) {
+        val maxSegment = 18
+        for (x in 0 until width) {
+            var y = 0
+            while (y < height) {
+                if (luminance[y * width + x] > threshold) { y++; continue }
+                val start = y
+                y++
+                while (y < height && y - start < maxSegment && luminance[y * width + x] <= threshold) y++
+                addLine(strokes, (x + 0.5f) * scaleX, (start + 0.5f) * scaleY,
+                    (x + 0.5f) * scaleX, (y - 0.5f) * scaleY, Color.BLACK, canvasWidth, canvasHeight)
+            }
+        }
     }
 
     private fun addFullToneRuns(
