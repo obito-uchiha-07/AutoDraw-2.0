@@ -52,15 +52,16 @@ internal object SourceDrawingEngine {
         // are reduced. Short segments also limit brush spill at the canvas edges.
         val strokes = ArrayList<VyroxStroke>()
         addOrthogonalEdgeRuns(edgeMask, workWidth, workHeight, sx, sy,
-            bitmap.width, bitmap.height, strokes, 18)
+            bitmap.width, bitmap.height, strokes, 8)
 
-        // Tonal modes receive a second, complementary vertical coverage pass.
-        // The horizontal and vertical runs use the same source mask and segment
-        // limit; no speed/batch settings are changed here.
+        // Every non-colour mode gets a final vertical coverage sweep across
+        // the complete image. Tonal modes keep their horizontal fill as well.
+        // The vertical pass is emitted last so it can close gaps left between
+        // edge fragments without changing the speed/batch controller.
         if (mode in setOf("SHADING", "BLACK & WHITE", "SKETCH", "COMIC", "PIXEL ART")) {
             addFullToneRuns(luminance, workWidth, workHeight, sx, sy, bitmap.width, bitmap.height, strokes, 180)
-            addVerticalFullToneRuns(luminance, workWidth, workHeight, sx, sy, bitmap.width, bitmap.height, strokes, 180)
         }
+        addVerticalFullToneRuns(luminance, workWidth, workHeight, sx, sy, bitmap.width, bitmap.height, strokes, 180)
 
         SourceStrokeTravelOptimizer.optimizeInPlace(strokes)
         return VyroxStrokePlan(bitmap.width, bitmap.height, strokes)
@@ -137,23 +138,57 @@ internal object SourceDrawingEngine {
                     addLine(strokes, start * sx, y * sy, (x - 1) * sx, y * sy, color, bitmap.width, bitmap.height)
                 }
             }
-            for (x in 0 until width) {
-                var y = 0
-                while (y < height) {
-                    if (assignments[y * width + x] != slot) {
-                        y++
-                        continue
-                    }
-                    val start = y
-                    y++
-                    while (y < height && assignments[y * width + x] == slot) y++
-                    addLine(strokes, x * sx, start * sy, x * sx, (y - 1) * sy, color, bitmap.width, bitmap.height)
-                }
-            }
         }
+
+        // One final image-wide vertical sweep, after all horizontal colour
+        // layers have completed. It scans every column from top to bottom and
+        // emits each contiguous colour run using that run's own palette pen.
+        addColorVerticalSweep(
+            assignments, width, height, sx, sy, bitmap.width, bitmap.height,
+            palette, strokes
+        )
 
         SourceStrokeTravelOptimizer.optimizeConsecutiveColors(strokes)
         return VyroxStrokePlan(bitmap.width, bitmap.height, strokes)
+    }
+
+    private fun addColorVerticalSweep(
+        assignments: IntArray,
+        width: Int,
+        height: Int,
+        scaleX: Float,
+        scaleY: Float,
+        canvasWidth: Int,
+        canvasHeight: Int,
+        palette: IntArray,
+        strokes: MutableList<VyroxStroke>
+    ) {
+        for (x in 0 until width) {
+            var y = 0
+            while (y < height) {
+                val slot = assignments[y * width + x]
+                if (slot < 0) {
+                    y++
+                    continue
+                }
+                val start = y
+                y++
+                while (y < height && assignments[y * width + x] == slot) y++
+                val color = palette[slot]
+                // Pixel-centre endpoints keep the pass inside the assigned
+                // source pixels instead of touching adjacent colour regions.
+                addLine(
+                    strokes,
+                    (x + 0.5f) * scaleX,
+                    (start + 0.5f) * scaleY,
+                    (x + 0.5f) * scaleX,
+                    (y - 0.5f) * scaleY,
+                    color,
+                    canvasWidth,
+                    canvasHeight
+                )
+            }
+        }
     }
 
     private fun addLine(
