@@ -52,10 +52,59 @@ object VyroxDrawingSession {
     @Volatile internal var inFlight = false
     @Volatile internal var generation = 0L
     private var selectedColorIndex = -1
-    @Volatile var superFastEnabled = true
+    var speedMode by mutableStateOf("FAST")
         private set
-    fun resetSpeedToNormal() { superFastEnabled = false }
-    fun enableSuperFastSpeed() { superFastEnabled = true }
+    var speedPercent by mutableIntStateOf(50)
+        private set
+
+    fun setSpeedMode(value: String) {
+        if (value in setOf("SAFE", "FAST", "TURBO", "ULTRA")) speedMode = value
+    }
+
+    fun setSpeedPercent(value: Int) {
+        speedPercent = value.coerceIn(1, 100)
+    }
+
+    /**
+     * Execution-only timing: preserves the existing plan, coordinates, stroke order
+     * and colour order. Point count protects detailed paths; distance protects long drags.
+     */
+    internal fun gestureDuration(pointCount: Int, pathLengthPx: Float): Long {
+        val points = pointCount.coerceAtLeast(2)
+        val length = pathLengthPx.coerceAtLeast(0f)
+        val pointDriven = points.toLong() * 2L
+        val distanceDriven = 12L + (length * 0.08f).toLong()
+        val baseDuration = maxOf(24L, pointDriven, distanceDriven)
+
+        // Presets alter only contact duration. The slider smoothly scales that
+        // preset, while the hard 24 ms floor prevents ultra-short tap-like drags.
+        val modeScale = when (speedMode) {
+            "SAFE" -> 1.65f
+            "TURBO" -> 1.10f
+            "ULTRA" -> 0.95f
+            else -> 1.30f
+        }
+        val sliderScale = (1.35f - ((speedPercent - 1).coerceIn(0, 99) / 99f) * 0.45f)
+            .coerceIn(0.90f, 1.35f)
+        return (baseDuration * modeScale * sliderScale)
+            .toLong().coerceIn(24L, 2500L)
+    }
+
+    /** Downgrade one preset after an Android cancellation/rejection; retry stays at the checkpoint. */
+    internal fun applyQualityFallback(): String {
+        speedMode = when (speedMode) {
+            "ULTRA" -> "TURBO"
+            "TURBO" -> "FAST"
+            "FAST" -> "SAFE"
+            else -> "SAFE"
+        }
+        speedPercent = minOf(speedPercent, 65)
+        return "AUTO FALLBACK · $speedMode · $speedPercent%"
+    }
+
+    // Keep older UI/service entry points source-compatible.
+    fun resetSpeedToNormal() { setSpeedMode("FAST") }
+    fun enableSuperFastSpeed() { setSpeedMode("ULTRA") }
 
     fun setPlan(value: VyroxStrokePlan?, selectedMode: String) {
         val wasRunning = running
@@ -366,12 +415,16 @@ object VyroxDrawingSession {
     internal fun strokeCompleted() = strokeBatchCompleted(1)
 
     internal fun strokeBatchCompleted(batchSize: Int) {
-        if (!running) {
-            service?.showFrameOverlay()
-            return
-        }
+        // Only onCompleted calls this method. Checkpoint the confirmed batch even
+        // if STOP was pressed while it was in flight; cancellation never reaches here.
         completed = (completed + batchSize.coerceAtLeast(1)).coerceAtMost(plan?.strokes?.size ?: completed)
         val total = plan?.strokes?.size ?: 0
+        if (!running) {
+            status = "DRAWING STOPPED · $completed COMPLETED"
+            service?.showFrameOverlay()
+            service?.persistSessionProgress()
+            return
+        }
         val activeNow = activeElapsedMs + if (lastResumeAtMs > 0L) (SystemClock.elapsedRealtime() - lastResumeAtMs).coerceAtLeast(0L) else 0L
         if (completed > 0 && total >= completed) {
             val averageMs = (activeNow / completed).coerceAtLeast(1L)
@@ -589,9 +642,9 @@ class VyroxAccessibilityService : AccessibilityService() {
         // takes longer to complete a gesture, the callback naturally makes the
         // actual rate slower. Stroke order and checkpoints remain unchanged.
         val batchDispatchStartedAt = SystemClock.elapsedRealtime()
-        val fastProfile = VyroxDrawingSession.superFastEnabled
-        val interStrokeGap = if (fastProfile) 0L else 2L
-        val batchPathLengths = (0 until batchSize).map { index ->
+        val interStrokeGap = 4L
+        // Primitive array avoids the temporary List/boxed Float allocations per batch.
+        val batchPathLengths = FloatArray(batchSize) { index ->
             val item = plan.strokes[VyroxDrawingSession.completed + index]
             if (item.pathPoints.size >= 4) {
                 var length = 0f
@@ -630,7 +683,8 @@ class VyroxAccessibilityService : AccessibilityService() {
             // apps (including WePlay) and could be interpreted as isolated dots.
             // Speed is controlled by the batch-start interval below, not by
             // shortening the actual pen contact to a few milliseconds.
-            val gestureDuration = (48L + (pathLengthPx * 0.16f).toLong()).coerceIn(48L, 900L)
+            val pointCount = if (item.pathPoints.size >= 4) item.pathPoints.size / 2 else 2
+            val gestureDuration = VyroxDrawingSession.gestureDuration(pointCount, pathLengthPx)
             val path = Path().apply {
                 if (item.pathPoints.size >= 4) {
                     moveTo(
@@ -692,12 +746,16 @@ class VyroxAccessibilityService : AccessibilityService() {
                     return
                 }
                 VyroxDrawingSession.inFlight = false
-                if (!VyroxDrawingSession.running) {
+                // Android's completion callback is the authoritative success signal.
+                // Commit only this confirmed batch, including STOP-during-flight.
+                VyroxDrawingSession.strokeBatchCompleted(batchSize)
+                if (!VyroxDrawingSession.running || VyroxDrawingSession.paused) {
                     VyroxDrawingSession.service?.showFrameOverlay()
                     return
                 }
-                VyroxDrawingSession.strokeBatchCompleted(batchSize)
-                val minimumBatchIntervalMs = if (VyroxDrawingSession.superFastEnabled) 1000L else 0L
+                // Four batch starts/second is an upper target, not a forced rate:
+                // Android completion always gates the next dispatch.
+                val minimumBatchIntervalMs = 250L
                 val elapsedSinceDispatch = SystemClock.elapsedRealtime() - batchDispatchStartedAt
                 val remainingPacingDelay = (minimumBatchIntervalMs - elapsedSinceDispatch).coerceAtLeast(0L)
                 if (remainingPacingDelay > 0L) {
@@ -714,21 +772,22 @@ class VyroxAccessibilityService : AccessibilityService() {
                     return
                 }
                 VyroxDrawingSession.inFlight = false
-                // The batch is checkpointed only after onCompleted. Keep the
-                // last confirmed index and pause so Resume retries this batch;
-                // never silently mark a cancelled gesture as successful.
+                // Cancellation is not success. Keep the last confirmed checkpoint;
+                // the current batch remains pending for an explicit safe retry.
+                val fallback = VyroxDrawingSession.applyQualityFallback()
                 VyroxDrawingSession.pause()
                 VyroxDrawingSession.status =
-                    "GESTURE CANCELLED · CHECK TARGET APP/FRAME · RESUME TO RETRY UNCONFIRMED BATCH"
+                    "GESTURE CANCELLED · $fallback · CHECK TARGET APP/FRAME · RESUME TO RETRY UNCONFIRMED BATCH"
                 persistSessionProgress()
             }
         }, null) }.getOrDefault(false)
         if (!accepted) {
             VyroxDrawingSession.inFlight = false
-            // Android did not accept this dispatch, so keep the current
-            // checkpoint and allow a safe manual retry from the controller.
+            // Rejected dispatches are not counted. Keep the checkpoint and
+            // downgrade the execution profile before the user retries.
+            val fallback = VyroxDrawingSession.applyQualityFallback()
             VyroxDrawingSession.pause()
-            VyroxDrawingSession.status = "ANDROID REJECTED GESTURE · CHECK APP/FRAME · RESUME TO RETRY"
+            VyroxDrawingSession.status = "ANDROID REJECTED GESTURE · $fallback · CHECK APP/FRAME · RESUME TO RETRY"
             persistSessionProgress()
         }
     }
