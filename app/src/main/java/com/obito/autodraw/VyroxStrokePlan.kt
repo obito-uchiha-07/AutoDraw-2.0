@@ -352,10 +352,10 @@ object VyroxStrokePlanner {
                 val points = ArrayList<Float>(64)
                 val firstStartX = if (y % 2 == 0) firstRun.left else firstRun.right
                 val firstEndX = if (y % 2 == 0) firstRun.right else firstRun.left
-                points.add(firstStartX.toFloat() / width)
-                points.add(y.toFloat() / height)
-                points.add(firstEndX.toFloat() / width)
-                points.add(y.toFloat() / height)
+                points.add((firstStartX + 0.5f) / width)
+                points.add((y + 0.5f) / height)
+                points.add((firstEndX + 0.5f) / width)
+                points.add((y + 0.5f) / height)
 
                 var currentY = y
                 var currentEndX = firstEndX
@@ -374,10 +374,10 @@ object VyroxStrokePlanner {
                     val nextEndX = if (nextY % 2 == 0) nextRun.right else nextRun.left
                     // Turn vertically at the shared column, then continue
                     // horizontally across the next scan band.
-                    points.add(currentEndX.toFloat() / width)
-                    points.add(nextY.toFloat() / height)
-                    points.add(nextEndX.toFloat() / width)
-                    points.add(nextY.toFloat() / height)
+                    points.add((currentEndX + 0.5f) / width)
+                    points.add((nextY + 0.5f) / height)
+                    points.add((nextEndX + 0.5f) / width)
+                    points.add((nextY + 0.5f) / height)
                     currentY = nextY
                     currentEndX = nextEndX
                 }
@@ -429,10 +429,10 @@ object VyroxStrokePlanner {
                 }
                 strokes.add(
                     VyroxStroke(
-                        x1 = x.toFloat() / width,
-                        y = startY.toFloat() / height,
-                        x2 = x.toFloat() / width,
-                        y2 = (y - 1).toFloat() / height,
+                        x1 = (x + 0.5f) / width,
+                        y = (startY + 0.5f) / height,
+                        x2 = (x + 0.5f) / width,
+                        y2 = (y - 0.5f) / height,
                         color = runColor
                     )
                 )
