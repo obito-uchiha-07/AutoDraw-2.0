@@ -609,15 +609,15 @@ class VyroxAccessibilityService : AccessibilityService() {
                 }
                 length
             } else {
-                kotlin.math.abs(item.x2 - item.x1) * contentW
+                val dx = kotlin.math.abs(item.x2 - item.x1) * contentW
+                val dy = kotlin.math.abs(item.y2 - item.y) * contentH
+                kotlin.math.sqrt(dx * dx + dy * dy)
             }
         }
-        val batchGapBudgetMs = (batchSize - 1).coerceAtLeast(0) * interStrokeGap
-        val batchTouchBudgetMs = if (fastProfile) {
-            (333L - batchGapBudgetMs).coerceAtLeast(batchSize * minimumStrokeMs)
-        } else Long.MAX_VALUE
-        val totalPathLength = batchPathLengths.sum().coerceAtLeast(1f)
-        var allocatedTouchMs = 0L
+        // Keep short detail marks in the existing super-fast profile, but do
+        // not force long background/fill runs into the same 333 ms batch budget.
+        // Long paths need more touch time so the target app can sample the full
+        // route instead of visually overshooting or leaving stray marks.
         var nextStrokeStart = 0L
         val gesture = try {
             val builder = GestureDescription.Builder()
@@ -625,15 +625,11 @@ class VyroxAccessibilityService : AccessibilityService() {
             val item = plan.strokes[VyroxDrawingSession.completed + index]
             val pathLengthPx = batchPathLengths[index]
             val gestureDuration = if (fastProfile) {
-                val remainingBudget = (batchTouchBudgetMs - allocatedTouchMs).coerceAtLeast(minimumStrokeMs)
-                val remainingCount = batchSize - index
-                val proportional = (batchTouchBudgetMs * (pathLengthPx / totalPathLength)).toLong()
-                val duration = if (remainingCount == 1) remainingBudget else {
-                    proportional.coerceAtLeast(minimumStrokeMs)
-                        .coerceAtMost(remainingBudget - (remainingCount - 1) * minimumStrokeMs)
+                if (pathLengthPx < 24f) {
+                    8L
+                } else {
+                    kotlin.math.ceil(pathLengthPx / 2.5f).toLong().coerceIn(16L, 800L)
                 }
-                allocatedTouchMs += duration
-                duration
             } else {
                 (38L + (pathLengthPx * pathDurationFactor).toLong()).coerceIn(38L, 800L)
             }
