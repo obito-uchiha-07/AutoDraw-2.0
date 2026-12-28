@@ -617,9 +617,7 @@ class VyroxAccessibilityService : AccessibilityService() {
         // the minimum hold, while scaling duration with path length so long
         // lines still receive enough contact time to be registered.
         // Actual throughput remains dependent on Android and the target app.
-        // A tiny inter-stroke lift gives the target app a clear pen-up boundary.
-        // Keep the planned stroke order and geometry unchanged.
-        val interStrokeGap = 4L
+        val interStrokeGap = 0L
         var nextStrokeStart = 0L
         val builder = GestureDescription.Builder()
         for (index in 0 until batchSize) {
@@ -643,15 +641,7 @@ class VyroxAccessibilityService : AccessibilityService() {
             } else {
                 kotlin.math.abs(item.x2 - item.x1) * contentW
             }
-            // The old distance-only formula could reduce short strokes to 12 ms.
-            // Some drawing apps sample touch input too slowly at that duration and
-            // render a moving line as isolated dots. Include point count as well as
-            // physical path length, with a safer floor and generous long-path ceiling.
-            val pointCount = if (item.pathPoints.size >= 4) item.pathPoints.size / 2 else 2
-            val pointDrivenDuration = pointCount.toLong() * 2L
-            val distanceDrivenDuration = 12L + (pathLengthPx * 0.08f).toLong()
-            val gestureDuration = maxOf(24L, pointDrivenDuration, distanceDrivenDuration)
-                .coerceIn(24L, 2500L)
+            val gestureDuration = (12L + (pathLengthPx * 0.06f).toLong()).coerceIn(12L, 400L)
             val path = Path().apply {
                 if (item.pathPoints.size >= 4) {
                     moveTo(
