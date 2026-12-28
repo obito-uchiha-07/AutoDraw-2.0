@@ -589,6 +589,7 @@ fun VyroxDashboard() {
 private fun SpeedExecutionControls() {
     val selectedMode = VyroxDrawingSession.speedMode
     val selectedSpeed = VyroxDrawingSession.speedPercent
+    val selectedBatchRate = VyroxDrawingSession.batchesPerSecond
     Column(verticalArrangement = Arrangement.spacedBy(7.dp)) {
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
             listOf("SAFE", "FAST", "TURBO", "ULTRA").forEach { preset ->
@@ -607,8 +608,18 @@ private fun SpeedExecutionControls() {
             valueRange = 1f..100f,
             steps = 98
         )
+        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+            Text("BATCH RATE SLIDER", color = Muted, fontSize = 9.sp, fontWeight = FontWeight.Bold)
+            Text("$selectedBatchRate BATCHES / SEC", color = Neon, fontSize = 10.sp, fontWeight = FontWeight.Bold)
+        }
+        Slider(
+            value = selectedBatchRate.toFloat(),
+            onValueChange = { VyroxDrawingSession.updateBatchesPerSecond(it.toInt().coerceIn(1, 10)) },
+            valueRange = 1f..10f,
+            steps = 8
+        )
         Text(
-            "4 BATCHES/SEC MAX · 250 MS MINIMUM START INTERVAL",
+            "1–10 BATCHES/SEC MAX · ${1000 / selectedBatchRate} MS MINIMUM START INTERVAL",
             color = Muted,
             fontSize = 8.sp
         )
