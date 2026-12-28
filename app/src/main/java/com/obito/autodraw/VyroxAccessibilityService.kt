@@ -703,7 +703,7 @@ class VyroxAccessibilityService : AccessibilityService() {
                     return
                 }
                 VyroxDrawingSession.strokeBatchCompleted(batchSize)
-                val minimumBatchIntervalMs = if (VyroxDrawingSession.superFastEnabled) 250L else 0L
+                val minimumBatchIntervalMs = if (VyroxDrawingSession.superFastEnabled) 1000L else 0L
                 val elapsedSinceDispatch = SystemClock.elapsedRealtime() - batchDispatchStartedAt
                 val remainingPacingDelay = (minimumBatchIntervalMs - elapsedSinceDispatch).coerceAtLeast(0L)
                 if (remainingPacingDelay > 0L) {
