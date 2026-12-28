@@ -121,10 +121,46 @@ internal object SourceDrawingEngine {
         val sx = bitmap.width.toFloat() / width
         val sy = bitmap.height.toFloat() / height
 
-        // Source engine's dense horizontal + vertical scanline passes. Both
-        // directions are retained to avoid uncovered gaps inside colour areas.
+        // Interleave both scan directions while each colour is active.
+        // Long runs are split into short, overlapping-safe pixel-centre segments
+        // to reduce momentum/brush spill at the target app's canvas boundary.
+        // A small inner safety frame compensates for the target app's brush
+        // diameter and frame-to-canvas calibration tolerance.
+        val edgeInset = 0.025f
+        val safeX: (Float) -> Float = { px ->
+            edgeInset * bitmap.width + px * (1f - 2f * edgeInset)
+        }
+        val safeY: (Float) -> Float = { py ->
+            edgeInset * bitmap.height + py * (1f - 2f * edgeInset)
+        }
+        val maxSegmentPixels = 12
+
         for (slot in 0 until paletteCount) {
             val color = palette[slot]
+            // Queue each vertical run on the row where that run begins.
+            // The row's horizontal strokes are emitted first, then its vertical
+            // starts, so vertical work is interleaved throughout the drawing
+            // rather than being postponed until a colour-wide final sweep.
+            val verticalStarts = Array(height) { ArrayList<IntArray>() }
+            for (x in 0 until width) {
+                var y = 0
+                while (y < height) {
+                    if (assignments[y * width + x] != slot) {
+                        y++
+                        continue
+                    }
+                    val startY = y
+                    y++
+                    while (y < height && assignments[y * width + x] == slot) y++
+                    var segmentStart = startY
+                    while (segmentStart < y) {
+                        val segmentEnd = minOf(y, segmentStart + maxSegmentPixels)
+                        verticalStarts[segmentStart].add(intArrayOf(x, segmentStart, segmentEnd))
+                        segmentStart = segmentEnd
+                    }
+                }
+            }
+
             for (y in 0 until height) {
                 var x = 0
                 while (x < width) {
@@ -132,34 +168,48 @@ internal object SourceDrawingEngine {
                         x++
                         continue
                     }
-                    val start = x
+                    val runStart = x
                     x++
                     while (x < width && assignments[y * width + x] == slot) x++
-                    // Use source-pixel centres for both endpoints. This keeps
-                    // each horizontal stroke within the exact contiguous run
-                    // assigned to this palette slot.
-                    addLine(
-                        strokes,
-                        (start + 0.5f) * sx, (y + 0.5f) * sy,
-                        (x - 0.5f) * sx, (y + 0.5f) * sy,
-                        color, bitmap.width, bitmap.height
-                    )
+                    var segmentStart = runStart
+                    while (segmentStart < x) {
+                        val segmentEnd = minOf(x, segmentStart + maxSegmentPixels)
+                        addLine(
+                            strokes,
+                            safeX((segmentStart + 0.5f) * sx),
+                            safeY((y + 0.5f) * sy),
+                            safeX((segmentEnd - 0.5f) * sx),
+                            safeY((y + 0.5f) * sy),
+                            color, bitmap.width, bitmap.height
+                        )
+                        segmentStart = segmentEnd
+                    }
+                }
+
+                // Vertical strokes begin between horizontal scan rows, using
+                // the same colour mask and safe inner boundary.
+                for (run in verticalStarts[y]) {
+                    val vx = (run[0] + 0.5f) * sx
+                    var segmentStart = run[1]
+                    while (segmentStart < run[2]) {
+                        val segmentEnd = minOf(run[2], segmentStart + maxSegmentPixels)
+                        addLine(
+                            strokes,
+                            safeX(vx),
+                            safeY((segmentStart + 0.5f) * sy),
+                            safeX(vx),
+                            safeY((segmentEnd - 0.5f) * sy),
+                            color, bitmap.width, bitmap.height
+                        )
+                        segmentStart = segmentEnd
+                    }
                 }
             }
-
-            // Complete this colour's vertical pass immediately after its
-            // horizontal pass. Runs stop at every pixel that is not assigned
-            // to this exact slot, so vertical strokes cannot cross into a
-            // neighbouring colour or extend beyond the source mask.
-            addColorVerticalRunsForSlot(
-                assignments, width, height, slot, sx, sy,
-                bitmap.width, bitmap.height, color, strokes
-            )
         }
 
-        // Do not run the colour-wide travel optimizer here: it can reorder
-        // horizontal and vertical strokes within the same colour. Keeping
-        // insertion order guarantees H pass -> V pass -> next palette colour.
+        // No colour travel optimizer here: it could undo the intentional
+        // horizontal-row / vertical-start interleaving order.
+
         return VyroxStrokePlan(bitmap.width, bitmap.height, strokes)
     }
 
