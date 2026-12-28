@@ -221,7 +221,10 @@ object VyroxStrokePlanner {
         // Repair isolated pinholes in grayscale and pure-black COLOR regions.
         // Only a 7-of-8 neighbour majority is repaired; broad highlights, colour
         // boundaries and image-border pixels remain untouched.
-        if ((twelveShadeMode || colorMode) && width >= 3 && height >= 3) {
+        // Exact COLOR mode must never grow a colour region by majority fill:
+        // even a 7-of-8 neighbourhood can cross a thin neighbouring-colour edge.
+        // Keep pinhole repair only for the dedicated grayscale 12-SHADE mode.
+        if (twelveShadeMode && width >= 3 && height >= 3) {
             val repaired = pixels.copyOf()
             for (y in 1 until height - 1) {
                 for (x in 1 until width - 1) {
