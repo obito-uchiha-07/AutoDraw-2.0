@@ -302,12 +302,13 @@ object VyroxStrokePlanner {
             }
         }
 
-        // Extract bounded, colour-safe scan segments. A long full-width row
-        // becomes many short strokes instead of one gesture that can overshoot
-        // the image boundary in drawing apps with slow brush sampling.
+        // Extract short, colour-safe scan segments. Short segments reduce brush
+        // overshoot at image borders and keep narrow fur/shading boundaries
+        // from being dragged across adjacent regions. Every drawable pixel
+        // remains represented; segmenting never drops the tail of a run.
         // Direction is selected from the drawable-region geometry (not colour
         // runs), so colour changes do not fragment vertical features into rows.
-        val maxSegmentPixels = 24
+        val maxSegmentPixels = 10
         for (y in 0 until height) {
             var x = 0
             while (x < width) {
@@ -345,8 +346,9 @@ object VyroxStrokePlanner {
         }
 
         // Complementary vertical segments own the pixels whose vertical
-        // drawable span is stronger. They are also capped to avoid long,
-        // overshooting strokes and preserve narrow fur/shadow details.
+        // drawable span is stronger. The same short cap is deliberately used
+        // here because long vertical drags were the most visible source of
+        // border spill in the target drawing surface.
         for (x in 0 until width) {
             var y = 0
             while (y < height) {
