@@ -135,20 +135,31 @@ internal object SourceDrawingEngine {
                     val start = x
                     x++
                     while (x < width && assignments[y * width + x] == slot) x++
-                    addLine(strokes, start * sx, y * sy, (x - 1) * sx, y * sy, color, bitmap.width, bitmap.height)
+                    // Use source-pixel centres for both endpoints. This keeps
+                    // each horizontal stroke within the exact contiguous run
+                    // assigned to this palette slot.
+                    addLine(
+                        strokes,
+                        (start + 0.5f) * sx, (y + 0.5f) * sy,
+                        (x - 0.5f) * sx, (y + 0.5f) * sy,
+                        color, bitmap.width, bitmap.height
+                    )
                 }
             }
+
+            // Complete this colour's vertical pass immediately after its
+            // horizontal pass. Runs stop at every pixel that is not assigned
+            // to this exact slot, so vertical strokes cannot cross into a
+            // neighbouring colour or extend beyond the source mask.
+            addColorVerticalRunsForSlot(
+                assignments, width, height, slot, sx, sy,
+                bitmap.width, bitmap.height, color, strokes
+            )
         }
 
-        // One final image-wide vertical sweep, after all horizontal colour
-        // layers have completed. It scans every column from top to bottom and
-        // emits each contiguous colour run using that run's own palette pen.
-        addColorVerticalSweep(
-            assignments, width, height, sx, sy, bitmap.width, bitmap.height,
-            palette, strokes
-        )
-
-        SourceStrokeTravelOptimizer.optimizeConsecutiveColors(strokes)
+        // Do not run the colour-wide travel optimizer here: it can reorder
+        // horizontal and vertical strokes within the same colour. Keeping
+        // insertion order guarantees H pass -> V pass -> next palette colour.
         return VyroxStrokePlan(bitmap.width, bitmap.height, strokes)
     }
 
