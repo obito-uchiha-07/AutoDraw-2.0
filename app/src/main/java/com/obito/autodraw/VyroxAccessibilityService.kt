@@ -613,10 +613,10 @@ class VyroxAccessibilityService : AccessibilityService() {
                 kotlin.math.sqrt(dx * dx + dy * dy)
             }
         }
-        // Keep short detail marks in the existing super-fast profile, but do
-        // not force long background/fill runs into the same 333 ms batch budget.
-        // Long paths need more touch time so the target app can sample the full
-        // route instead of visually overshooting or leaving stray marks.
+        // Give short details a safer minimum touch window and scale longer
+        // strokes with their real path length. The executor still checkpoints
+        // only after Android confirms the complete gesture; no planned stroke
+        // is skipped to meet a speed target.
         var nextStrokeStart = 0L
         val gesture = try {
             val builder = GestureDescription.Builder()
@@ -625,12 +625,12 @@ class VyroxAccessibilityService : AccessibilityService() {
             val pathLengthPx = batchPathLengths[index]
             val gestureDuration = if (fastProfile) {
                 if (pathLengthPx < 24f) {
-                    18L
+                    28L
                 } else {
-                    kotlin.math.ceil(pathLengthPx / 2.0f).toLong().coerceIn(24L, 900L)
+                    kotlin.math.ceil(pathLengthPx / 1.6f).toLong().coerceIn(36L, 1_200L)
                 }
             } else {
-                (50L + (pathLengthPx * pathDurationFactor).toLong()).coerceIn(50L, 900L)
+                (64L + (pathLengthPx * 0.22f).toLong()).coerceIn(64L, 1_200L)
             }
             val path = Path().apply {
                 if (item.pathPoints.size >= 4) {
