@@ -7,6 +7,7 @@ import android.graphics.Matrix
 import android.graphics.ImageDecoder
 import androidx.exifinterface.media.ExifInterface
 import android.content.Intent
+import android.widget.Toast
 import android.provider.Settings
 import com.obito.autodraw.overlay.VyroxReferenceOverlayService
 import android.net.Uri
@@ -587,47 +588,46 @@ fun VyroxDashboard() {
 
 @Composable
 private fun SpeedExecutionControls() {
-    val selectedMode = VyroxDrawingSession.speedMode
-    val selectedSpeed = VyroxDrawingSession.speedPercent
-    val selectedBatchRate = VyroxDrawingSession.batchesPerSecond
+    val context = LocalContext.current
+    val level = VyroxDrawingSession.masterSpeedLevel
+    val targetRate = VyroxDrawingSession.batchesPerSecond
+    val measuredRate = VyroxDrawingSession.actualBatchesPerSecond
+    val completedBatches = VyroxDrawingSession.completedBatches
+    val failedBatches = VyroxDrawingSession.failedBatches
+    val lastBatchDuration = VyroxDrawingSession.lastBatchDurationMs
+    val lastFailure = VyroxDrawingSession.lastSpeedFailure
     Column(verticalArrangement = Arrangement.spacedBy(7.dp)) {
-        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-            listOf("SAFE", "FAST", "TURBO", "ULTRA").forEach { preset ->
-                ModeChip(preset, selectedMode == preset, Modifier.weight(1f)) {
-                    VyroxDrawingSession.updateSpeedMode(preset)
-                }
-            }
-        }
+        Text("START POINT · ULTRA · 100% · 10 BATCHES/SEC", color = Neon, fontSize = 10.sp, fontWeight = FontWeight.Bold)
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-            Text("SPEED SLIDER", color = Muted, fontSize = 9.sp, fontWeight = FontWeight.Bold)
-            Text("$selectedSpeed / 100", color = Neon, fontSize = 10.sp, fontWeight = FontWeight.Bold)
+            Text("MASTER SPEED / OVERDRIVE", color = Muted, fontSize = 9.sp, fontWeight = FontWeight.Bold)
+            Text(if (level == 0) "BASELINE" else "+$level%", color = Neon, fontSize = 10.sp, fontWeight = FontWeight.Bold)
         }
         Slider(
-            value = selectedSpeed.toFloat(),
-            onValueChange = { VyroxDrawingSession.updateSpeedPercent(it.toInt().coerceIn(1, 100)) },
-            valueRange = 1f..100f,
-            steps = 98
+            value = level.toFloat(),
+            onValueChange = { VyroxDrawingSession.updateMasterSpeed(it.toInt().coerceIn(0, 100)) },
+            valueRange = 0f..100f,
+            steps = 99
         )
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-            Text("BATCH RATE SLIDER", color = Muted, fontSize = 9.sp, fontWeight = FontWeight.Bold)
-            Text("$selectedBatchRate BATCHES / SEC", color = Neon, fontSize = 10.sp, fontWeight = FontWeight.Bold)
+            Text("ULTRA BASELINE", color = Muted, fontSize = 8.sp)
+            Text("MAX EXPERIMENT", color = Neon, fontSize = 8.sp)
         }
-        Slider(
-            value = selectedBatchRate.toFloat(),
-            onValueChange = { VyroxDrawingSession.updateBatchesPerSecond(it.toInt().coerceIn(1, 10)) },
-            valueRange = 1f..10f,
-            steps = 8
-        )
-        Text(
-            "1–10 BATCHES/SEC MAX · ${1000 / selectedBatchRate} MS MINIMUM START INTERVAL",
-            color = Muted,
-            fontSize = 8.sp
-        )
-        Text(
-            "MODE: $selectedMode · FAILED/CANCELLED GESTURES DOWNGRADE ONE MODE",
-            color = Neon.copy(alpha = .85f),
-            fontSize = 8.sp
-        )
+        Text("ULTRA 100% · TARGET $targetRate BATCHES/SEC · ${VyroxDrawingSession.overdriveScaleLabel()}", color = Neon, fontSize = 10.sp, fontWeight = FontWeight.Bold)
+        Divider(color = Muted.copy(alpha = .25f))
+        Text("LIVE TEST DIAGNOSTICS", color = Muted, fontSize = 9.sp, fontWeight = FontWeight.Bold)
+        Text("MEASURED RATE: ${if (measuredRate > 0f) "%.1f".format(measuredRate) else "WAITING"} BATCHES/SEC", color = Neon, fontSize = 10.sp)
+        Text("CONFIRMED BATCHES: $completedBatches · FAILED/CANCELLED: $failedBatches", color = Muted, fontSize = 9.sp)
+        Text("LAST BATCH TIME: $lastBatchDuration MS · COMPLETED STROKES: ${VyroxDrawingSession.completed}", color = Muted, fontSize = 9.sp)
+        if (lastFailure.isNotBlank()) Text("LAST ENGINE ERROR: $lastFailure", color = Color(0xFFFFB45B), fontSize = 9.sp)
+        OutlinedButton(
+            onClick = {
+                val clipboard = context.getSystemService(android.content.Context.CLIPBOARD_SERVICE) as android.content.ClipboardManager
+                clipboard.setPrimaryClip(android.content.ClipData.newPlainText("VYROX speed test report", VyroxDrawingSession.speedTestReport()))
+                Toast.makeText(context, "Speed test report copied", Toast.LENGTH_SHORT).show()
+            },
+            modifier = Modifier.fillMaxWidth()
+        ) { Text("COPY SPEED TEST REPORT") }
+        Text("ANDROID COMPLETION GATES EVERY BATCH. APP-SIDE VISUAL STROKE SKIPS CANNOT BE CONFIRMED BY ACCESSIBILITY CALLBACKS ALONE.", color = Muted, fontSize = 8.sp)
     }
 }
 
