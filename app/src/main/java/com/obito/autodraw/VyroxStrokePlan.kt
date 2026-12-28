@@ -280,9 +280,7 @@ object VyroxStrokePlanner {
                 val color = routeColor(pixels[index])
                 val start = x
                 x++
-                while (x < width && isDrawable(pixels[y * width + x], x, y) &&
-                    routeColor(pixels[y * width + x]) == color
-                ) x++
+                while (x < width && isDrawable(pixels[y * width + x], x, y)) x++
                 val span = x - start
                 for (column in start until x) horizontalSpan[y * width + column] = span
             }
@@ -298,129 +296,75 @@ object VyroxStrokePlanner {
                 val color = routeColor(pixels[index])
                 val start = y
                 y++
-                while (y < height && isDrawable(pixels[y * width + x], x, y) &&
-                    routeColor(pixels[y * width + x]) == color
-                ) y++
+                while (y < height && isDrawable(pixels[y * width + x], x, y)) y++
                 val span = y - start
                 for (row in start until y) verticalSpan[row * width + x] = span
             }
         }
 
-        data class Run(val left: Int, val right: Int, val color: Int)
-        val rows = ArrayList<MutableList<Run>>(height)
-
-        // Extract every drawable run first. Rows alternate direction so the
-        // route naturally forms a block-like serpentine instead of restarting
-        // at the left edge on every row.
+        // Extract bounded, colour-safe scan segments. A long full-width row
+        // becomes many short strokes instead of one gesture that can overshoot
+        // the image boundary in drawing apps with slow brush sampling.
+        // Direction is selected from the drawable-region geometry (not colour
+        // runs), so colour changes do not fragment vertical features into rows.
+        val maxSegmentPixels = 24
         for (y in 0 until height) {
-            val rowRuns = ArrayList<Run>()
             var x = 0
             while (x < width) {
-                val first = pixels[y * width + x]
                 val index = y * width + x
-                if (!isDrawable(first, x, y) || verticalSpan[index] > horizontalSpan[index]) {
+                if (!isDrawable(pixels[index], x, y) ||
+                    verticalSpan[index] > horizontalSpan[index]
+                ) {
                     x++
                     continue
                 }
-                val left = x
-                val runColor = routeColor(first)
+                val runColor = routeColor(pixels[index])
+                val startX = x
                 x++
-                while (x < width) {
-                    val next = pixels[y * width + x]
+                while (x < width && x - startX < maxSegmentPixels) {
                     val nextIndex = y * width + x
-                    if (!isDrawable(next, x, y) || routeColor(next) != runColor ||
-                        verticalSpan[nextIndex] > horizontalSpan[nextIndex]
+                    if (!isDrawable(pixels[nextIndex], x, y) ||
+                        verticalSpan[nextIndex] > horizontalSpan[nextIndex] ||
+                        routeColor(pixels[nextIndex]) != runColor
                     ) break
                     x++
                 }
-                rowRuns.add(Run(left, x - 1, runColor))
-            }
-            if (y % 2 == 1) rowRuns.reverse()
-            rows.add(rowRuns)
-        }
-
-        // Join adjacent scan rows into one orthogonal polyline only when the
-        // next run actually touches the current endpoint column. This avoids
-        // drawing connector marks across blank/background regions.
-        val used = Array(height) { BooleanArray(rows[it].size) }
-        val maxPathVertices = 2048
-        for (y in 0 until height) {
-            for (runIndex in rows[y].indices) {
-                if (used[y][runIndex]) continue
-                val firstRun = rows[y][runIndex]
-                used[y][runIndex] = true
-                val points = ArrayList<Float>(64)
-                val firstStartX = if (y % 2 == 0) firstRun.left else firstRun.right
-                val firstEndX = if (y % 2 == 0) firstRun.right else firstRun.left
-                points.add((firstStartX + 0.5f) / width)
-                points.add((y + 0.5f) / height)
-                points.add((firstEndX + 0.5f) / width)
-                points.add((y + 0.5f) / height)
-
-                var currentY = y
-                var currentEndX = firstEndX
-                var currentColor = firstRun.color
-                while (currentY + 1 < height && points.size / 2 < maxPathVertices - 2) {
-                    val nextY = currentY + 1
-                    val nextIndex = rows[nextY].indices.firstOrNull { candidate ->
-                        if (used[nextY][candidate]) false else {
-                            val nextRun = rows[nextY][candidate]
-                            nextRun.color == currentColor &&
-                                currentEndX in nextRun.left..nextRun.right
-                        }
-                    } ?: break
-                    val nextRun = rows[nextY][nextIndex]
-                    used[nextY][nextIndex] = true
-                    val nextEndX = if (nextY % 2 == 0) nextRun.right else nextRun.left
-                    // Turn vertically at the shared column, then continue
-                    // horizontally across the next scan band.
-                    points.add((currentEndX + 0.5f) / width)
-                    points.add((nextY + 0.5f) / height)
-                    points.add((nextEndX + 0.5f) / width)
-                    points.add((nextY + 0.5f) / height)
-                    currentY = nextY
-                    currentEndX = nextEndX
-                }
-
                 if (strokes.size >= MAX_STROKES) {
-                    throw IllegalStateException(
-                        "Image creates more than $MAX_STROKES separate pen paths; use a lower detail setting"
-                    )
+                    throw IllegalStateException("Image creates more than $MAX_STROKES pen paths; reduce detail")
                 }
-                val path = points.toFloatArray()
                 strokes.add(
                     VyroxStroke(
-                        x1 = path[0],
-                        y = path[1],
-                        x2 = path[path.size - 2],
-                        color = currentColor,
-                        y2 = path[path.size - 1],
-                        pathPoints = if (path.size > 4) path else floatArrayOf()
+                        x1 = (startX + 0.5f) / width,
+                        y = (y + 0.5f) / height,
+                        x2 = (x - 0.5f) / width,
+                        y2 = (y + 0.5f) / height,
+                        color = runColor
                     )
                 )
             }
         }
 
-        // Add a complementary vertical scan pass. Horizontal rows keep
-        // contours and broad structure; vertical runs close the small gaps
-        // between rows and preserve narrow upright details.
+        // Complementary vertical segments own the pixels whose vertical
+        // drawable span is stronger. They are also capped to avoid long,
+        // overshooting strokes and preserve narrow fur/shadow details.
         for (x in 0 until width) {
             var y = 0
             while (y < height) {
-                val pixel = pixels[y * width + x]
                 val index = y * width + x
-                if (!isDrawable(pixel, x, y) || horizontalSpan[index] >= verticalSpan[index]) {
+                if (!isDrawable(pixels[index], x, y) ||
+                    horizontalSpan[index] >= verticalSpan[index]
+                ) {
                     y++
                     continue
                 }
-                val runColor = routeColor(pixel)
+                val runColor = routeColor(pixels[index])
                 val startY = y
                 y++
-                while (y < height) {
-                    val next = pixels[y * width + x]
+                while (y < height && y - startY < maxSegmentPixels) {
                     val nextIndex = y * width + x
-                    if (!isDrawable(next, x, y) || routeColor(next) != runColor ||
-                        horizontalSpan[nextIndex] >= verticalSpan[nextIndex]
+                    if (!isDrawable(pixels[nextIndex], x, y) ||
+                        horizontalSpan[nextIndex] >= verticalSpan[nextIndex] ||
+                        routeColor(pixels[nextIndex]) != runColor
                     ) break
                     y++
                 }
