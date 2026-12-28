@@ -57,11 +57,11 @@ object VyroxDrawingSession {
     var speedPercent by mutableIntStateOf(50)
         private set
 
-    fun setSpeedMode(value: String) {
+    fun updateSpeedMode(value: String) {
         if (value in setOf("SAFE", "FAST", "TURBO", "ULTRA")) speedMode = value
     }
 
-    fun setSpeedPercent(value: Int) {
+    fun updateSpeedPercent(value: Int) {
         speedPercent = value.coerceIn(1, 100)
     }
 
@@ -103,8 +103,8 @@ object VyroxDrawingSession {
     }
 
     // Keep older UI/service entry points source-compatible.
-    fun resetSpeedToNormal() { setSpeedMode("FAST") }
-    fun enableSuperFastSpeed() { setSpeedMode("ULTRA") }
+    fun resetSpeedToNormal() { updateSpeedMode("FAST") }
+    fun enableSuperFastSpeed() { updateSpeedMode("ULTRA") }
 
     fun setPlan(value: VyroxStrokePlan?, selectedMode: String) {
         val wasRunning = running
