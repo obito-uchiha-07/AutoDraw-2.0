@@ -588,7 +588,6 @@ class VyroxAccessibilityService : AccessibilityService() {
         // be checked on-device before treating this as a reliable speed.
         val fastProfile = VyroxDrawingSession.superFastEnabled
         val interStrokeGap = if (fastProfile) 1L else 2L
-        val minimumStrokeMs = if (fastProfile) 8L else 38L
         val pathDurationFactor = 0.14f
         val batchPathLengths = (0 until batchSize).map { index ->
             val item = plan.strokes[VyroxDrawingSession.completed + index]
