@@ -260,6 +260,49 @@ object VyroxStrokePlanner {
             for (i in pixels.indices) pixels[i] = repaired[i]
         }
 
+        // Assign every drawable pixel to exactly one scan direction.
+        // Long horizontal features stay horizontal; upright features use the
+        // vertical pass. This avoids painting the same pixels twice while
+        // preserving complete mask coverage in both directions.
+        val horizontalSpan = IntArray(width * height)
+        val verticalSpan = IntArray(width * height)
+        for (y in 0 until height) {
+            var x = 0
+            while (x < width) {
+                val index = y * width + x
+                if (!isDrawable(pixels[index], x, y)) {
+                    x++
+                    continue
+                }
+                val color = routeColor(pixels[index])
+                val start = x
+                x++
+                while (x < width && isDrawable(pixels[y * width + x], x, y) &&
+                    routeColor(pixels[y * width + x]) == color
+                ) x++
+                val span = x - start
+                for (column in start until x) horizontalSpan[y * width + column] = span
+            }
+        }
+        for (x in 0 until width) {
+            var y = 0
+            while (y < height) {
+                val index = y * width + x
+                if (!isDrawable(pixels[index], x, y)) {
+                    y++
+                    continue
+                }
+                val color = routeColor(pixels[index])
+                val start = y
+                y++
+                while (y < height && isDrawable(pixels[y * width + x], x, y) &&
+                    routeColor(pixels[y * width + x]) == color
+                ) y++
+                val span = y - start
+                for (row in start until y) verticalSpan[row * width + x] = span
+            }
+        }
+
         data class Run(val left: Int, val right: Int, val color: Int)
         val rows = ArrayList<MutableList<Run>>(height)
 
@@ -271,7 +314,8 @@ object VyroxStrokePlanner {
             var x = 0
             while (x < width) {
                 val first = pixels[y * width + x]
-                if (!isDrawable(first, x, y)) {
+                val index = y * width + x
+                if (!isDrawable(first, x, y) || verticalSpan[index] > horizontalSpan[index]) {
                     x++
                     continue
                 }
@@ -280,7 +324,10 @@ object VyroxStrokePlanner {
                 x++
                 while (x < width) {
                     val next = pixels[y * width + x]
-                    if (!isDrawable(next, x, y) || routeColor(next) != runColor) break
+                    val nextIndex = y * width + x
+                    if (!isDrawable(next, x, y) || routeColor(next) != runColor ||
+                        verticalSpan[nextIndex] > horizontalSpan[nextIndex]
+                    ) break
                     x++
                 }
                 rowRuns.add(Run(left, x - 1, runColor))
@@ -358,7 +405,8 @@ object VyroxStrokePlanner {
             var y = 0
             while (y < height) {
                 val pixel = pixels[y * width + x]
-                if (!isDrawable(pixel, x, y)) {
+                val index = y * width + x
+                if (!isDrawable(pixel, x, y) || horizontalSpan[index] >= verticalSpan[index]) {
                     y++
                     continue
                 }
@@ -367,7 +415,10 @@ object VyroxStrokePlanner {
                 y++
                 while (y < height) {
                     val next = pixels[y * width + x]
-                    if (!isDrawable(next, x, y) || routeColor(next) != runColor) break
+                    val nextIndex = y * width + x
+                    if (!isDrawable(next, x, y) || routeColor(next) != runColor ||
+                        horizontalSpan[nextIndex] >= verticalSpan[nextIndex]
+                    ) break
                     y++
                 }
                 if (strokes.size >= MAX_STROKES) {
