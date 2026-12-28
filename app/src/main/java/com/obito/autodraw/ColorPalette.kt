@@ -337,7 +337,12 @@ object ColorPalette {
             pixels[i] = if (pureBlack) Color.BLACK else (0xFF shl 24) or table[key]
         }
         currentCoroutineContext().ensureActive()
-        return Bitmap.createBitmap(width, height, Bitmap.Config.ARGB_    suspend fun applyQuantizedIfLoadedCancellable(source: Bitmap): Bitmap {
+        return Bitmap.createBitmap(width, height, Bitmap.Config.ARGB_8888).apply {
+            setPixels(pixels, 0, width, 0, 0, width, height)
+        }
+    }
+
+    suspend fun applyQuantizedIfLoadedCancellable(source: Bitmap): Bitmap {
         val width = source.width
         val height = source.height
         require(width > 0 && height > 0 && width.toLong() * height.toLong() <= 1_100_000L) {
@@ -358,17 +363,18 @@ object ColorPalette {
         source.getPixels(pixels, 0, width, 0, 0, width, height)
         for (i in pixels.indices) {
             if ((i and 4095) == 0) currentCoroutineContext().ensureActive()
-            val p = pixels[i]
-            val alpha = (p ushr 24) and 255
+            val pixel = pixels[i]
+            val alpha = (pixel ushr 24) and 255
             val key = if (alpha < 128) {
                 (63 shl 12) or (63 shl 6) or 63
             } else {
-                val r = (p ushr 16) and 255
-                val g = (p ushr 8) and 255
-                val b = p and 255
-                ((r ushr 2) shl 12) or ((g ushr 2) shl 6) or (b ushr 2)
+                val red = (pixel ushr 16) and 255
+                val green = (pixel ushr 8) and 255
+                val blue = pixel and 255
+                ((red ushr 2) shl 12) or ((green ushr 2) shl 6) or (blue ushr 2)
             }
-            val pureBlack = alpha >= 128 && maxOf((p ushr 16) and 255, (p ushr 8) and 255, p and 255) <= 10
+            val pureBlack = alpha >= 128 &&
+                maxOf((pixel ushr 16) and 255, (pixel ushr 8) and 255, pixel and 255) <= 10
             pixels[i] = if (pureBlack) Color.BLACK else (0xFF shl 24) or table[key]
         }
         currentCoroutineContext().ensureActive()
@@ -380,10 +386,12 @@ object ColorPalette {
     private suspend fun buildQuantizedLookupCancellable(palette: IntArray): IntArray {
         val table = IntArray(64 * 64 * 64)
         val paletteLab = palette.map(::rgbToLab)
-        for (ri in 0 until 64) {
+        for (redIndex in 0 until 64) {
             currentCoroutineContext().ensureActive()
-            for (gi in 0 until 64) for (bi in 0 until 64) {
-                val sample = rgbToLab(Color.rgb(ri * 4 + 2, gi * 4 + 2, bi * 4 + 2))
+            for (greenIndex in 0 until 64) for (blueIndex in 0 until 64) {
+                val sample = rgbToLab(
+                    Color.rgb(redIndex * 4 + 2, greenIndex * 4 + 2, blueIndex * 4 + 2)
+                )
                 var bestIndex = 0
                 var bestDistance = Double.POSITIVE_INFINITY
                 for (index in palette.indices) {
@@ -393,14 +401,11 @@ object ColorPalette {
                         bestIndex = index
                     }
                 }
-                table[(ri shl 12) or (gi shl 6) or bi] = palette[bestIndex] and 0x00FFFFFF
+                table[(redIndex shl 12) or (greenIndex shl 6) or blueIndex] =
+                    palette[bestIndex] and 0x00FFFFFF
             }
         }
         return table
-    }
-8888).apply {
-            setPixels(pixels, 0, width, 0, 0, width, height)
-        }
     }
 
     private suspend fun buildLookupCancellable(palette: IntArray): IntArray {
