@@ -14,6 +14,8 @@ import java.io.FileOutputStream
 import android.graphics.Path
 import android.graphics.Bitmap
 import android.os.Build
+import android.os.Handler
+import android.os.Looper
 import android.os.PowerManager
 import android.os.SystemClock
 import kotlin.math.min
@@ -582,10 +584,11 @@ class VyroxAccessibilityService : AccessibilityService() {
             VyroxDrawingSession.stop()
             return
         }
-        // High-throughput profile: target roughly six small gesture batches
-        // per second on fast devices, without changing stroke order or dropping
-        // any planned stroke. Android and the target app still control the
-        // actual callback rate, so this is a timing target rather than a guarantee.
+        // Pace fast-profile batch starts to a maximum target of four per second.
+        // The next batch is scheduled 250 ms after this batch starts; if Android
+        // takes longer to complete a gesture, the callback naturally makes the
+        // actual rate slower. Stroke order and checkpoints remain unchanged.
+        val batchDispatchStartedAt = SystemClock.elapsedRealtime()
         val fastProfile = VyroxDrawingSession.superFastEnabled
         val interStrokeGap = if (fastProfile) 0L else 2L
         val batchPathLengths = (0 until batchSize).map { index ->
@@ -700,7 +703,14 @@ class VyroxAccessibilityService : AccessibilityService() {
                     return
                 }
                 VyroxDrawingSession.strokeBatchCompleted(batchSize)
-                dispatchNextStroke()
+                val minimumBatchIntervalMs = if (VyroxDrawingSession.superFastEnabled) 250L else 0L
+                val elapsedSinceDispatch = SystemClock.elapsedRealtime() - batchDispatchStartedAt
+                val remainingPacingDelay = (minimumBatchIntervalMs - elapsedSinceDispatch).coerceAtLeast(0L)
+                if (remainingPacingDelay > 0L) {
+                    Handler(Looper.getMainLooper()).postDelayed({ dispatchNextStroke() }, remainingPacingDelay)
+                } else {
+                    dispatchNextStroke()
+                }
             }
 
             override fun onCancelled(gestureDescription: GestureDescription?) {
