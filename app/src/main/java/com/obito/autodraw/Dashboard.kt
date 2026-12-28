@@ -593,7 +593,7 @@ private fun SpeedExecutionControls() {
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
             listOf("SAFE", "FAST", "TURBO", "ULTRA").forEach { preset ->
                 ModeChip(preset, selectedMode == preset, Modifier.weight(1f)) {
-                    VyroxDrawingSession.setSpeedMode(preset)
+                    VyroxDrawingSession.updateSpeedMode(preset)
                 }
             }
         }
@@ -603,7 +603,7 @@ private fun SpeedExecutionControls() {
         }
         Slider(
             value = selectedSpeed.toFloat(),
-            onValueChange = { VyroxDrawingSession.setSpeedPercent(it.toInt().coerceIn(1, 100)) },
+            onValueChange = { VyroxDrawingSession.updateSpeedPercent(it.toInt().coerceIn(1, 100)) },
             valueRange = 1f..100f,
             steps = 98
         )
