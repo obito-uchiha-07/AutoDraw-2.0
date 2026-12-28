@@ -56,6 +56,8 @@ object VyroxDrawingSession {
         private set
     var speedPercent by mutableIntStateOf(50)
         private set
+    var batchesPerSecond by mutableIntStateOf(4)
+        private set
 
     fun updateSpeedMode(value: String) {
         if (value in setOf("SAFE", "FAST", "TURBO", "ULTRA")) speedMode = value
@@ -63,6 +65,10 @@ object VyroxDrawingSession {
 
     fun updateSpeedPercent(value: Int) {
         speedPercent = value.coerceIn(1, 100)
+    }
+
+    fun updateBatchesPerSecond(value: Int) {
+        batchesPerSecond = value.coerceIn(1, 10)
     }
 
     /**
@@ -637,10 +643,9 @@ class VyroxAccessibilityService : AccessibilityService() {
             VyroxDrawingSession.stop()
             return
         }
-        // Pace fast-profile batch starts to a maximum target of four per second.
-        // The next batch is scheduled 250 ms after this batch starts; if Android
-        // takes longer to complete a gesture, the callback naturally makes the
-        // actual rate slower. Stroke order and checkpoints remain unchanged.
+        // User-selectable batch-start target from 1 to 10 per second.
+        // Android completion still gates every next batch, so this is a maximum
+        // pacing target, never a forced rate. Stroke order/checkpoints stay intact.
         val batchDispatchStartedAt = SystemClock.elapsedRealtime()
         val interStrokeGap = 4L
         // Primitive array avoids the temporary List/boxed Float allocations per batch.
@@ -753,9 +758,9 @@ class VyroxAccessibilityService : AccessibilityService() {
                     VyroxDrawingSession.service?.showFrameOverlay()
                     return
                 }
-                // Four batch starts/second is an upper target, not a forced rate:
+                // Selected batch starts/second is an upper target, not a forced rate:
                 // Android completion always gates the next dispatch.
-                val minimumBatchIntervalMs = 250L
+                val minimumBatchIntervalMs = 1000L / VyroxDrawingSession.batchesPerSecond.coerceIn(1, 10)
                 val elapsedSinceDispatch = SystemClock.elapsedRealtime() - batchDispatchStartedAt
                 val remainingPacingDelay = (minimumBatchIntervalMs - elapsedSinceDispatch).coerceAtLeast(0L)
                 if (remainingPacingDelay > 0L) {
