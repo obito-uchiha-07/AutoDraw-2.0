@@ -185,8 +185,8 @@ internal object SourceDrawingEngine {
                 val start = y
                 y++
                 while (y < height && assignments[y * width + x] == slot) y++
-                // Pixel-centre endpoints keep the pass inside this colour's
-                // contiguous source-mask run, including at image boundaries.
+                // Pixel-centre endpoints keep every vertical segment inside this
+                // colour's contiguous source-mask run, including image edges.
                 addLine(
                     strokes,
                     (x + 0.5f) * scaleX,
