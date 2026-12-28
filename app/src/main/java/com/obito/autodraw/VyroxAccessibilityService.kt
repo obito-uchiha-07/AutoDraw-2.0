@@ -121,7 +121,7 @@ object VyroxDrawingSession {
                 val width = if (isVectorPlan) input.readInt() else first
                 val height = input.readInt()
                 val savedMode = input.readUTF()
-                require(savedMode in setOf("OUTLINE", "COLOR", "SHADING", "BLACK & WHITE", "12-SHADE", "SKETCH", "COMIC", "PIXEL ART")) {
+                require(savedMode in setOf("OUTLINE", "COLOR", "COLOR-QUANTIZATION", "SHADING", "BLACK & WHITE", "12-SHADE", "SKETCH", "COMIC", "PIXEL ART")) {
                     "Saved drawing mode is not supported"
                 }
                 val count = input.readInt()
@@ -189,7 +189,7 @@ object VyroxDrawingSession {
             status = "SELECT AN IMAGE FIRST"
             return false
         }
-        if (mode in setOf("COLOR", "12-SHADE") && !ColorPalette.isLoaded) {
+        if (mode in setOf("COLOR", "COLOR-QUANTIZATION", "12-SHADE") && !ColorPalette.isLoaded) {
             status = "LOAD EXACT 120-COLOUR PALETTE FIRST"
             return false
         }
@@ -226,7 +226,7 @@ object VyroxDrawingSession {
         running = true
         paused = false
         selectedColorIndex = -1
-        if (mode in setOf("COLOR", "12-SHADE")) {
+        if (mode in setOf("COLOR", "COLOR-QUANTIZATION", "12-SHADE")) {
             requestColorForCurrentStroke()
             connected.hideFrameOverlay()
             Toast.makeText(connected, status, Toast.LENGTH_LONG).show()
@@ -292,7 +292,7 @@ object VyroxDrawingSession {
         lastResumeAtMs = SystemClock.elapsedRealtime()
         running = true
         paused = false
-        status = if (mode in setOf("COLOR", "12-SHADE")) "PALETTE COLOUR CONFIRMED · SENDING SINGLE-TOUCH STROKES" else "SENDING SINGLE-TOUCH DRAWING STROKES"
+        status = if (mode in setOf("COLOR", "COLOR-QUANTIZATION", "12-SHADE")) "PALETTE COLOUR CONFIRMED · SENDING SINGLE-TOUCH STROKES" else "SENDING SINGLE-TOUCH DRAWING STROKES"
         connected.hideFrameOverlay()
         connected.dispatchNextStroke()
     }
@@ -302,7 +302,7 @@ object VyroxDrawingSession {
     // the first stroke, without deleting the drawing plan.
     fun backToPreviousColor() {
         val currentPlan = plan ?: return
-        if (mode !in setOf("COLOR", "12-SHADE") || !awaitingColor) return
+        if (mode !in setOf("COLOR", "COLOR-QUANTIZATION", "12-SHADE") || !awaitingColor) return
         if (completed <= 0) {
             status = "ALREADY AT THE FIRST COLOUR"
             return
@@ -329,7 +329,7 @@ object VyroxDrawingSession {
 
     fun skipCurrentColor() {
         val currentPlan = plan ?: return
-        if (mode !in setOf("COLOR", "12-SHADE") || requiredColorIndex !in 0 until ColorPalette.SLOT_COUNT) return
+        if (mode !in setOf("COLOR", "COLOR-QUANTIZATION", "12-SHADE") || requiredColorIndex !in 0 until ColorPalette.SLOT_COUNT) return
         val skipped = requiredColorIndex
         while (completed < currentPlan.strokes.size &&
             ColorPalette.indexOfColor(currentPlan.strokes[completed].color) == skipped) completed++
@@ -397,7 +397,7 @@ object VyroxDrawingSession {
     }
 
     internal fun needsColorSelection(stroke: VyroxStroke): Boolean {
-        if (mode !in setOf("COLOR", "12-SHADE")) return false
+        if (mode !in setOf("COLOR", "COLOR-QUANTIZATION", "12-SHADE")) return false
         val index = ColorPalette.indexOfColor(stroke.color)
         if (index < 0) {
             running = false
@@ -569,7 +569,7 @@ class VyroxAccessibilityService : AccessibilityService() {
         // remains unchanged. This removes a dispatch/callback round-trip per
         // tiny run without ever drawing with the wrong palette swatch.
         val remainingStrokes = (plan.strokes.size - VyroxDrawingSession.completed).coerceAtLeast(0)
-        val paletteMode = VyroxDrawingSession.mode in setOf("COLOR", "12-SHADE")
+        val paletteMode = VyroxDrawingSession.mode in setOf("COLOR", "COLOR-QUANTIZATION", "12-SHADE")
         val firstColour = stroke.color
         val sameColourRun = if (paletteMode) {
             (0 until minOf(20, remainingStrokes)).takeWhile { offset ->
