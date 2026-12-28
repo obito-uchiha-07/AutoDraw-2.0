@@ -582,13 +582,12 @@ class VyroxAccessibilityService : AccessibilityService() {
             VyroxDrawingSession.stop()
             return
         }
-        // Experimental 3-batches/second target. Keep the exact planned geometry,
-        // point order and palette order; only allocate shorter touch durations.
-        // Android/app scheduling may exceed this 333 ms target, and fidelity must
-        // be checked on-device before treating this as a reliable speed.
+        // High-throughput profile: target roughly six small gesture batches
+        // per second on fast devices, without changing stroke order or dropping
+        // any planned stroke. Android and the target app still control the
+        // actual callback rate, so this is a timing target rather than a guarantee.
         val fastProfile = VyroxDrawingSession.superFastEnabled
-        val interStrokeGap = if (fastProfile) 1L else 2L
-        val pathDurationFactor = 0.14f
+        val interStrokeGap = if (fastProfile) 0L else 2L
         val batchPathLengths = (0 until batchSize).map { index ->
             val item = plan.strokes[VyroxDrawingSession.completed + index]
             if (item.pathPoints.size >= 4) {
@@ -624,13 +623,16 @@ class VyroxAccessibilityService : AccessibilityService() {
             val item = plan.strokes[VyroxDrawingSession.completed + index]
             val pathLengthPx = batchPathLengths[index]
             val gestureDuration = if (fastProfile) {
-                if (pathLengthPx < 24f) {
-                    28L
+                // Broad short scan blocks use a very short touch window for
+                // throughput. Tiny isolated marks get a little extra time so
+                // eyes, whiskers and other fine details are still registered.
+                if (pathLengthPx <= 3.0f) {
+                    12L
                 } else {
-                    kotlin.math.ceil(pathLengthPx / 1.6f).toLong().coerceIn(36L, 1_200L)
+                    (7L + kotlin.math.ceil(pathLengthPx / 8.0f).toLong()).coerceIn(8L, 90L)
                 }
             } else {
-                (64L + (pathLengthPx * 0.22f).toLong()).coerceIn(64L, 1_200L)
+                (48L + (pathLengthPx * 0.16f).toLong()).coerceIn(48L, 900L)
             }
             val path = Path().apply {
                 if (item.pathPoints.size >= 4) {
