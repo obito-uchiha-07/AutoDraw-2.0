@@ -1,0 +1,402 @@
+package com.obito.autodraw
+
+import android.graphics.Bitmap
+import android.graphics.Color
+import kotlin.math.hypot
+import kotlin.math.sqrt
+
+/**
+ * Drawing-path engine ported from the uploaded AutoDraw source.
+ * The app UI, session controls and exact 120-slot palette remain owned by VYROX.
+ */
+internal object SourceDrawingEngine {
+    private const val MAX_STROKES = 450_000
+
+    fun build(bitmap: Bitmap, mode: String): VyroxStrokePlan {
+        require(!bitmap.isRecycled && bitmap.width > 0 && bitmap.height > 0) {
+            "Image is empty or recycled"
+        }
+        require(bitmap.width.toLong() * bitmap.height.toLong() <= 1_100_000L) {
+            "Image exceeds safe processing budget"
+        }
+
+        val colorMode = mode == "COLOR" || mode == "COLOR-QUANTIZATION"
+        val shadeMode = mode == "12-SHADE"
+        if (colorMode || shadeMode) return buildColorLayers(bitmap, shadeMode)
+
+        val maxDimension = 800
+        val scale = minOf(1f, maxDimension.toFloat() / maxOf(bitmap.width, bitmap.height))
+        val workWidth = (bitmap.width * scale).toInt().coerceAtLeast(1)
+        val workHeight = (bitmap.height * scale).toInt().coerceAtLeast(1)
+        val working = if (workWidth != bitmap.width || workHeight != bitmap.height) {
+            Bitmap.createScaledBitmap(bitmap, workWidth, workHeight, true)
+        } else bitmap
+
+        val pixels = IntArray(workWidth * workHeight)
+        working.getPixels(pixels, 0, workWidth, 0, 0, workWidth, workHeight)
+        if (working !== bitmap) working.recycle()
+
+        val luminance = IntArray(pixels.size)
+        for (i in pixels.indices) {
+            val c = pixels[i]
+            luminance[i] = if (Color.alpha(c) < 50) 255 else
+                (299 * Color.red(c) + 587 * Color.green(c) + 114 * Color.blue(c)) / 1000
+        }
+
+        val edgeMask = sobelMask(luminance, workWidth, workHeight, 50, 1)
+        val sx = bitmap.width.toFloat() / workWidth
+        val sy = bitmap.height.toFloat() / workHeight
+        val strokes = traceEdgeMask(edgeMask, workWidth, workHeight, sx, sy, bitmap.width, bitmap.height)
+
+        // The source engine's full-tone pass adds dense scanline shading. Keep
+        // it alongside contour paths for tonal modes; OUTLINE remains contour-only.
+        if (mode in setOf("SHADING", "BLACK & WHITE", "SKETCH", "COMIC", "PIXEL ART")) {
+            addFullToneRuns(luminance, workWidth, workHeight, sx, sy, bitmap.width, bitmap.height, strokes, 180)
+        }
+
+        SourceStrokeTravelOptimizer.optimizeInPlace(strokes)
+        return VyroxStrokePlan(bitmap.width, bitmap.height, strokes)
+    }
+
+    private fun buildColorLayers(bitmap: Bitmap, shadeMode: Boolean): VyroxStrokePlan {
+        check(ColorPalette.isLoaded) { "Load the original 120-colour palette first" }
+        val maxDimension = 750
+        val scale = minOf(1f, maxDimension.toFloat() / maxOf(bitmap.width, bitmap.height))
+        val width = (bitmap.width * scale).toInt().coerceAtLeast(1)
+        val height = (bitmap.height * scale).toInt().coerceAtLeast(1)
+        val working = if (width != bitmap.width || height != bitmap.height) {
+            Bitmap.createScaledBitmap(bitmap, width, height, true)
+        } else bitmap
+
+        val pixels = IntArray(width * height)
+        working.getPixels(pixels, 0, width, 0, 0, width, height)
+        if (working !== bitmap) working.recycle()
+
+        val paletteCount = if (shadeMode) 12 else ColorPalette.SLOT_COUNT
+        val palette = IntArray(paletteCount) { index ->
+            ColorPalette.swatchAt(index) ?: Color.BLACK
+        }
+        val exactIndex = HashMap<Int, Int>(paletteCount)
+        palette.forEachIndexed { index, color -> exactIndex[color] = index }
+
+        val assignments = IntArray(pixels.size) { -1 }
+        for (i in pixels.indices) {
+            val pixel = pixels[i]
+            if (Color.alpha(pixel) < 50) continue
+            val assigned = if (shadeMode) {
+                val lum = luminance(pixel)
+                var bestIndex = 0
+                var bestDistance = Int.MAX_VALUE
+                for (slot in 0 until paletteCount) {
+                    val distance = kotlin.math.abs(luminance(palette[slot]) - lum)
+                    if (distance < bestDistance) {
+                        bestDistance = distance
+                        bestIndex = slot
+                    }
+                }
+                bestIndex
+            } else {
+                val exact = exactIndex[pixel] ?: exactIndex[pixel or (0xFF shl 24)]
+                exact ?: run {
+                    val nearest = ColorPalette.nearestColor(pixel)
+                    exactIndex[nearest] ?: exactIndex[nearest or (0xFF shl 24)] ?: -1
+                }
+            }
+            // White is paper in full COLOR mode. 12-SHADE deliberately keeps
+            // its lightest grayscale pen, matching the existing VYROX mode.
+            if (!shadeMode && assigned == 1) continue
+            assignments[i] = assigned
+        }
+
+        val strokes = ArrayList<VyroxStroke>(minOf(pixels.size / 3, MAX_STROKES))
+        val sx = bitmap.width.toFloat() / width
+        val sy = bitmap.height.toFloat() / height
+
+        // Source engine's dense horizontal + vertical scanline passes. Both
+        // directions are retained to avoid uncovered gaps inside colour areas.
+        for (slot in 0 until paletteCount) {
+            val color = palette[slot]
+            for (y in 0 until height) {
+                var x = 0
+                while (x < width) {
+                    if (assignments[y * width + x] != slot) {
+                        x++
+                        continue
+                    }
+                    val start = x
+                    x++
+                    while (x < width && assignments[y * width + x] == slot) x++
+                    addLine(strokes, start * sx, y * sy, (x - 1) * sx, y * sy, color, bitmap.width, bitmap.height)
+                }
+            }
+            for (x in 0 until width) {
+                var y = 0
+                while (y < height) {
+                    if (assignments[y * width + x] != slot) {
+                        y++
+                        continue
+                    }
+                    val start = y
+                    y++
+                    while (y < height && assignments[y * width + x] == slot) y++
+                    addLine(strokes, x * sx, start * sy, x * sx, (y - 1) * sy, color, bitmap.width, bitmap.height)
+                }
+            }
+        }
+
+        SourceStrokeTravelOptimizer.optimizeConsecutiveColors(strokes)
+        return VyroxStrokePlan(bitmap.width, bitmap.height, strokes)
+    }
+
+    private fun addLine(
+        strokes: MutableList<VyroxStroke>,
+        x1: Float,
+        y1: Float,
+        x2: Float,
+        y2: Float,
+        color: Int,
+        canvasWidth: Int,
+        canvasHeight: Int
+    ) {
+        if (strokes.size >= MAX_STROKES) {
+            throw IllegalStateException("Drawing exceeds the safe stroke limit; reduce image detail")
+        }
+        strokes += VyroxStroke(
+            x1 = (x1 / canvasWidth.toFloat()).coerceIn(0f, 1f),
+            y = (y1 / canvasHeight.toFloat()).coerceIn(0f, 1f),
+            x2 = (x2 / canvasWidth.toFloat()).coerceIn(0f, 1f),
+            y2 = (y2 / canvasHeight.toFloat()).coerceIn(0f, 1f),
+            color = color
+        )
+    }
+
+    private fun addFullToneRuns(
+        luminance: IntArray,
+        width: Int,
+        height: Int,
+        scaleX: Float,
+        scaleY: Float,
+        canvasWidth: Int,
+        canvasHeight: Int,
+        strokes: MutableList<VyroxStroke>,
+        threshold: Int
+    ) {
+        for (y in 0 until height) {
+            var start = -1
+            for (x in 0..width) {
+                val dark = x < width && luminance[y * width + x] <= threshold
+                if (dark && start < 0) start = x
+                if ((!dark || x == width) && start >= 0) {
+                    val end = x - 1
+                    val x1 = start * scaleX
+                    val x2 = end * scaleX
+                    val py = y * scaleY
+                    if (strokes.size >= MAX_STROKES) {
+                        throw IllegalStateException("Drawing exceeds the safe stroke limit; reduce image detail")
+                    }
+                    strokes += VyroxStroke(
+                        x1 = (x1 / canvasWidth.toFloat()).coerceIn(0f, 1f),
+                        y = (py / canvasHeight.toFloat()).coerceIn(0f, 1f),
+                        x2 = (x2 / canvasWidth.toFloat()).coerceIn(0f, 1f),
+                        y2 = (py / canvasHeight.toFloat()).coerceIn(0f, 1f),
+                        color = Color.BLACK
+                    )
+                    start = -1
+                }
+            }
+        }
+    }
+
+    private fun sobelMask(
+        luminance: IntArray,
+        width: Int,
+        height: Int,
+        sensitivity: Int,
+        thickness: Int
+    ): BooleanArray {
+        val edge = BooleanArray(luminance.size)
+        val threshold = ((101 - sensitivity.coerceIn(1, 100)) * 2.5f).toInt().coerceIn(15, 230)
+        for (y in 1 until height - 1) {
+            val row = y * width
+            val above = row - width
+            val below = row + width
+            for (x in 1 until width - 1) {
+                val gx = (luminance[above + x + 1] - luminance[above + x - 1]) +
+                    2 * (luminance[row + x + 1] - luminance[row + x - 1]) +
+                    (luminance[below + x + 1] - luminance[below + x - 1])
+                val gy = (luminance[below + x - 1] - luminance[above + x - 1]) +
+                    2 * (luminance[below + x] - luminance[above + x]) +
+                    (luminance[below + x + 1] - luminance[above + x + 1])
+                if (sqrt((gx * gx + gy * gy).toDouble()) >= threshold) edge[row + x] = true
+            }
+        }
+        if (thickness <= 1) return edge
+        val dilated = BooleanArray(edge.size)
+        val radius = (thickness - 1).coerceAtMost(2)
+        for (y in 0 until height) for (x in 0 until width) {
+            if (!edge[y * width + x]) continue
+            for (dy in -radius..radius) for (dx in -radius..radius) {
+                val nx = x + dx
+                val ny = y + dy
+                if (nx in 0 until width && ny in 0 until height) dilated[ny * width + nx] = true
+            }
+        }
+        return dilated
+    }
+
+    private fun traceEdgeMask(
+        edgeMask: BooleanArray,
+        width: Int,
+        height: Int,
+        scaleX: Float,
+        scaleY: Float,
+        canvasWidth: Int,
+        canvasHeight: Int
+    ): MutableList<VyroxStroke> {
+        val visited = BooleanArray(edgeMask.size)
+        val neighbors = IntArray(8)
+        val output = ArrayList<VyroxStroke>()
+
+        fun collect(index: Int): Int {
+            val x = index % width
+            val y = index / width
+            var count = 0
+            for (dy in -1..1) for (dx in -1..1) {
+                if (dx == 0 && dy == 0) continue
+                val nx = x + dx
+                val ny = y + dy
+                if (nx !in 0 until width || ny !in 0 until height) continue
+                val next = ny * width + nx
+                if (!edgeMask[next]) continue
+                if (dx != 0 && dy != 0 &&
+                    (edgeMask[y * width + nx] || edgeMask[ny * width + x])) continue
+                neighbors[count++] = next
+            }
+            return count
+        }
+
+        fun nextPoint(current: Int, previous: Int, start: Int): Int {
+            val count = collect(current)
+            val x = current % width
+            val y = current / width
+            val vx = x - previous % width
+            val vy = y - previous / width
+            val vLength = hypot(vx.toDouble(), vy.toDouble()).toFloat().coerceAtLeast(1f)
+            var best = -1
+            var bestScore = Float.NEGATIVE_INFINITY
+            for (i in 0 until count) {
+                val candidate = neighbors[i]
+                if (candidate == previous || (visited[candidate] && candidate != start)) continue
+                val dx = candidate % width - x
+                val dy = candidate / width - y
+                val length = hypot(dx.toDouble(), dy.toDouble()).toFloat()
+                val score = (vx * dx + vy * dy) / (vLength * length)
+                if (score > bestScore) {
+                    bestScore = score
+                    best = candidate
+                }
+            }
+            return best
+        }
+
+        fun point(index: Int): Pair<Float, Float> =
+            Pair((index % width) * scaleX, (index / width) * scaleY)
+
+        fun emit(raw: MutableList<Pair<Float, Float>>) {
+            if (raw.isEmpty()) return
+            val simplified = ArrayList<Pair<Float, Float>>(raw.size)
+            simplified += raw.first()
+            var lastKept = 0
+            for (i in 1 until raw.lastIndex) {
+                val a = raw[lastKept]
+                val b = raw[i]
+                val c = raw[i + 1]
+                val abx = b.first - a.first
+                val aby = b.second - a.second
+                val bcx = c.first - b.first
+                val bcy = c.second - b.second
+                val cross = abx * bcy - aby * bcx
+                val dot = abx * bcx + aby * bcy
+                if (kotlin.math.abs(cross) >= 1e-4f || dot <= 0f) {
+                    simplified += b
+                    lastKept = i
+                }
+            }
+            simplified += raw.last()
+
+            val smoothed = if (simplified.size in 4..512) {
+                val curve = ArrayList<Pair<Float, Float>>(simplified.size * 2)
+                curve += simplified.first()
+                for (i in 0 until simplified.lastIndex) {
+                    val a = simplified[i]
+                    val b = simplified[i + 1]
+                    curve += Pair(0.75f * a.first + 0.25f * b.first, 0.75f * a.second + 0.25f * b.second)
+                    curve += Pair(0.25f * a.first + 0.75f * b.first, 0.25f * a.second + 0.75f * b.second)
+                }
+                curve += simplified.last()
+                curve
+            } else simplified
+
+            var length = 0f
+            for (i in 0 until smoothed.lastIndex) {
+                length += hypot(
+                    (smoothed[i + 1].first - smoothed[i].first).toDouble(),
+                    (smoothed[i + 1].second - smoothed[i].second).toDouble()
+                ).toFloat()
+            }
+            if (length < 2.5f && smoothed.size > 1) return
+            val coords = FloatArray(smoothed.size * 2)
+            smoothed.forEachIndexed { index, p ->
+                coords[index * 2] = (p.first / canvasWidth.toFloat()).coerceIn(0f, 1f)
+                coords[index * 2 + 1] = (p.second / canvasHeight.toFloat()).coerceIn(0f, 1f)
+            }
+            val first = smoothed.first()
+            val last = smoothed.last()
+            output += VyroxStroke(
+                x1 = (first.first / canvasWidth.toFloat()).coerceIn(0f, 1f),
+                y = (first.second / canvasHeight.toFloat()).coerceIn(0f, 1f),
+                x2 = (last.first / canvasWidth.toFloat()).coerceIn(0f, 1f),
+                y2 = (last.second / canvasHeight.toFloat()).coerceIn(0f, 1f),
+                color = Color.BLACK,
+                pathPoints = coords
+            )
+        }
+
+        fun trace(start: Int, first: Int) {
+            val raw = mutableListOf(point(start))
+            visited[start] = true
+            var previous = start
+            var current = first
+            var steps = 0
+            while (steps++ < edgeMask.size && current != start && !visited[current]) {
+                visited[current] = true
+                raw += point(current)
+                if (collect(current) != 2) break
+                val next = nextPoint(current, previous, start)
+                if (next < 0) break
+                previous = current
+                current = next
+            }
+            if (current == start && raw.size > 2) raw += point(start)
+            emit(raw)
+        }
+
+        for (index in edgeMask.indices) {
+            if (!edgeMask[index] || collect(index) == 2) continue
+            val count = collect(index)
+            val candidates = IntArray(count) { neighbors[it] }
+            for (candidate in candidates) if (!visited[candidate]) trace(index, candidate)
+            if (count == 0) visited[index] = true
+        }
+        for (index in edgeMask.indices) {
+            if (!edgeMask[index] || visited[index]) continue
+            val count = collect(index)
+            if (count == 0) visited[index] = true
+            else trace(index, neighbors[0])
+        }
+        return output
+    }
+
+    private fun luminance(color: Int): Int =
+        (299 * Color.red(color) + 587 * Color.green(color) + 114 * Color.blue(color)) / 1000
+}
