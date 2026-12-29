@@ -97,9 +97,45 @@ internal object SourceDrawingEngine {
                 var bestIndex = 0
                 var bestDistance = Int.MAX_VALUE
                 for (slot in 0 until paletteCount) {
+                    val distance = kotlin.math.abs(luminance(palette[slot]) - lum)
+                    if (distance < bestDistance) {
+                        bestDistance = distance
+                        bestIndex = slot
+                    }
+                }
+                bestIndex
+            } else {
+                val exact = exactIndex[pixel] ?: exactIndex[pixel or (0xFF shl 24)]
+                exact ?: run {
+                    val nearest = ColorPalette.nearestColor(pixel)
+                    exactIndex[nearest] ?: exactIndex[nearest or (0xFF shl 24)] ?: -1
+                }
+            }
+            // White is paper in full COLOR mode. 12-SHADE deliberately keeps
+            // its lightest grayscale pen, matching the existing VYROX mode.
+            if (!shadeMode && assigned == 1) continue
+            assignments[i] = assigned
+        }
+
+        val strokes = ArrayList<VyroxStroke>(minOf(pixels.size / 3, MAX_STROKES))
+        val sx = bitmap.width.toFloat() / width
+        val sy = bitmap.height.toFloat() / height
+
+        // Keep the fast two-pass order: finish all horizontal rows for a
+        // colour, then run its vertical coverage pass at the end of that colour.
+        val edgeInset = 0.025f
+        val safeX: (Float) -> Float = { px ->
+            edgeInset * bitmap.width + px * (1f - 2f * edgeInset)
+        }
+        val safeY: (Float) -> Float = { py ->
+            edgeInset * bitmap.height + py * (1f - 2f * edgeInset)
+        }
+        val maxSegmentPixels = 12
+
+        for (slot in 0 until paletteCount) {
             val color = palette[slot]
 
-            // Complete the full horizontal scan for this colour first.
+            // Horizontal pass first, uninterrupted by vertical work.
             for (y in 0 until height) {
                 var x = 0
                 while (x < width) {
@@ -126,9 +162,7 @@ internal object SourceDrawingEngine {
                 }
             }
 
-            // Only after all horizontal rows for this colour are complete,
-            // perform its vertical coverage pass. Keep the same colour mask,
-            // safe frame and short segments to protect accuracy at the edges.
+            // Vertical pass is deliberately last for this colour.
             for (x in 0 until width) {
                 var y = 0
                 while (y < height) {
