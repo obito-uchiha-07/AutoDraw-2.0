@@ -597,22 +597,22 @@ private fun SpeedExecutionControls() {
     val lastBatchDuration = VyroxDrawingSession.lastBatchDurationMs
     val lastFailure = VyroxDrawingSession.lastSpeedFailure
     Column(verticalArrangement = Arrangement.spacedBy(7.dp)) {
-        Text("START POINT · ULTRA · 100% · 60 BATCHES/SEC", color = Neon, fontSize = 10.sp, fontWeight = FontWeight.Bold)
+        Text("BATCH TARGET · 0–1000 BATCHES/SEC", color = Neon, fontSize = 10.sp, fontWeight = FontWeight.Bold)
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
             Text("MASTER SPEED / OVERDRIVE", color = Muted, fontSize = 9.sp, fontWeight = FontWeight.Bold)
-            Text(if (level == 0) "BASELINE" else "+$level%", color = Neon, fontSize = 10.sp, fontWeight = FontWeight.Bold)
+            Text("$targetRate BATCHES/SEC", color = Neon, fontSize = 10.sp, fontWeight = FontWeight.Bold)
         }
         Slider(
             value = level.toFloat(),
-            onValueChange = { VyroxDrawingSession.updateMasterSpeed(it.toInt().coerceIn(0, 100)) },
-            valueRange = 0f..100f,
-            steps = 99
+            onValueChange = { VyroxDrawingSession.updateMasterSpeed(it.toInt().coerceIn(0, 1000)) },
+            valueRange = 0f..1000f,
+            steps = 999
         )
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-            Text("ULTRA BASELINE", color = Muted, fontSize = 8.sp)
-            Text("MAX EXPERIMENT", color = Neon, fontSize = 8.sp)
+            Text("0 BATCH/SEC", color = Muted, fontSize = 8.sp)
+            Text("1000 BATCH/SEC", color = Neon, fontSize = 8.sp)
         }
-        Text("ULTRA 100% · TARGET $targetRate BATCHES/SEC · ${VyroxDrawingSession.overdriveScaleLabel()}", color = Neon, fontSize = 10.sp, fontWeight = FontWeight.Bold)
+        Text("TARGET $targetRate BATCHES/SEC · ${VyroxDrawingSession.overdriveScaleLabel()}", color = Neon, fontSize = 10.sp, fontWeight = FontWeight.Bold)
         Divider(color = Muted.copy(alpha = .25f))
         Text("LIVE TEST DIAGNOSTICS", color = Muted, fontSize = 9.sp, fontWeight = FontWeight.Bold)
         Text("MEASURED RATE: ${if (measuredRate > 0f) "%.1f".format(measuredRate) else "WAITING"} BATCHES/SEC", color = Neon, fontSize = 10.sp)
