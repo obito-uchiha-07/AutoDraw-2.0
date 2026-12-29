@@ -302,12 +302,11 @@ object VyroxStrokePlanner {
             }
         }
 
-        // Adaptive-size scan blocks: broad, uniform areas use a slightly larger
-        // segment to reduce dispatch overhead, while short colour runs and
-        // narrow features naturally remain short. Every drawable pixel is
-        // still emitted, including the final partial segment; no tail is lost.
-        // Keep the cap modest so long strokes cannot sweep across fine edges.
-        val maxSegmentPixels = 14
+        // Adaptive-size scan blocks: extend same-direction runs to 32 pixels to reduce
+        // gesture dispatches and drawing time. Segments still stop at every
+        // non-drawable pixel, orientation boundary, and colour change. Every
+        // drawable pixel is emitted, including the final partial segment; no tail is lost.
+        val maxSegmentPixels = 32
         // Alternate complete scan lines: horizontal row, then vertical column.
         // Every drawable pixel remains owned by exactly one orientation.
         for (line in 0 until maxOf(height, width)) {
