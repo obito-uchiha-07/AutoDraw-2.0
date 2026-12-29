@@ -78,7 +78,7 @@ object VyroxDrawingSession {
         speedPercent = 100
         // Slider 0 is the former tested ULTRA ceiling; 100 explores up to 2x.
         // This is a requested ceiling; Android gesture completion still gates dispatch.
-        batchesPerSecond = 30 + (masterSpeedLevel * 30 / 100)
+        batchesPerSecond = 60 + (masterSpeedLevel * 60 / 100)
     }
 
     internal fun overdriveScale(): Float =
@@ -125,7 +125,7 @@ object VyroxDrawingSession {
     }
 
     fun updateSpeedPercent(value: Int) { speedPercent = value.coerceIn(1, 100) }
-    fun updateBatchesPerSecond(value: Int) { batchesPerSecond = value.coerceIn(1, 60) }
+    fun updateBatchesPerSecond(value: Int) { batchesPerSecond = value.coerceIn(1, 120) }
 
     /**
      * Execution-only timing: preserves the existing plan, coordinates, stroke order
@@ -141,7 +141,7 @@ object VyroxDrawingSession {
         // One master slider starts at the tested ULTRA/100% baseline.
         // Moving right shortens contact time gradually for controlled stress testing.
         val modeScale = if (speedMode == "ULTRA") 0.95f else 1.30f
-        val minimumDuration = (24L - (masterSpeedLevel * 16L / 100L)).coerceIn(8L, 24L)
+        val minimumDuration = (24L - (masterSpeedLevel * 6L / 100L)).coerceIn(18L, 24L)
         return (baseDuration * modeScale * 0.90f * overdriveScale())
             .toLong().coerceIn(minimumDuration, 2500L)
     }
@@ -805,7 +805,7 @@ class VyroxAccessibilityService : AccessibilityService() {
                 }
                 // Selected batch starts/second is an upper target, not a forced rate:
                 // Android completion always gates the next dispatch.
-                val minimumBatchIntervalMs = 1000L / VyroxDrawingSession.batchesPerSecond.coerceIn(1, 60)
+                val minimumBatchIntervalMs = 1000L / VyroxDrawingSession.batchesPerSecond.coerceIn(1, 120)
                 val elapsedSinceDispatch = SystemClock.elapsedRealtime() - batchDispatchStartedAt
                 val remainingPacingDelay = (minimumBatchIntervalMs - elapsedSinceDispatch).coerceAtLeast(0L)
                 if (remainingPacingDelay > 0L) {

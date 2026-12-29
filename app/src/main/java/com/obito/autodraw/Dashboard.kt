@@ -597,7 +597,7 @@ private fun SpeedExecutionControls() {
     val lastBatchDuration = VyroxDrawingSession.lastBatchDurationMs
     val lastFailure = VyroxDrawingSession.lastSpeedFailure
     Column(verticalArrangement = Arrangement.spacedBy(7.dp)) {
-        Text("START POINT · ULTRA · 100% · 30 BATCHES/SEC", color = Neon, fontSize = 10.sp, fontWeight = FontWeight.Bold)
+        Text("START POINT · ULTRA · 100% · 60 BATCHES/SEC", color = Neon, fontSize = 10.sp, fontWeight = FontWeight.Bold)
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
             Text("MASTER SPEED / OVERDRIVE", color = Muted, fontSize = 9.sp, fontWeight = FontWeight.Bold)
             Text(if (level == 0) "BASELINE" else "+$level%", color = Neon, fontSize = 10.sp, fontWeight = FontWeight.Bold)
