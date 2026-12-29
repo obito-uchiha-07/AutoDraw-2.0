@@ -73,16 +73,16 @@ object VyroxDrawingSession {
     private var lastBatchStartAtMs = 0L
 
     fun updateMasterSpeed(value: Int) {
-        masterSpeedLevel = value.coerceIn(0, 100)
+        masterSpeedLevel = value.coerceIn(0, 1000)
         speedMode = "ULTRA"
         speedPercent = 100
-        // Slider 0 is the former tested ULTRA ceiling; 100 explores up to 2x.
-        // This is a requested ceiling; Android gesture completion still gates dispatch.
-        batchesPerSecond = 60 + (masterSpeedLevel * 60 / 100)
+        // Slider selects a requested batch-start ceiling from 1 to 1000/sec.
+        // Android gesture completion still gates every next batch; this is not a guaranteed throughput.
+        batchesPerSecond = masterSpeedLevel.coerceAtLeast(1)
     }
 
     internal fun overdriveScale(): Float =
-        (1f - (masterSpeedLevel / 100f) * 0.55f).coerceIn(0.45f, 1f)
+        (1f - (masterSpeedLevel / 1000f) * 0.55f).coerceIn(0.45f, 1f)
 
     fun overdriveScaleLabel(): String = "CONTACT SCALE " + (overdriveScale() * 100).toInt() + "%"
 
@@ -103,7 +103,7 @@ object VyroxDrawingSession {
 
     fun speedTestReport(): String = buildString {
         appendLine("VYROX MASTER SPEED TEST")
-        appendLine("Slider: $masterSpeedLevel/100")
+        appendLine("Slider: $masterSpeedLevel/1000")
         appendLine("Mode: ULTRA")
         appendLine("Speed: 100%")
         appendLine("Requested batch target: $batchesPerSecond/sec")
@@ -125,7 +125,7 @@ object VyroxDrawingSession {
     }
 
     fun updateSpeedPercent(value: Int) { speedPercent = value.coerceIn(1, 100) }
-    fun updateBatchesPerSecond(value: Int) { batchesPerSecond = value.coerceIn(1, 120) }
+    fun updateBatchesPerSecond(value: Int) { batchesPerSecond = value.coerceIn(1, 1000) }
 
     /**
      * Execution-only timing: preserves the existing plan, coordinates, stroke order
@@ -141,7 +141,7 @@ object VyroxDrawingSession {
         // One master slider starts at the tested ULTRA/100% baseline.
         // Moving right shortens contact time gradually for controlled stress testing.
         val modeScale = if (speedMode == "ULTRA") 0.95f else 1.30f
-        val minimumDuration = (24L - (masterSpeedLevel * 6L / 100L)).coerceIn(18L, 24L)
+        val minimumDuration = (24L - (masterSpeedLevel * 6L / 1000L)).coerceIn(18L, 24L)
         return (baseDuration * modeScale * 0.90f * overdriveScale())
             .toLong().coerceIn(minimumDuration, 2500L)
     }
@@ -691,7 +691,7 @@ class VyroxAccessibilityService : AccessibilityService() {
         // Android completion still gates every next batch, so this is a maximum
         // pacing target, never a forced rate. Stroke order/checkpoints stay intact.
         val batchDispatchStartedAt = SystemClock.elapsedRealtime()
-        val interStrokeGap = (4L - (VyroxDrawingSession.masterSpeedLevel * 3L / 100L)).coerceIn(1L, 4L)
+        val interStrokeGap = (4L - (VyroxDrawingSession.masterSpeedLevel * 3L / 1000L)).coerceIn(1L, 4L)
         // Primitive array avoids the temporary List/boxed Float allocations per batch.
         val batchPathLengths = FloatArray(batchSize) { index ->
             val item = plan.strokes[VyroxDrawingSession.completed + index]
@@ -805,7 +805,7 @@ class VyroxAccessibilityService : AccessibilityService() {
                 }
                 // Selected batch starts/second is an upper target, not a forced rate:
                 // Android completion always gates the next dispatch.
-                val minimumBatchIntervalMs = 1000L / VyroxDrawingSession.batchesPerSecond.coerceIn(1, 120)
+                val minimumBatchIntervalMs = 1000L / VyroxDrawingSession.batchesPerSecond.coerceIn(1, 1000)
                 val elapsedSinceDispatch = SystemClock.elapsedRealtime() - batchDispatchStartedAt
                 val remainingPacingDelay = (minimumBatchIntervalMs - elapsedSinceDispatch).coerceAtLeast(0L)
                 if (remainingPacingDelay > 0L) {
