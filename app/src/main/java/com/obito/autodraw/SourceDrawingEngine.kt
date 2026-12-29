@@ -97,70 +97,9 @@ internal object SourceDrawingEngine {
                 var bestIndex = 0
                 var bestDistance = Int.MAX_VALUE
                 for (slot in 0 until paletteCount) {
-                    val distance = kotlin.math.abs(luminance(palette[slot]) - lum)
-                    if (distance < bestDistance) {
-                        bestDistance = distance
-                        bestIndex = slot
-                    }
-                }
-                bestIndex
-            } else {
-                val exact = exactIndex[pixel] ?: exactIndex[pixel or (0xFF shl 24)]
-                exact ?: run {
-                    val nearest = ColorPalette.nearestColor(pixel)
-                    exactIndex[nearest] ?: exactIndex[nearest or (0xFF shl 24)] ?: -1
-                }
-            }
-            // White is paper in full COLOR mode. 12-SHADE deliberately keeps
-            // its lightest grayscale pen, matching the existing VYROX mode.
-            if (!shadeMode && assigned == 1) continue
-            assignments[i] = assigned
-        }
-
-        val strokes = ArrayList<VyroxStroke>(minOf(pixels.size / 3, MAX_STROKES))
-        val sx = bitmap.width.toFloat() / width
-        val sy = bitmap.height.toFloat() / height
-
-        // Interleave both scan directions while each colour is active.
-        // Long runs are split into short, overlapping-safe pixel-centre segments
-        // to reduce momentum/brush spill at the target app's canvas boundary.
-        // A small inner safety frame compensates for the target app's brush
-        // diameter and frame-to-canvas calibration tolerance.
-        val edgeInset = 0.025f
-        val safeX: (Float) -> Float = { px ->
-            edgeInset * bitmap.width + px * (1f - 2f * edgeInset)
-        }
-        val safeY: (Float) -> Float = { py ->
-            edgeInset * bitmap.height + py * (1f - 2f * edgeInset)
-        }
-        val maxSegmentPixels = 12
-
-        for (slot in 0 until paletteCount) {
             val color = palette[slot]
-            // Queue each vertical run on the row where that run begins.
-            // The row's horizontal strokes are emitted first, then its vertical
-            // starts, so vertical work is interleaved throughout the drawing
-            // rather than being postponed until a colour-wide final sweep.
-            val verticalStarts = Array(height) { ArrayList<IntArray>() }
-            for (x in 0 until width) {
-                var y = 0
-                while (y < height) {
-                    if (assignments[y * width + x] != slot) {
-                        y++
-                        continue
-                    }
-                    val startY = y
-                    y++
-                    while (y < height && assignments[y * width + x] == slot) y++
-                    var segmentStart = startY
-                    while (segmentStart < y) {
-                        val segmentEnd = minOf(y, segmentStart + maxSegmentPixels)
-                        verticalStarts[segmentStart].add(intArrayOf(x, segmentStart, segmentEnd))
-                        segmentStart = segmentEnd
-                    }
-                }
-            }
 
+            // Complete the full horizontal scan for this colour first.
             for (y in 0 until height) {
                 var x = 0
                 while (x < width) {
@@ -185,14 +124,25 @@ internal object SourceDrawingEngine {
                         segmentStart = segmentEnd
                     }
                 }
+            }
 
-                // Vertical strokes begin between horizontal scan rows, using
-                // the same colour mask and safe inner boundary.
-                for (run in verticalStarts[y]) {
-                    val vx = (run[0] + 0.5f) * sx
-                    var segmentStart = run[1]
-                    while (segmentStart < run[2]) {
-                        val segmentEnd = minOf(run[2], segmentStart + maxSegmentPixels)
+            // Only after all horizontal rows for this colour are complete,
+            // perform its vertical coverage pass. Keep the same colour mask,
+            // safe frame and short segments to protect accuracy at the edges.
+            for (x in 0 until width) {
+                var y = 0
+                while (y < height) {
+                    if (assignments[y * width + x] != slot) {
+                        y++
+                        continue
+                    }
+                    val runStart = y
+                    y++
+                    while (y < height && assignments[y * width + x] == slot) y++
+                    var segmentStart = runStart
+                    while (segmentStart < y) {
+                        val segmentEnd = minOf(y, segmentStart + maxSegmentPixels)
+                        val vx = (x + 0.5f) * sx
                         addLine(
                             strokes,
                             safeX(vx),
