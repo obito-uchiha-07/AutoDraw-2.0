@@ -308,82 +308,46 @@ object VyroxStrokePlanner {
         // still emitted, including the final partial segment; no tail is lost.
         // Keep the cap modest so long strokes cannot sweep across fine edges.
         val maxSegmentPixels = 14
-        for (y in 0 until height) {
-            var x = 0
-            while (x < width) {
-                val index = y * width + x
-                if (!isDrawable(pixels[index], x, y) ||
-                    verticalSpan[index] > horizontalSpan[index]
-                ) {
+        // Alternate complete scan lines: horizontal row, then vertical column.
+        // Every drawable pixel remains owned by exactly one orientation.
+        for (line in 0 until maxOf(height, width)) {
+            if (line < height) {
+                val y = line
+                var x = 0
+                while (x < width) {
+                    val index = y * width + x
+                    if (!isDrawable(pixels[index], x, y) || verticalSpan[index] > horizontalSpan[index]) { x++; continue }
+                    val runColor = routeColor(pixels[index])
+                    val startX = x
                     x++
-                    continue
+                    while (x < width && x - startX < maxSegmentPixels) {
+                        val nextIndex = y * width + x
+                        if (!isDrawable(pixels[nextIndex], x, y) || verticalSpan[nextIndex] > horizontalSpan[nextIndex] || routeColor(pixels[nextIndex]) != runColor) break
+                        x++
+                    }
+                    if (strokes.size >= MAX_STROKES) throw IllegalStateException("Image creates more than $MAX_STROKES pen paths; reduce detail")
+                    strokes.add(VyroxStroke(x1=(startX+0.5f)/width, y=(y+0.5f)/height, x2=(x-0.5f)/width, y2=(y+0.5f)/height, color=runColor))
                 }
-                val runColor = routeColor(pixels[index])
-                val startX = x
-                x++
-                while (x < width && x - startX < maxSegmentPixels) {
-                    val nextIndex = y * width + x
-                    if (!isDrawable(pixels[nextIndex], x, y) ||
-                        verticalSpan[nextIndex] > horizontalSpan[nextIndex] ||
-                        routeColor(pixels[nextIndex]) != runColor
-                    ) break
-                    x++
+            }
+            if (line < width) {
+                val x = line
+                var y = 0
+                while (y < height) {
+                    val index = y * width + x
+                    if (!isDrawable(pixels[index], x, y) || horizontalSpan[index] >= verticalSpan[index]) { y++; continue }
+                    val runColor = routeColor(pixels[index])
+                    val startY = y
+                    y++
+                    while (y < height && y - startY < maxSegmentPixels) {
+                        val nextIndex = y * width + x
+                        if (!isDrawable(pixels[nextIndex], x, y) || horizontalSpan[nextIndex] >= verticalSpan[nextIndex] || routeColor(pixels[nextIndex]) != runColor) break
+                        y++
+                    }
+                    if (strokes.size >= MAX_STROKES) throw IllegalStateException("Image creates more than $MAX_STROKES pen paths; reduce detail")
+                    strokes.add(VyroxStroke(x1=(x+0.5f)/width, y=(startY+0.5f)/height, x2=(x+0.5f)/width, y2=(y-0.5f)/height, color=runColor))
                 }
-                if (strokes.size >= MAX_STROKES) {
-                    throw IllegalStateException("Image creates more than $MAX_STROKES pen paths; reduce detail")
-                }
-                strokes.add(
-                    VyroxStroke(
-                        x1 = (startX + 0.5f) / width,
-                        y = (y + 0.5f) / height,
-                        x2 = (x - 0.5f) / width,
-                        y2 = (y + 0.5f) / height,
-                        color = runColor
-                    )
-                )
             }
         }
-
-        // Complementary vertical segments own the pixels whose vertical
-        // drawable span is stronger. The same short cap is deliberately used
-        // here because long vertical drags were the most visible source of
-        // border spill in the target drawing surface.
-        for (x in 0 until width) {
-            var y = 0
-            while (y < height) {
-                val index = y * width + x
-                if (!isDrawable(pixels[index], x, y) ||
-                    horizontalSpan[index] >= verticalSpan[index]
-                ) {
-                    y++
-                    continue
-                }
-                val runColor = routeColor(pixels[index])
-                val startY = y
-                y++
-                while (y < height && y - startY < maxSegmentPixels) {
-                    val nextIndex = y * width + x
-                    if (!isDrawable(pixels[nextIndex], x, y) ||
-                        horizontalSpan[nextIndex] >= verticalSpan[nextIndex] ||
-                        routeColor(pixels[nextIndex]) != runColor
-                    ) break
-                    y++
-                }
-                if (strokes.size >= MAX_STROKES) {
-                    throw IllegalStateException("Image creates more than $MAX_STROKES pen paths; reduce detail")
-                }
-                strokes.add(
-                    VyroxStroke(
-                        x1 = (x + 0.5f) / width,
-                        y = (startY + 0.5f) / height,
-                        x2 = (x + 0.5f) / width,
-                        y2 = (y - 0.5f) / height,
-                        color = runColor
-                    )
-                )
-            }
-        }
-
         // Do not add a third diagonal pass: each drawable pixel is already
         // assigned to exactly one horizontal or vertical route above. A
         // duplicate hatch pass would overdraw contours and create stray marks.
@@ -400,23 +364,7 @@ object VyroxStrokePlanner {
             value = value xor ((bx.toLong() shl 32) or by.toLong())
             return value and 0x7fffffffffffffffL
         }
-        if (colorMode || twelveShadeMode) {
-            val paletteOrder = (0 until ColorPalette.SLOT_COUNT).associate { index ->
-                (ColorPalette.swatchAt(index) ?: 0) to index
-            }
-            strokes.sortWith(compareBy<VyroxStroke> { paletteOrder[it.color] ?: Int.MAX_VALUE }
-                .thenBy { blockKey(it) })
-            // Keep all manual palette changes in their original palette order.
-            // Only optimize pen-up travel inside a consecutive same-colour group.
-            SourceStrokeTravelOptimizer.optimizeConsecutiveColors(strokes)
-        } else {
-            strokes.sortWith(compareBy<VyroxStroke> { blockKey(it) }
-                .thenBy { (it.y * height).toInt() % microBlock }
-                .thenBy { (it.x1 * width).toInt() % microBlock })
-            // Source engine's nearest-neighbour / spatial snake ordering reduces
-            // blank-canvas travel without changing or dropping a single stroke.
-            SourceStrokeTravelOptimizer.optimizeInPlace(strokes)
-        }
+        // Keep the alternating horizontal/vertical route order; sorting would undo it.
 
         return VyroxStrokePlan(width, height, strokes)
     }

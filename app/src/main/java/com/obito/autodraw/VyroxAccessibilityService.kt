@@ -76,7 +76,9 @@ object VyroxDrawingSession {
         masterSpeedLevel = value.coerceIn(0, 100)
         speedMode = "ULTRA"
         speedPercent = 100
-        batchesPerSecond = 10 + (masterSpeedLevel * 20 / 100)
+        // Slider 0 is the former tested ULTRA ceiling; 100 explores up to 2x.
+        // This is a requested ceiling; Android gesture completion still gates dispatch.
+        batchesPerSecond = 30 + (masterSpeedLevel * 30 / 100)
     }
 
     internal fun overdriveScale(): Float =
@@ -123,7 +125,7 @@ object VyroxDrawingSession {
     }
 
     fun updateSpeedPercent(value: Int) { speedPercent = value.coerceIn(1, 100) }
-    fun updateBatchesPerSecond(value: Int) { batchesPerSecond = value.coerceIn(1, 30) }
+    fun updateBatchesPerSecond(value: Int) { batchesPerSecond = value.coerceIn(1, 60) }
 
     /**
      * Execution-only timing: preserves the existing plan, coordinates, stroke order
@@ -803,7 +805,7 @@ class VyroxAccessibilityService : AccessibilityService() {
                 }
                 // Selected batch starts/second is an upper target, not a forced rate:
                 // Android completion always gates the next dispatch.
-                val minimumBatchIntervalMs = 1000L / VyroxDrawingSession.batchesPerSecond.coerceIn(1, 30)
+                val minimumBatchIntervalMs = 1000L / VyroxDrawingSession.batchesPerSecond.coerceIn(1, 60)
                 val elapsedSinceDispatch = SystemClock.elapsedRealtime() - batchDispatchStartedAt
                 val remainingPacingDelay = (minimumBatchIntervalMs - elapsedSinceDispatch).coerceAtLeast(0L)
                 if (remainingPacingDelay > 0L) {
