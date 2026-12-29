@@ -687,7 +687,7 @@ class VyroxAccessibilityService : AccessibilityService() {
             VyroxDrawingSession.stop()
             return
         }
-        // User-selectable batch-start target from 1 to 10 per second.
+        // User-selectable batch-start target from 60 to 120 per second.
         // Android completion still gates every next batch, so this is a maximum
         // pacing target, never a forced rate. Stroke order/checkpoints stay intact.
         val batchDispatchStartedAt = SystemClock.elapsedRealtime()
