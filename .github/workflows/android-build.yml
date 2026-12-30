@@ -14,6 +14,7 @@ on:
   push:
     branches:
       - vyrox-practical-features
+      - vyrox-full-ui-redesign
 
 concurrency:
   group: vyrox-android-build-${{ github.ref }}

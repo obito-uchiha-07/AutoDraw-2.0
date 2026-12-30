@@ -56,7 +56,7 @@ class MainActivity : ComponentActivity() {
         super.onCreate(savedInstanceState)
         window.statusBarColor = android.graphics.Color.rgb(8, 11, 19)
         window.navigationBarColor = android.graphics.Color.rgb(8, 11, 19)
-        setContent { VyroxDashboard() }
+        setContent { VyroxAppShell() }
     }
 }
 
