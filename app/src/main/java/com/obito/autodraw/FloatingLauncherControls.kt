@@ -98,7 +98,7 @@ fun FloatingLauncherControls(modifier: Modifier = Modifier, compact: Boolean = f
         verticalArrangement = Arrangement.spacedBy(3.dp)
     ) {
         Text(
-            text = if (compact) "FLOATING" else if (enabled) "DRAW OVERLAY ON" else "ENABLE DRAW OVERLAY",
+            text = if (compact) (if (enabled) "FLOATING ON" else "FLOATING OFF") else if (enabled) "DRAW OVERLAY ON" else "ENABLE DRAW OVERLAY",
             color = if (enabled) neon else Color(0xFF9AA9BA),
             fontSize = if (compact) 8.sp else 8.sp,
             fontWeight = FontWeight.ExtraBold,
