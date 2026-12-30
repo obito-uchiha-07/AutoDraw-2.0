@@ -1376,11 +1376,11 @@ private fun ActionTile(
     title: String, subtitle: String, glyph: String, selected: Boolean, enabled: Boolean,
     modifier: Modifier = Modifier, onClick: () -> Unit
 ) {
-    val borderColor = if (selected) Cyan else Color(0xFF287BFF)
+    val borderColor = Neon
     Column(
         modifier.height(42.dp)
             .shadow(if (selected) 5.dp else 2.dp, RoundedCornerShape(11.dp), ambientColor = borderColor.copy(alpha = .22f), spotColor = Color.Black.copy(alpha = .3f))
-            .background(Brush.linearGradient(if (selected) listOf(Color(0xFF1B5875), Color(0xFF10283D)) else listOf(Color(0xFF1A3048), Color(0xFF101B2C))), RoundedCornerShape(11.dp))
+            .background(if (selected) Neon.copy(alpha = .10f) else MaterialTheme.colorScheme.surfaceVariant, RoundedCornerShape(11.dp))
             .border(1.dp, borderColor.copy(alpha = if (enabled) .95f else .35f), RoundedCornerShape(11.dp))
             .clickable(enabled = enabled, onClick = onClick)
             .padding(horizontal = 3.dp, vertical = 4.dp),
@@ -1388,21 +1388,12 @@ private fun ActionTile(
         verticalArrangement = Arrangement.spacedBy(2.dp)
     ) {
         Text(glyph, color = if (enabled) Color(0xFF43F3FF) else Muted, fontSize = 12.sp, fontWeight = FontWeight.Bold)
-        Text(title, color = if (enabled) Color(0xFFF5FAFF) else Muted, fontSize = 8.sp, fontWeight = FontWeight.Bold, maxLines = 1)
+        Text(title, color = if (enabled) MaterialTheme.colorScheme.onSurface else Muted, fontSize = 8.sp, fontWeight = FontWeight.Bold, maxLines = 1)
         Text(subtitle, color = if (selected) Cyan else Muted, fontSize = 7.sp, maxLines = 1)
     }
 }
-private fun uiAccent(label: String): Color {
-    val value = label.uppercase()
-    return when {
-        listOf("REMOVE", "CLEAR", "DELETE", "STOP", "EXIT").any { value.contains(it) } -> Color(0xFFFF4568)
-        listOf("SAVE", "PROJECT", "EXPORT", "DUPLICATE").any { value.contains(it) } -> Color(0xFFA855F7)
-        listOf("RESET", "RELOAD", "REPLACE").any { value.contains(it) } -> Color(0xFFFFB547)
-        listOf("NEXT", "PREVIOUS", "MOVE", "QUEUE").any { value.contains(it) } -> Color(0xFF287BFF)
-        listOf("IMAGE", "PHOTO", "SELECT", "ADD").any { value.contains(it) } -> Color(0xFF00CFFF)
-        else -> Color(0xFF20E3A2)
-    }
-}
+@Composable
+private fun uiAccent(label: String): Color = MaterialTheme.colorScheme.primary
 private fun uiGlyph(label: String): String {
     val value = label.uppercase()
     return when {
@@ -1433,7 +1424,7 @@ private fun uiGlyph(label: String): String {
 }
 @Composable
 private fun PanelCard(title: String, subtitle: String, content: @Composable ColumnScope.() -> Unit) {
-    val accent = uiAccent(title)
+    val accent = MaterialTheme.colorScheme.primary
     Column(Modifier.fillMaxWidth().shadow(9.dp, RoundedCornerShape(16.dp), ambientColor = VyroxDesign.AmbientCyan, spotColor = VyroxDesign.AmbientBlue)
         .background(VyroxDesign.GlassBrush, RoundedCornerShape(16.dp))
         .border(1.dp, accent.copy(alpha = .48f), RoundedCornerShape(16.dp)).padding(VyroxDesign.SPACE_2.dp),
@@ -1473,20 +1464,21 @@ private fun NeonButton(text: String, onClick: () -> Unit) {
 }
 @Composable
 private fun ModeChip(text: String, selected: Boolean, modifier: Modifier = Modifier, onClick: () -> Unit) {
-    val interaction = remember { MutableInteractionSource() }
-    val pressed by interaction.collectIsPressedAsState()
     val accent = uiAccent(text)
-    val chipScale by animateFloatAsState(if (pressed) .96f else 1f, tween(130), label = "chipPressScale")
-    val fill by animateColorAsState(if (selected || pressed) accent.copy(alpha = .16f) else MaterialTheme.colorScheme.surfaceVariant, tween(180), label = "chipFill")
-    Column(modifier.heightIn(min = 40.dp).graphicsLayer { scaleX = chipScale; scaleY = chipScale }
-        .shadow(if (selected || pressed) 6.dp else 0.dp, RoundedCornerShape(12.dp), ambientColor = accent, spotColor = accent)
-        .border(if (selected || pressed) 1.6.dp else 1.dp, accent.copy(alpha = if (selected || pressed) 1f else .42f), RoundedCornerShape(12.dp))
-        .background(fill, RoundedCornerShape(12.dp))
-        .clickable(interactionSource = interaction, indication = null, onClick = onClick)
+    // A single flat surface prevents the dark inset strip that appeared on
+    // selected chips. Selection is communicated only by the cyan outline/text.
+    Column(modifier.heightIn(min = 40.dp)
+        .border(if (selected) 1.6.dp else 1.dp,
+            accent.copy(alpha = if (selected) 1f else .42f), RoundedCornerShape(12.dp))
+        .background(
+            if (selected) accent.copy(alpha = .10f) else MaterialTheme.colorScheme.surfaceVariant,
+            RoundedCornerShape(12.dp)
+        )
+        .clickable(onClick = onClick)
         .padding(horizontal = 3.dp, vertical = 4.dp),
         horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(1.dp)) {
         Text(uiGlyph(text), color = accent, fontSize = 14.sp, fontWeight = FontWeight.Bold)
-        Text(text, color = if (selected || pressed) accent else MaterialTheme.colorScheme.onSurface,
+        Text(text, color = if (selected) accent else MaterialTheme.colorScheme.onSurface,
             fontSize = 8.sp, fontWeight = FontWeight.Bold, maxLines = 2, lineHeight = 10.sp,
             textAlign = androidx.compose.ui.text.style.TextAlign.Center)
     }
@@ -1499,7 +1491,7 @@ private fun SmallButton(text: String, enabled: Boolean = true, modifier: Modifie
     Box(modifier.heightIn(min = 37.dp)
         .shadow(if (pressed && enabled) 5.dp else 0.dp, RoundedCornerShape(10.dp), ambientColor = accent, spotColor = accent)
         .border(if (pressed && enabled) 1.5.dp else 1.dp, accent.copy(alpha = if (enabled) .78f else .22f), RoundedCornerShape(10.dp))
-        .background(Brush.linearGradient(if (pressed && enabled) listOf(accent.copy(alpha = .25f), accent.copy(alpha = .08f)) else listOf(Color(0xFF1A3048), Color(0xFF101B2C))), RoundedCornerShape(10.dp))
+        .background(if (pressed && enabled) accent.copy(alpha = .14f) else MaterialTheme.colorScheme.surfaceVariant, RoundedCornerShape(10.dp))
         .clickable(interactionSource = interaction, indication = null, enabled = enabled, onClick = onClick)
         .padding(horizontal = 8.dp, vertical = 6.dp), contentAlignment = Alignment.Center) {
         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(4.dp)) {
