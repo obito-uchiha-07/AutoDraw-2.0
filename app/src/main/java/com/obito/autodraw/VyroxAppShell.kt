@@ -52,20 +52,20 @@ fun VyroxAppShell() {
         else -> true
     }
     val scheme = if (darkTheme) darkColorScheme(
-        primary = Color(0xFF9B87FF), secondary = Color(0xFF65C7FF),
-        background = Color(0xFF0B0E14), surface = Color(0xFF171F2D),
+        primary = Color(0xFF12D6C5), secondary = Color(0xFF62DDF5),
+        background = Color(0xFF08121A), surface = Color(0xFF12212B),
         onBackground = Color(0xFFF4F6FB), onSurface = Color(0xFFF4F6FB),
         onSurfaceVariant = Color(0xFF9AA6BA)
     ) else lightColorScheme(
-        primary = Color(0xFF5941C8), secondary = Color(0xFF087DBA),
-        background = Color(0xFFF4F6FB), surface = Color(0xFFFFFFFF),
+        primary = Color(0xFF087F78), secondary = Color(0xFF087EAA),
+        background = Color(0xFFF2F7F7), surface = Color(0xFFFFFFFF),
         onBackground = Color(0xFF172033), onSurface = Color(0xFF172033),
         onSurfaceVariant = Color(0xFF5D687A)
     )
     androidx.compose.runtime.SideEffect {
         (context as? android.app.Activity)?.window?.let { window ->
-            window.statusBarColor = if (darkTheme) android.graphics.Color.rgb(11, 14, 20) else android.graphics.Color.rgb(244, 246, 251)
-            window.navigationBarColor = if (darkTheme) android.graphics.Color.rgb(11, 14, 20) else android.graphics.Color.rgb(244, 246, 251)
+            window.statusBarColor = if (darkTheme) android.graphics.Color.rgb(8, 18, 26) else android.graphics.Color.rgb(242, 247, 247)
+            window.navigationBarColor = if (darkTheme) android.graphics.Color.rgb(8, 18, 26) else android.graphics.Color.rgb(242, 247, 247)
             window.decorView.systemUiVisibility = if (darkTheme) 0 else
                 android.view.View.SYSTEM_UI_FLAG_LIGHT_STATUS_BAR or android.view.View.SYSTEM_UI_FLAG_LIGHT_NAVIGATION_BAR
         }
@@ -129,7 +129,11 @@ private fun VyroxAppShellContent(theme: String, onThemeChange: (String) -> Unit)
                         Text(page.label, color = ShellText, fontSize = 20.sp, fontWeight = FontWeight.Bold)
                         Text("VYROX DRAWING SYSTEM", color = ShellMuted, fontSize = 9.sp, letterSpacing = 1.sp)
                     }
-                    Text("V", color = ShellViolet, fontSize = 20.sp, fontWeight = FontWeight.Black)
+                    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(7.dp)) {
+                        Box(Modifier.size(7.dp).background(if (overlayGranted) Color(0xFF25D6A2) else Color(0xFFFFB45B), RoundedCornerShape(50)))
+                        Box(Modifier.size(7.dp).background(if (accessibilityGranted) Color(0xFF25D6A2) else Color(0xFFFFB45B), RoundedCornerShape(50)))
+                        Text("V", color = ShellViolet, fontSize = 20.sp, fontWeight = FontWeight.Black)
+                    }
                 }
             },
             bottomBar = {
@@ -547,13 +551,16 @@ private fun VyroxFeaturePage(title: String, description: String, details: List<S
 private fun ShellCard(title: String, subtitle: String, icon: String, content: @Composable ColumnScope.() -> Unit = {}) {
     Column(
         Modifier.fillMaxWidth()
-            .background(ShellCard, RoundedCornerShape(18.dp))
-            .border(1.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = .55f), RoundedCornerShape(18.dp))
-            .padding(16.dp),
+            .background(ShellCard, RoundedCornerShape(20.dp))
+            .border(1.dp, ShellBlue.copy(alpha = .14f), RoundedCornerShape(20.dp))
+            .padding(17.dp),
         verticalArrangement = Arrangement.spacedBy(10.dp)
     ) {
         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-            Text(icon, color = ShellBlue, fontSize = 20.sp)
+            Box(
+                Modifier.size(36.dp).background(ShellBlue.copy(alpha = .10f), RoundedCornerShape(11.dp)),
+                contentAlignment = Alignment.Center
+            ) { Text(icon, color = ShellBlue, fontSize = 18.sp, fontWeight = FontWeight.Bold) }
             Column {
                 Text(title, color = ShellText, fontWeight = FontWeight.Bold, fontSize = 15.sp)
                 Text(subtitle, color = ShellMuted, fontSize = 11.sp)
