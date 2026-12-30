@@ -420,6 +420,7 @@ fun VyroxDashboard(page: String = "DRAWING", modifier: Modifier = Modifier) {
         completedColors = 0
         paused = false
         sessionMessage = message
+        autoSavedProjectKey = ""
         events = listOf("VYROX ready · session cleared", "Select an image to begin")
     }
 
@@ -429,6 +430,7 @@ fun VyroxDashboard(page: String = "DRAWING", modifier: Modifier = Modifier) {
             context.startService(Intent(context, VyroxReferenceOverlayService::class.java).setAction(VyroxReferenceOverlayService.ACTION_HIDE))
             VyroxDrawingSession.referenceBitmap = null
             imageUri = uri
+            autoSavedProjectKey = ""
             queuedImages = emptyList()
             queueIndex = 0
             processedPreview = null
@@ -852,10 +854,6 @@ fun VyroxDashboard(page: String = "DRAWING", modifier: Modifier = Modifier) {
                                         }
                                     }
                                     "PROJECTS" -> {
-                                        NeonButton("＋  SAVE CURRENT PROJECT") {
-                                            if (imageUri == null) Toast.makeText(context, "Select an image in Drawing first", Toast.LENGTH_SHORT).show()
-                                            else { projectName = VyroxProjectStore.suggestedName(); showSaveProjectDialog = true }
-                                        }
                                         NeonButton("MANAGE SAVED PROJECTS") { savedProjects = VyroxProjectStore.list(context); showProjectsDialog = true }
                                         Text("${savedProjects.size} SAVED PROJECTS", color = Cyan, fontSize = 10.sp, fontWeight = FontWeight.Bold)
                                     }
