@@ -100,7 +100,7 @@ private fun VyroxAppShellContent(theme: String, onThemeChange: (String) -> Unit)
                     Text("DRAWING WORKSPACE", color = ShellBlue, fontSize = 10.sp)
                 }
                 HorizontalDivider(color = ShellViolet.copy(alpha = .35f))
-                listOf(VyroxPage.HOME, VyroxPage.PROJECTS, VyroxPage.SETTINGS, VyroxPage.DRAWING_VIEW, VyroxPage.PERMISSIONS, VyroxPage.HELP, VyroxPage.ABOUT).forEach { item ->
+                listOf(VyroxPage.HOME, VyroxPage.DRAWING_VIEW, VyroxPage.PROJECTS, VyroxPage.SETTINGS, VyroxPage.PERMISSIONS, VyroxPage.HELP, VyroxPage.ABOUT).forEach { item ->
                     NavigationDrawerItem(
                         label = { Text(item.label) },
                         selected = page == item,
@@ -112,6 +112,37 @@ private fun VyroxAppShellContent(theme: String, onThemeChange: (String) -> Unit)
                             unselectedTextColor = ShellMuted
                         )
                     )
+                }
+                HorizontalDivider(
+                    modifier = Modifier.padding(horizontal = 14.dp, vertical = 8.dp),
+                    color = ShellViolet.copy(alpha = .35f)
+                )
+                Row(
+                    modifier = Modifier.fillMaxWidth()
+                        .clickable {
+                            scope.launch { drawer.close() }
+                            // Stop the active drawing generation and clear only transient session state.
+                            VyroxDrawingSession.pause()
+                            VyroxDrawingSession.setPlan(null, VyroxDrawingSession.mode)
+                            VyroxDrawingSession.referenceBitmap = null
+                            VyroxDrawingSession.clearSavedPlan(context)
+                            context.getSharedPreferences("vyrox_image_queue", android.content.Context.MODE_PRIVATE)
+                                .edit().remove("items").remove("active_index").apply()
+                            context.getSharedPreferences("vyrox_floating_position", android.content.Context.MODE_PRIVATE)
+                                .edit().putBoolean("enabled", false).apply()
+                            context.getSharedPreferences(SmartDrawingFrameService.PREFS, android.content.Context.MODE_PRIVATE)
+                                .edit().putBoolean("enabled", false).apply()
+                            context.stopService(Intent(context, VyroxFloatingService::class.java))
+                            context.stopService(Intent(context, SmartDrawingFrameService::class.java))
+                            context.stopService(Intent(context, VyroxReferenceOverlayService::class.java))
+                            (context as? android.app.Activity)?.finishAndRemoveTask()
+                        }
+                        .padding(horizontal = 22.dp, vertical = 14.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(14.dp)
+                ) {
+                    Text("⏻", color = Color(0xFFFF647C), fontSize = 20.sp, fontWeight = FontWeight.Bold)
+                    Text("EXIT APP", color = Color(0xFFFF8795), fontSize = 14.sp, fontWeight = FontWeight.Bold)
                 }
             }
         }
