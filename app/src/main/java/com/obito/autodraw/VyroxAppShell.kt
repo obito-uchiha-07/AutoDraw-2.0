@@ -19,6 +19,7 @@ import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
@@ -27,6 +28,21 @@ import com.obito.autodraw.overlay.SmartDrawingFrameService
 import com.obito.autodraw.overlay.VyroxFloatingService
 import kotlinx.coroutines.launch
 
+object VyroxDesign {
+    const val SPACE_1 = 8
+    const val SPACE_2 = 16
+    const val SPACE_3 = 24
+    const val SPACE_4 = 32
+    const val TYPE_BODY = 12
+    const val TYPE_CONTROL = 14
+    const val TYPE_SECTION = 18
+    const val TYPE_HERO = 24
+    val Glass = Color(0xCC101A2B)
+    val GlassRaised = Color(0xB314263B)
+    val GlassEdge = Color(0x5543F3FF)
+    val AmbientCyan = Color(0x3300CFFF)
+    val AmbientBlue = Color(0x22287BFF)
+}
 private val ShellBg: Color @Composable get() = MaterialTheme.colorScheme.background
 private val ShellCard: Color @Composable get() = MaterialTheme.colorScheme.surface
 private val ShellViolet: Color @Composable get() = MaterialTheme.colorScheme.primary
@@ -160,7 +176,11 @@ private fun VyroxAppShellContent(theme: String, onThemeChange: (String) -> Unit)
         }
     ) {
         Scaffold(
-            containerColor = ShellBg,
+            modifier = Modifier.background(Brush.radialGradient(
+                colors = listOf(VyroxDesign.AmbientCyan, VyroxDesign.AmbientBlue, ShellBg),
+                center = androidx.compose.ui.geometry.Offset(0f, 0f), radius = 1100f
+            )),
+            containerColor = Color.Transparent,
             topBar = {
                 Row(
                     Modifier.fillMaxWidth().statusBarsPadding().background(ShellBg).padding(horizontal = 12.dp, vertical = 5.dp),
@@ -179,7 +199,7 @@ private fun VyroxAppShellContent(theme: String, onThemeChange: (String) -> Unit)
                     Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(1.dp)) {
                         Text(
                             if (page == VyroxPage.HOME) "VYROX-DRAW" else page.label.uppercase(),
-                            color = ShellText, fontSize = 15.sp, fontWeight = FontWeight.ExtraBold,
+                            color = ShellText, fontSize = VyroxDesign.TYPE_SECTION.sp, fontWeight = FontWeight.ExtraBold,
                             letterSpacing = .7.sp, maxLines = 1, softWrap = false
                         )
                         Text("OBITO UCHIHA", color = ShellBlue, fontSize = 9.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.5.sp, maxLines = 1)
@@ -319,7 +339,7 @@ private fun VyroxPermissionsPage() {
 
     Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
         Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-            Text("Permission status updates automatically", color = ShellMuted, fontSize = 11.sp, modifier = Modifier.weight(1f))
+            Text("Permission status updates automatically", color = ShellMuted, fontSize = VyroxDesign.TYPE_BODY.sp, modifier = Modifier.weight(1f))
             OutlinedButton(onClick = { refreshStatus() }) { Text("Refresh") }
         }
         ShellCard("Accessibility Service", if (accessibility) "Enabled" else "Required for drawing automation", "✓") {
@@ -371,10 +391,10 @@ private fun VyroxFeaturePage(title: String, description: String, details: List<S
 private fun ShellCard(title: String, subtitle: String, icon: String, content: @Composable ColumnScope.() -> Unit = {}) {
     Column(
         Modifier.fillMaxWidth().animateContentSize()
-            .background(ShellCard, RoundedCornerShape(18.dp))
-            .border(1.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = .68f), RoundedCornerShape(18.dp))
-            .padding(16.dp),
-        verticalArrangement = Arrangement.spacedBy(10.dp)
+            .background(VyroxDesign.Glass, RoundedCornerShape(16.dp))
+            .border(1.dp, VyroxDesign.GlassEdge, RoundedCornerShape(16.dp))
+            .padding(VyroxDesign.SPACE_2.dp),
+        verticalArrangement = Arrangement.spacedBy(VyroxDesign.SPACE_1.dp)
     ) {
         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
             val iconAccent = when (title.lowercase()) {
