@@ -56,9 +56,11 @@ object VyroxDrawingSession {
         private set
     var speedPercent by mutableIntStateOf(100)
         private set
-    var batchesPerSecond by mutableIntStateOf(10)
+    var batchesPerSecond by mutableIntStateOf(13)
         private set
-    var masterSpeedLevel by mutableIntStateOf(0)
+    var targetBatchesPerSecond by mutableStateOf(12.5f)
+        private set
+    var masterSpeedLevel by mutableIntStateOf(821)
         private set
     var completedBatches by mutableIntStateOf(0)
         private set
@@ -76,13 +78,18 @@ object VyroxDrawingSession {
         private set
     private var lastBatchStartAtMs = 0L
 
-    fun updateMasterSpeed(value: Int) {
-        masterSpeedLevel = value.coerceIn(0, 1000)
+    fun updateMasterSpeed(value: Int) = updateMasterSpeed(value.toFloat())
+
+    fun updateMasterSpeed(value: Float) {
+        // The user-facing control is a 1.0–15.0 pace target. Map that range
+        // onto the internal 0–1000 overdrive scale without pretending Android
+        // can guarantee the requested number of completed gestures per second.
+        targetBatchesPerSecond = value.coerceIn(1f, 15f)
+        masterSpeedLevel = (((targetBatchesPerSecond - 1f) / 14f) * 1000f)
+            .toInt().coerceIn(0, 1000)
         speedMode = "ULTRA"
         speedPercent = 100
-        // Slider selects a requested batch-start ceiling from 1 to 1000/sec.
-        // Android gesture completion still gates every next batch; this is not a guaranteed throughput.
-        batchesPerSecond = masterSpeedLevel.coerceAtLeast(1)
+        batchesPerSecond = kotlin.math.round(targetBatchesPerSecond).toInt().coerceIn(1, 15)
     }
 
     internal fun overdriveScale(): Float =
@@ -109,10 +116,10 @@ object VyroxDrawingSession {
 
     fun speedTestReport(): String = buildString {
         appendLine("VYROX MASTER SPEED TEST")
-        appendLine("Slider: $masterSpeedLevel/1000")
+        appendLine("Pace target: " + "%.1f".format(targetBatchesPerSecond) + "/15")
         appendLine("Mode: ULTRA")
         appendLine("Speed: 100%")
-        appendLine("Requested batch target: $batchesPerSecond/sec")
+        appendLine("Requested pace target: " + "%.1f".format(targetBatchesPerSecond) + "/sec")
         appendLine("Measured batch rate: " + (if (actualBatchesPerSecond > 0f) "%.2f".format(actualBatchesPerSecond) else "not measured") + "/sec")
         appendLine("Measured strokes/sec (last batch): " + (if (actualStrokesPerSecond > 0f) "%.1f".format(actualStrokesPerSecond) else "not measured"))
         appendLine("Strokes in last confirmed batch: $lastBatchStrokeCount / 20 (Android limit)")
@@ -133,7 +140,7 @@ object VyroxDrawingSession {
     }
 
     fun updateSpeedPercent(value: Int) { speedPercent = value.coerceIn(1, 100) }
-    fun updateBatchesPerSecond(value: Int) { batchesPerSecond = value.coerceIn(1, 1000) }
+    fun updateBatchesPerSecond(value: Int) { updateMasterSpeed(value.coerceIn(1, 15).toFloat()) }
 
     /**
      * Execution-only timing: preserves the existing plan, coordinates, stroke order
@@ -156,8 +163,8 @@ object VyroxDrawingSession {
 
     /** Back off the master slider after an Android cancellation/rejection. */
     internal fun applyQualityFallback(): String {
-        updateMasterSpeed((masterSpeedLevel - 10).coerceAtLeast(0))
-        return "AUTO FALLBACK · ULTRA 100% · MASTER $masterSpeedLevel · $batchesPerSecond BATCHES/SEC"
+        updateMasterSpeed((targetBatchesPerSecond - 0.5f).coerceAtLeast(1f))
+        return "AUTO FALLBACK · PACE " + "%.1f".format(targetBatchesPerSecond) + "/15"
     }
 
     // Keep older UI/service entry points source-compatible.
@@ -849,7 +856,9 @@ class VyroxAccessibilityService : AccessibilityService() {
                 }
                 // Selected batch starts/second is an upper target, not a forced rate:
                 // Android completion always gates the next dispatch.
-                val minimumBatchIntervalMs = 1000L / VyroxDrawingSession.batchesPerSecond.coerceIn(1, 1000)
+                val minimumBatchIntervalMs =
+                    (1000f / VyroxDrawingSession.targetBatchesPerSecond.coerceIn(1f, 15f))
+                        .toLong().coerceAtLeast(1L)
                 val elapsedSinceDispatch = SystemClock.elapsedRealtime() - batchDispatchStartedAt
                 val remainingPacingDelay = (minimumBatchIntervalMs - elapsedSinceDispatch).coerceAtLeast(0L)
                 if (remainingPacingDelay > 0L) {
