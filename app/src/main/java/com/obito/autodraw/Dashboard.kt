@@ -1118,9 +1118,15 @@ fun VyroxDashboard(page: String = "DRAWING", modifier: Modifier = Modifier) {
                     text = { OutlinedTextField(value = renameValue, onValueChange = { renameValue = it.take(64) }, label = { Text("Project name") }, singleLine = true) },
                     confirmButton = {
                         TextButton(onClick = {
-                            renameTarget?.let { VyroxProjectStore.rename(context, it, renameValue) }
-                            savedProjects = VyroxProjectStore.list(context)
-                            renameTarget = null
+                            val result = runCatching {
+                                renameTarget?.let { VyroxProjectStore.rename(context, it, renameValue) }
+                            }
+                            result.onSuccess {
+                                savedProjects = VyroxProjectStore.list(context)
+                                renameTarget = null
+                            }.onFailure {
+                                Toast.makeText(context, it.message ?: "Could not rename project", Toast.LENGTH_LONG).show()
+                            }
                         }) { Text("SAVE") }
                     },
                     dismissButton = { TextButton(onClick = { renameTarget = null }) { Text("CANCEL") } }
@@ -1176,7 +1182,14 @@ fun VyroxDashboard(page: String = "DRAWING", modifier: Modifier = Modifier) {
                                                     openSavedProject(project)
                                                 }) { Text("OPEN") }
                                                 TextButton(onClick = { renameTarget = project; renameValue = project.name }) { Text("RENAME") }
-                                                TextButton(onClick = { VyroxProjectStore.duplicate(context, project); savedProjects = VyroxProjectStore.list(context) }) { Text("DUPLICATE") }
+                                                TextButton(onClick = { runCatching { VyroxProjectStore.duplicate(context, project) }
+                                                    .onSuccess {
+                                                        savedProjects = VyroxProjectStore.list(context)
+                                                        Toast.makeText(context, "Project duplicated", Toast.LENGTH_SHORT).show()
+                                                    }
+                                                    .onFailure {
+                                                        Toast.makeText(context, it.message ?: "Could not duplicate project", Toast.LENGTH_LONG).show()
+                                                    } }) { Text("DUPLICATE") }
                                                 TextButton(onClick = { exportTarget = project; projectExportLauncher.launch(project.name.replace(Regex("[^A-Za-z0-9._-]"), "_") + savedProjectImageExtension(project.imagePath)) }) { Text("EXPORT") }
                                                 TextButton(onClick = { deleteProjectTarget = project }) { Text("DELETE") }
                                             }
@@ -1203,7 +1216,14 @@ fun VyroxDashboard(page: String = "DRAWING", modifier: Modifier = Modifier) {
                                         TextButton(onClick = { renameTarget = project; renameValue = project.name }) { Text("⋯") }
                                     }
                                     Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End) {
-                                        TextButton(onClick = { VyroxProjectStore.duplicate(context, project); savedProjects = VyroxProjectStore.list(context) }) { Text("DUPLICATE") }
+                                        TextButton(onClick = { runCatching { VyroxProjectStore.duplicate(context, project) }
+                                                    .onSuccess {
+                                                        savedProjects = VyroxProjectStore.list(context)
+                                                        Toast.makeText(context, "Project duplicated", Toast.LENGTH_SHORT).show()
+                                                    }
+                                                    .onFailure {
+                                                        Toast.makeText(context, it.message ?: "Could not duplicate project", Toast.LENGTH_LONG).show()
+                                                    } }) { Text("DUPLICATE") }
                                         TextButton(onClick = { exportTarget = project; projectExportLauncher.launch(project.name.replace(Regex("[^A-Za-z0-9._-]"), "_") + savedProjectImageExtension(project.imagePath)) }) { Text("EXPORT") }
                                         TextButton(onClick = { deleteProjectTarget = project }) { Text("DELETE") }
                                     }
