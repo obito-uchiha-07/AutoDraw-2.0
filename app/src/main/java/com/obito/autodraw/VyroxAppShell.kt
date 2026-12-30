@@ -20,6 +20,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
@@ -42,6 +43,8 @@ object VyroxDesign {
     val GlassEdge = Color(0x5543F3FF)
     val AmbientCyan = Color(0x3300CFFF)
     val AmbientBlue = Color(0x22287BFF)
+    val GlassBrush get() = Brush.linearGradient(listOf(Color(0xE61A2B42), Color(0xCC101A2B), Color(0xD914263B)))
+    val GlassHighlight = Color(0x2243F3FF)
 }
 private val ShellBg: Color @Composable get() = MaterialTheme.colorScheme.background
 private val ShellCard: Color @Composable get() = MaterialTheme.colorScheme.surface
@@ -391,7 +394,8 @@ private fun VyroxFeaturePage(title: String, description: String, details: List<S
 private fun ShellCard(title: String, subtitle: String, icon: String, content: @Composable ColumnScope.() -> Unit = {}) {
     Column(
         Modifier.fillMaxWidth().animateContentSize()
-            .background(VyroxDesign.Glass, RoundedCornerShape(16.dp))
+            .shadow(10.dp, RoundedCornerShape(16.dp), ambientColor = VyroxDesign.AmbientCyan, spotColor = VyroxDesign.AmbientBlue)
+            .background(VyroxDesign.GlassBrush, RoundedCornerShape(16.dp))
             .border(1.dp, VyroxDesign.GlassEdge, RoundedCornerShape(16.dp))
             .padding(VyroxDesign.SPACE_2.dp),
         verticalArrangement = Arrangement.spacedBy(VyroxDesign.SPACE_1.dp)
@@ -405,7 +409,7 @@ private fun ShellCard(title: String, subtitle: String, icon: String, content: @C
                 "drawing speed" -> Color(0xFFFFB547)
                 else -> ShellBlue
             }
-            Box(Modifier.size(30.dp).background(iconAccent.copy(alpha = .13f), RoundedCornerShape(9.dp))
+            Box(Modifier.size(30.dp).shadow(3.dp, RoundedCornerShape(9.dp), ambientColor = iconAccent.copy(alpha = .35f), spotColor = iconAccent.copy(alpha = .25f)).background(Brush.linearGradient(listOf(iconAccent.copy(alpha = .24f), iconAccent.copy(alpha = .07f))), RoundedCornerShape(9.dp))
                 .border(1.dp, iconAccent.copy(alpha = .55f), RoundedCornerShape(9.dp)), contentAlignment = Alignment.Center) {
                 Text(icon, color = iconAccent, fontSize = 18.sp, fontWeight = FontWeight.Bold)
             }
