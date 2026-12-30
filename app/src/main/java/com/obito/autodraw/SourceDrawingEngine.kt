@@ -54,14 +54,13 @@ internal object SourceDrawingEngine {
         addOrthogonalEdgeRuns(edgeMask, workWidth, workHeight, sx, sy,
             bitmap.width, bitmap.height, strokes, 8)
 
-        // Every non-colour mode gets a final vertical coverage sweep across
-        // the complete image. Tonal modes keep their horizontal fill as well.
-        // The vertical pass is emitted last so it can close gaps left between
-        // edge fragments without changing the speed/batch controller.
+        // Dense horizontal/vertical tonal coverage belongs only to fill modes.
+        // Applying a full dark-pixel sweep to OUTLINE needlessly multiplies
+        // gestures and makes the drawing appear slow/heavy.
         if (mode in setOf("SHADING", "BLACK & WHITE", "SKETCH", "COMIC", "PIXEL ART")) {
             addFullToneRuns(luminance, workWidth, workHeight, sx, sy, bitmap.width, bitmap.height, strokes, 180)
+            addVerticalFullToneRuns(luminance, workWidth, workHeight, sx, sy, bitmap.width, bitmap.height, strokes, 180)
         }
-        addVerticalFullToneRuns(luminance, workWidth, workHeight, sx, sy, bitmap.width, bitmap.height, strokes, 180)
 
         SourceStrokeTravelOptimizer.optimizeInPlace(strokes)
         return VyroxStrokePlan(bitmap.width, bitmap.height, strokes)
@@ -149,11 +148,13 @@ internal object SourceDrawingEngine {
                     var segmentStart = runStart
                     while (segmentStart < x) {
                         val segmentEnd = minOf(x, segmentStart + maxSegmentPixels)
+                        val startPixel = if (segmentStart > runStart) segmentStart - 0.5f else segmentStart + 0.5f
+                        val endPixel = if (segmentEnd < x) segmentEnd + 0.5f else segmentEnd - 0.5f
                         addLine(
                             strokes,
-                            safeX((segmentStart + 0.5f) * sx),
+                            safeX(startPixel * sx),
                             safeY((y + 0.5f) * sy),
-                            safeX((segmentEnd - 0.5f) * sx),
+                            safeX(endPixel * sx),
                             safeY((y + 0.5f) * sy),
                             color, bitmap.width, bitmap.height
                         )
@@ -177,12 +178,14 @@ internal object SourceDrawingEngine {
                     while (segmentStart < y) {
                         val segmentEnd = minOf(y, segmentStart + maxSegmentPixels)
                         val vx = (x + 0.5f) * sx
+                        val startPixel = if (segmentStart > runStart) segmentStart - 0.5f else segmentStart + 0.5f
+                        val endPixel = if (segmentEnd < y) segmentEnd + 0.5f else segmentEnd - 0.5f
                         addLine(
                             strokes,
                             safeX(vx),
-                            safeY((segmentStart + 0.5f) * sy),
+                            safeY(startPixel * sy),
                             safeX(vx),
-                            safeY((segmentEnd - 0.5f) * sy),
+                            safeY(endPixel * sy),
                             color, bitmap.width, bitmap.height
                         )
                         segmentStart = segmentEnd
@@ -302,8 +305,12 @@ internal object SourceDrawingEngine {
                     if (!mask[j] || verticalSpan[j] > horizontalSpan[j]) break
                     x++
                 }
-                addLine(strokes, (start + 0.5f) * scaleX, (y + 0.5f) * scaleY,
-                    (x - 0.5f) * scaleX, (y + 0.5f) * scaleY, Color.BLACK, canvasWidth, canvasHeight)
+                val startPixel = if (start > 0 && mask[y * width + start - 1] &&
+                    verticalSpan[y * width + start - 1] <= horizontalSpan[y * width + start - 1]) start - 0.5f else start + 0.5f
+                val endPixel = if (x < width && mask[y * width + x] &&
+                    verticalSpan[y * width + x] <= horizontalSpan[y * width + x]) x + 0.5f else x - 0.5f
+                addLine(strokes, startPixel * scaleX, (y + 0.5f) * scaleY,
+                    endPixel * scaleX, (y + 0.5f) * scaleY, Color.BLACK, canvasWidth, canvasHeight)
             }
         }
         for (x in 0 until width) {
@@ -319,8 +326,12 @@ internal object SourceDrawingEngine {
                     if (!mask[j] || horizontalSpan[j] >= verticalSpan[j]) break
                     y++
                 }
-                addLine(strokes, (x + 0.5f) * scaleX, (start + 0.5f) * scaleY,
-                    (x + 0.5f) * scaleX, (y - 0.5f) * scaleY, Color.BLACK, canvasWidth, canvasHeight)
+                val startPixel = if (start > 0 && mask[(start - 1) * width + x] &&
+                    horizontalSpan[(start - 1) * width + x] < verticalSpan[(start - 1) * width + x]) start - 0.5f else start + 0.5f
+                val endPixel = if (y < height && mask[y * width + x] &&
+                    horizontalSpan[y * width + x] < verticalSpan[y * width + x]) y + 0.5f else y - 0.5f
+                addLine(strokes, (x + 0.5f) * scaleX, startPixel * scaleY,
+                    (x + 0.5f) * scaleX, endPixel * scaleY, Color.BLACK, canvasWidth, canvasHeight)
             }
         }
     }
@@ -344,8 +355,9 @@ internal object SourceDrawingEngine {
                 val start = y
                 y++
                 while (y < height && y - start < maxSegment && luminance[y * width + x] <= threshold) y++
+                val endY = if (y < height && luminance[y * width + x] <= threshold) y + 0.5f else y - 0.5f
                 addLine(strokes, (x + 0.5f) * scaleX, (start + 0.5f) * scaleY,
-                    (x + 0.5f) * scaleX, (y - 0.5f) * scaleY, Color.BLACK, canvasWidth, canvasHeight)
+                    (x + 0.5f) * scaleX, endY * scaleY, Color.BLACK, canvasWidth, canvasHeight)
             }
         }
     }
