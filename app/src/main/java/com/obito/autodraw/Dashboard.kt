@@ -224,7 +224,7 @@ private fun exportPreviewToGallery(context: android.content.Context, bitmap: Bit
 }
 
 @Composable
-fun VyroxDashboard() {
+fun VyroxDashboard(page: String = "DRAWING", modifier: Modifier = Modifier) {
     val context = LocalContext.current
     val adjustmentPrefs = remember(context) {
         context.getSharedPreferences("vyrox_image_adjustments", android.content.Context.MODE_PRIVATE)
@@ -523,7 +523,7 @@ fun VyroxDashboard() {
     // Cache the Compose bitmap wrapper so progress updates do not recreate it.
     val previewImage = remember(processedPreview) { processedPreview?.asImageBitmap() }
     MaterialTheme(colorScheme = darkColorScheme(primary = Neon, secondary = Cyan, background = Background, surface = Panel)) {
-        Box(Modifier.fillMaxSize().background(Background)) {
+        Box(modifier.fillMaxSize().background(Background)) {
             MatrixRain(enabled = !processing && !drawingActive)
             Column(
                 Modifier.fillMaxSize().windowInsetsPadding(WindowInsets.safeDrawing)
@@ -544,6 +544,7 @@ fun VyroxDashboard() {
                     verticalArrangement = Arrangement.spacedBy(10.dp)
                 ) {
                     run {
+                            if (page in setOf("DRAWING", "QUEUE", "PROJECTS")) {
                             PanelCard("DRAWING WORKSPACE", "EXACT STROKE-PLAN PREVIEW · SAME ROUTE USED ON THE TARGET CANVAS") {
                                 if (strokePlan != null) {
                                     // Render the actual generated strokes, not merely the source
@@ -566,16 +567,39 @@ fun VyroxDashboard() {
                                         }
                                     }
                                 }
-                                NeonButton(if (imageUri == null) "＋  SELECT IMAGE" else "CHANGE IMAGE") { picker.launch("image/*") }
-                                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                                    SmallButton("IMAGE QUEUE") { multiImagePicker.launch("image/*") }
-                                    SmallButton("SAVE PROJECT") {
-                                        if (imageUri == null) Toast.makeText(context, "Select an image first", Toast.LENGTH_SHORT).show()
-                                        else { projectName = VyroxProjectStore.suggestedName(); showSaveProjectDialog = true }
+                                when (page) {
+                                    "DRAWING" -> {
+                                        NeonButton(if (imageUri == null) "＋  SELECT IMAGE" else "CHANGE IMAGE") { picker.launch("image/*") }
+                                        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                                            SmallButton("IMAGE QUEUE") { multiImagePicker.launch("image/*") }
+                                            SmallButton("SAVE PROJECT") {
+                                                if (imageUri == null) Toast.makeText(context, "Select an image first", Toast.LENGTH_SHORT).show()
+                                                else { projectName = VyroxProjectStore.suggestedName(); showSaveProjectDialog = true }
+                                            }
+                                            SmallButton("PROJECTS") { savedProjects = VyroxProjectStore.list(context); showProjectsDialog = true }
+                                        }
                                     }
-                                    SmallButton("PROJECTS") { savedProjects = VyroxProjectStore.list(context); showProjectsDialog = true }
+                                    "QUEUE" -> {
+                                        NeonButton("＋  ADD IMAGES TO QUEUE") { multiImagePicker.launch("image/*") }
+                                        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                                            SmallButton("PREVIOUS") { if (queuedImages.isNotEmpty()) { queueIndex = (queueIndex - 1).coerceAtLeast(0); imageUri = queuedImages[queueIndex] } }
+                                            SmallButton("NEXT") { if (queuedImages.isNotEmpty()) { queueIndex = (queueIndex + 1).coerceAtMost(queuedImages.lastIndex); imageUri = queuedImages[queueIndex] } }
+                                            SmallButton("CLEAR QUEUE") { queuedImages = emptyList(); queueIndex = 0 }
+                                        }
+                                    }
+                                    "PROJECTS" -> {
+                                        NeonButton("＋  SAVE CURRENT PROJECT") {
+                                            if (imageUri == null) Toast.makeText(context, "Select an image in Drawing first", Toast.LENGTH_SHORT).show()
+                                            else { projectName = VyroxProjectStore.suggestedName(); showSaveProjectDialog = true }
+                                        }
+                                        NeonButton("MANAGE SAVED PROJECTS") {
+                                            savedProjects = VyroxProjectStore.list(context)
+                                            showProjectsDialog = true
+                                        }
+                                        Text("${savedProjects.size} SAVED PROJECTS", color = Cyan, fontSize = 10.sp, fontWeight = FontWeight.Bold)
+                                    }
                                 }
-                                if (queuedImages.isNotEmpty()) {
+                                if (page == "QUEUE" && queuedImages.isNotEmpty()) {
                                     Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
                                         Text("QUEUE ${queueIndex + 1}/${queuedImages.size}", color = Neon, fontSize = 9.sp, fontWeight = FontWeight.Bold)
                                         Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
@@ -585,13 +609,15 @@ fun VyroxDashboard() {
                                         }
                                     }
                                 }
-                                if (imageUri != null || strokePlan != null) {
+                                if (page == "DRAWING" && (imageUri != null || strokePlan != null)) {
                                     Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End) {
                                         SmallButton("REMOVE IMAGE") { resetSession("READY · SELECT AN IMAGE") }
                                     }
                                 }
                                 if (processing) LinearProgressIndicator(Modifier.fillMaxWidth(), color = Cyan, trackColor = Muted.copy(alpha = .2f))
                             }
+                            }
+                            if (page == "DRAWING") {
                             PanelCard("DRAWING STYLE", "CHOOSE THE RESULT · VYROX HANDLES THE PREPARATION") {
                                 val modes = listOf("OUTLINE", "COLOR", "COLOR-QUANTIZATION", "SHADING", "BLACK & WHITE", "12-SHADE", "SKETCH", "COMIC", "PIXEL ART", "DITHER")
                                 modes.chunked(3).forEach { rowModes ->
@@ -655,6 +681,8 @@ fun VyroxDashboard() {
                                     }
                                 }
                             }
+                            }
+                            if (page == "TOOLS") {
                             PanelCard("IMAGE ADJUSTMENTS", "TUNE THE SOURCE BEFORE BUILDING THE DRAWING PLAN") {
                                 Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
                                     Text("DETAIL", color = Muted, fontSize = 10.sp, fontWeight = FontWeight.Bold)
@@ -702,6 +730,8 @@ fun VyroxDashboard() {
                                     }
                                 }
                             }
+                            }
+                            if (page == "DRAWING") {
                             PanelCard("DRAWING VIEW", "SEE YOUR DRAWING AS IT IS DRAWN") {
                                 VyroxLiveCenter(
                                     plan = strokePlan, completedStrokes = completedStrokes, drawingActive = drawingActive,
@@ -728,6 +758,8 @@ fun VyroxDashboard() {
                             PanelCard("EXECUTION SPEED", "ALTERNATING H/V LINES · ULTRA OVERDRIVE SPEED CONTROL") {
                                 SpeedExecutionControls()
                             }
+                            }
+                            if (page == "PERMISSIONS") {
                             PanelCard("DEVICE READINESS", "LOCAL CHECKS BEFORE DRAWING") {
                                 val am = context.getSystemService(android.content.Context.ACTIVITY_SERVICE) as ActivityManager
                                 val overlayAllowed = if (Build.VERSION.SDK_INT >= 23) Settings.canDrawOverlays(context) else true
@@ -739,6 +771,8 @@ fun VyroxDashboard() {
                                     context.startActivity(Intent(Settings.ACTION_MANAGE_OVERLAY_PERMISSION, Uri.parse("package:${context.packageName}")))
                                 }, modifier = Modifier.fillMaxWidth()) { Text("ENABLE FLOATING OVERLAY") }
                             }
+                            }
+                            if (page == "SETTINGS") {
                             PanelCard("QUICK CONTROLS", "FLOATING CONTROLLER · SMART FRAME · ACCESSIBILITY") {
                                 FloatingLauncherControls(Modifier.fillMaxWidth())
                                 SmartDrawingFrameControl(Modifier.fillMaxWidth())
@@ -746,6 +780,8 @@ fun VyroxDashboard() {
                                     context.startActivity(Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS))
                                 }
                             }
+                            }
+
                         }
                 }
             }
