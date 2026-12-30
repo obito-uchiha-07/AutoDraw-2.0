@@ -33,6 +33,7 @@ internal data class VyroxSavedProject(
 internal object VyroxProjectStore {
     private const val PREFS = "vyrox_projects"
     private const val KEY_PROJECTS = "items"
+    private const val KEY_NEXT_PROJECT_NUMBER = "next_project_number"
 
     fun list(context: Context): List<VyroxSavedProject> {
         val raw = context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
@@ -98,6 +99,18 @@ internal object VyroxProjectStore {
         all.add(project)
         write(context, all)
         return project
+    }
+
+    fun nextProjectName(context: Context): String {
+        val prefs = context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
+        val number = prefs.getInt(KEY_NEXT_PROJECT_NUMBER, list(context).size + 1).coerceAtLeast(1)
+        prefs.edit().putInt(KEY_NEXT_PROJECT_NUMBER, number + 1).apply()
+        return "Project $number"
+    }
+
+    fun deleteAll(context: Context) {
+        list(context).forEach { File(it.imagePath).delete() }
+        write(context, emptyList())
     }
 
     fun rename(context: Context, project: VyroxSavedProject, newName: String) {
