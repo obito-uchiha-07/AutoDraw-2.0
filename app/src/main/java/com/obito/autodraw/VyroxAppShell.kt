@@ -187,7 +187,7 @@ private fun VyroxAppShellContent(theme: String, onThemeChange: (String) -> Unit)
                         Box(Modifier.width(19.dp).height(2.dp).background(ShellBlue, RoundedCornerShape(2.dp)))
                         Box(Modifier.width(19.dp).height(2.dp).background(ShellBlue, RoundedCornerShape(2.dp)))
                     }
-                    FloatingLauncherControls(compact = true)
+                    if (page != VyroxPage.DRAWING_VIEW) FloatingLauncherControls(compact = true)
                     Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(1.dp)) {
                         Text(
                             if (page == VyroxPage.HOME) "VYROX-DRAW" else page.label.uppercase(),
