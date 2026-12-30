@@ -274,6 +274,18 @@ class VyroxFloatingService : Service() {
         val title = label("VYROX  ·  OBITO", 10f)
         title.typeface = android.graphics.Typeface.DEFAULT_BOLD
         header.addView(title, LinearLayout.LayoutParams(0, dp(30), 1f))
+        val shrink = label("−", 16f)
+        shrink.setOnClickListener {
+            prefs.edit().putFloat("scale", (prefs.getFloat("scale", 1f) - 0.1f).coerceAtLeast(0.75f)).apply()
+            showExpanded()
+        }
+        header.addView(shrink, LinearLayout.LayoutParams(dp(30), dp(32)))
+        val grow = label("+", 16f)
+        grow.setOnClickListener {
+            prefs.edit().putFloat("scale", (prefs.getFloat("scale", 1f) + 0.1f).coerceAtMost(1.5f)).apply()
+            showExpanded()
+        }
+        header.addView(grow, LinearLayout.LayoutParams(dp(30), dp(32)))
         val collapse = label("—", 18f)
         collapse.setOnClickListener { showBubble() }
         header.addView(collapse, LinearLayout.LayoutParams(dp(38), dp(32)))
@@ -566,7 +578,8 @@ class VyroxFloatingService : Service() {
         controllerTouchThrough = false
     }
 
-    private fun dp(value: Int) = (value * resources.displayMetrics.density).toInt()
+    private fun dp(value: Int) = (value * resources.displayMetrics.density *
+        prefs.getFloat("scale", 1f).coerceIn(0.75f, 1.5f)).toInt()
 
 
 
@@ -586,6 +599,13 @@ class VyroxFloatingService : Service() {
 
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
         when (intent?.action) {
+            ACTION_REFRESH_SIZE -> {
+                val wasExpanded = expanded
+                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.M && !Settings.canDrawOverlays(this)) {
+                    stopSelf(startId)
+                } else if (wasExpanded) showExpanded() else showBubble()
+                return START_NOT_STICKY
+            }
             ACTION_STOP, ACTION_DISABLE_FLOATING -> {
                 shutdownWithoutPausing = true
                 VyroxDrawingSession.persistProgress(this)
@@ -644,6 +664,7 @@ class VyroxFloatingService : Service() {
         const val ACTION_STOP = "com.obito.autodraw.STOP_FLOAT"
         const val ACTION_DISABLE_FLOATING = "com.obito.autodraw.DISABLE_FLOATING"
         const val ACTION_CLOSE_APP = "com.obito.autodraw.CLOSE_APP"
+        const val ACTION_REFRESH_SIZE = "com.obito.autodraw.REFRESH_FLOATING_SIZE"
         private const val PREFS = "vyrox_floating_position"
     }
 }
