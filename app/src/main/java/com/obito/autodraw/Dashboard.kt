@@ -280,6 +280,7 @@ fun VyroxDashboard(page: String = "DRAWING", modifier: Modifier = Modifier) {
     var projectName by remember { mutableStateOf(VyroxProjectStore.suggestedName()) }
     var selectedProjectIds by remember { mutableStateOf(setOf<String>()) }
     var confirmDeleteAllProjects by remember { mutableStateOf(false) }
+    var autoSavedProjectKey by remember { mutableStateOf("") }
     var savedProjects by remember { mutableStateOf(VyroxProjectStore.list(context)) }
     var projectSearch by remember { mutableStateOf("") }
     var projectSort by remember { mutableStateOf("Newest") }
