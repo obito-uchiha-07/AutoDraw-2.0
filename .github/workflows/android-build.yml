@@ -144,3 +144,16 @@ jobs:
           if-no-files-found: error
           compression-level: 0
           retention-days: 90
+
+      - name: Publish update APK to GitHub Releases
+        if: env.BUILD_TYPE == 'debug'
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: vyrox-build-${{ github.run_number }}
+          name: VYROX-DRAW 1.0.${{ github.run_number }}
+          body: |
+            VYROX-DRAW Android update.
+            Install this APK over the existing app when it has the same signing certificate.
+          files: dist/VYROX-DRAW-debug.apk
+          draft: false
+          prerelease: false
