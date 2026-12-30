@@ -1247,11 +1247,61 @@ private fun ActionTile(
         Text(subtitle, color = if (selected) Cyan else Muted, fontSize = 7.sp, maxLines = 1)
     }
 }
+private fun uiAccent(label: String): Color {
+    val value = label.uppercase()
+    return when {
+        listOf("REMOVE", "CLEAR", "DELETE", "STOP", "EXIT").any { value.contains(it) } -> Color(0xFFFF4568)
+        listOf("SAVE", "PROJECT", "EXPORT", "DUPLICATE").any { value.contains(it) } -> Color(0xFFA855F7)
+        listOf("RESET", "RELOAD", "REPLACE").any { value.contains(it) } -> Color(0xFFFFB547)
+        listOf("NEXT", "PREVIOUS", "MOVE", "QUEUE").any { value.contains(it) } -> Color(0xFF287BFF)
+        listOf("IMAGE", "PHOTO", "SELECT", "ADD").any { value.contains(it) } -> Color(0xFF00CFFF)
+        else -> Color(0xFF20E3A2)
+    }
+}
+private fun uiGlyph(label: String): String {
+    val value = label.uppercase()
+    return when {
+        listOf("REMOVE", "CLEAR", "DELETE", "STOP", "EXIT").any { value.contains(it) } -> "×"
+        listOf("SAVE", "PROJECT").any { value.contains(it) } -> "▣"
+        listOf("EXPORT").any { value.contains(it) } -> "⇧"
+        listOf("RESET").any { value.contains(it) } -> "↺"
+        listOf("NEXT").any { value.contains(it) } -> "→"
+        listOf("PREVIOUS").any { value.contains(it) } -> "←"
+        listOf("MOVE").any { value.contains(it) } -> "↕"
+        listOf("IMAGE", "PHOTO", "SELECT", "ADD").any { value.contains(it) } -> "▧"
+        listOf("OUTLINE").any { value.contains(it) } -> "◇"
+        listOf("COLOR").any { value.contains(it) } -> "◉"
+        listOf("SHADING").any { value.contains(it) } -> "◐"
+        listOf("SKETCH").any { value.contains(it) } -> "✎"
+        listOf("COMIC").any { value.contains(it) } -> "▤"
+        listOf("PIXEL").any { value.contains(it) } -> "▦"
+        listOf("DITHER").any { value.contains(it) } -> "⠿"
+        listOf("BRIGHTNESS").any { value.contains(it) } -> "☼"
+        listOf("CONTRAST").any { value.contains(it) } -> "◑"
+        listOf("ROTATE").any { value.contains(it) } -> "⟳"
+        listOf("FLIP").any { value.contains(it) } -> "⇋"
+        listOf("DETAIL", "SHARPEN").any { value.contains(it) } -> "✧"
+        listOf("INVERT").any { value.contains(it) } -> "◒"
+        listOf("CROP").any { value.contains(it) } -> "⌗"
+        else -> "✦"
+    }
+}
 @Composable
 private fun PanelCard(title: String, subtitle: String, content: @Composable ColumnScope.() -> Unit) {
-    Column(Modifier.fillMaxWidth().background(Panel, RoundedCornerShape(15.dp)).border(1.dp, Cyan.copy(alpha = .55f), RoundedCornerShape(15.dp)).padding(12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-        Text(title, color = Neon, fontSize = 12.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.0.sp)
-        if (subtitle.isNotBlank()) Text(subtitle, color = Muted, fontSize = 9.sp)
+    val accent = uiAccent(title)
+    Column(Modifier.fillMaxWidth().background(Panel, RoundedCornerShape(16.dp))
+        .border(1.dp, accent.copy(alpha = .48f), RoundedCornerShape(16.dp)).padding(13.dp),
+        verticalArrangement = Arrangement.spacedBy(9.dp)) {
+        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(9.dp)) {
+            Box(Modifier.size(29.dp).background(accent.copy(alpha = .13f), RoundedCornerShape(9.dp))
+                .border(1.dp, accent.copy(alpha = .55f), RoundedCornerShape(9.dp)), contentAlignment = Alignment.Center) {
+                Text(uiGlyph(title), color = accent, fontSize = 16.sp, fontWeight = FontWeight.Bold)
+            }
+            Column(verticalArrangement = Arrangement.spacedBy(1.dp)) {
+                Text(title, color = accent, fontSize = 12.sp, fontWeight = FontWeight.ExtraBold, letterSpacing = 1.sp)
+                if (subtitle.isNotBlank()) Text(subtitle, color = Muted, fontSize = 9.sp)
+            }
+        }
         content()
     }
 }
@@ -1259,53 +1309,57 @@ private fun PanelCard(title: String, subtitle: String, content: @Composable Colu
 private fun NeonButton(text: String, onClick: () -> Unit) {
     val interaction = remember { MutableInteractionSource() }
     val pressed by interaction.collectIsPressedAsState()
+    val accent = uiAccent(text)
     val pressScale by animateFloatAsState(if (pressed) .97f else 1f, tween(140), label = "buttonPressScale")
-    val buttonFill by animateColorAsState(if (pressed) Color(0xFF43F3FF) else Color(0xFF00BFEA), tween(160), label = "buttonFill")
-    val buttonBorder by animateColorAsState(if (pressed) Neon else Neon.copy(alpha = .78f), tween(160), label = "buttonBorder")
-    Box(
-        Modifier.fillMaxWidth().height(42.dp).graphicsLayer { scaleX = pressScale; scaleY = pressScale }
-            .shadow(if (pressed) 12.dp else 3.dp, RoundedCornerShape(11.dp), ambientColor = Neon, spotColor = Neon)
-            .border(if (pressed) 2.dp else 1.dp, buttonBorder, RoundedCornerShape(11.dp))
-            .background(buttonFill, RoundedCornerShape(11.dp))
-            .clickable(interactionSource = interaction, indication = null, onClick = onClick),
-        contentAlignment = Alignment.Center
-    ) {
-        Text(text, color = Color(0xFF06111D), fontSize = 10.sp, fontWeight = FontWeight.ExtraBold, letterSpacing = .65.sp, maxLines = 1)
+    val fill by animateColorAsState(if (pressed) accent.copy(alpha = .96f) else accent.copy(alpha = .88f), tween(160), label = "buttonFill")
+    Box(Modifier.fillMaxWidth().height(44.dp).graphicsLayer { scaleX = pressScale; scaleY = pressScale }
+        .shadow(if (pressed) 12.dp else 4.dp, RoundedCornerShape(12.dp), ambientColor = accent, spotColor = accent)
+        .border(if (pressed) 2.dp else 1.dp, accent, RoundedCornerShape(12.dp))
+        .background(fill, RoundedCornerShape(12.dp))
+        .clickable(interactionSource = interaction, indication = null, onClick = onClick)
+        .padding(horizontal = 10.dp), contentAlignment = Alignment.Center) {
+        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            Text(uiGlyph(text), color = Color(0xFF07111D), fontSize = 16.sp, fontWeight = FontWeight.Black)
+            Text(text, color = Color(0xFF07111D), fontSize = 10.sp, fontWeight = FontWeight.ExtraBold,
+                letterSpacing = .55.sp, maxLines = 1)
+        }
     }
 }
 @Composable
 private fun ModeChip(text: String, selected: Boolean, modifier: Modifier = Modifier, onClick: () -> Unit) {
     val interaction = remember { MutableInteractionSource() }
     val pressed by interaction.collectIsPressedAsState()
+    val accent = uiAccent(text)
     val chipScale by animateFloatAsState(if (pressed) .96f else 1f, tween(130), label = "chipPressScale")
-    val chipFill by animateColorAsState(if (selected || pressed) Neon.copy(alpha = .14f) else MaterialTheme.colorScheme.surfaceVariant, tween(180), label = "chipFill")
-    Box(
-        modifier.graphicsLayer { scaleX = chipScale; scaleY = chipScale }
-            .shadow(if (selected || pressed) 5.dp else 0.dp, RoundedCornerShape(12.dp), ambientColor = Neon, spotColor = Neon)
-            .border(if (selected || pressed) 1.5.dp else 1.dp, if (selected || pressed) Neon else MaterialTheme.colorScheme.outlineVariant, RoundedCornerShape(12.dp))
-            .background(chipFill, RoundedCornerShape(12.dp))
-            .clickable(interactionSource = interaction, indication = null, onClick = onClick)
-            .padding(horizontal = 3.dp, vertical = 6.dp),
-        contentAlignment = Alignment.Center
-    ) {
-        Text(text, color = if (selected || pressed) Neon else Muted, fontSize = 8.sp, fontWeight = FontWeight.Bold, maxLines = 2, lineHeight = 10.sp, textAlign = androidx.compose.ui.text.style.TextAlign.Center)
+    val fill by animateColorAsState(if (selected || pressed) accent.copy(alpha = .16f) else MaterialTheme.colorScheme.surfaceVariant, tween(180), label = "chipFill")
+    Column(modifier.heightIn(min = 49.dp).graphicsLayer { scaleX = chipScale; scaleY = chipScale }
+        .shadow(if (selected || pressed) 6.dp else 0.dp, RoundedCornerShape(12.dp), ambientColor = accent, spotColor = accent)
+        .border(if (selected || pressed) 1.6.dp else 1.dp, accent.copy(alpha = if (selected || pressed) 1f else .42f), RoundedCornerShape(12.dp))
+        .background(fill, RoundedCornerShape(12.dp))
+        .clickable(interactionSource = interaction, indication = null, onClick = onClick)
+        .padding(horizontal = 4.dp, vertical = 6.dp),
+        horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(2.dp)) {
+        Text(uiGlyph(text), color = accent, fontSize = 14.sp, fontWeight = FontWeight.Bold)
+        Text(text, color = if (selected || pressed) accent else MaterialTheme.colorScheme.onSurface,
+            fontSize = 8.sp, fontWeight = FontWeight.Bold, maxLines = 2, lineHeight = 10.sp,
+            textAlign = androidx.compose.ui.text.style.TextAlign.Center)
     }
 }
 @Composable
 private fun SmallButton(text: String, enabled: Boolean = true, modifier: Modifier = Modifier, onClick: () -> Unit) {
     val interaction = remember { MutableInteractionSource() }
     val pressed by interaction.collectIsPressedAsState()
-    val danger = text.contains("REMOVE", true) || text.contains("CLEAR", true) || text.contains("DELETE", true)
-    val accent = if (danger) Color(0xFFFF4568) else Cyan
-    Box(
-        modifier.height(36.dp)
-            .shadow(if (pressed && enabled) 4.dp else 0.dp, RoundedCornerShape(10.dp), ambientColor = accent, spotColor = accent)
-            .border(if (pressed && enabled) 1.5.dp else 1.dp, accent.copy(alpha = if (enabled) .78f else .24f), RoundedCornerShape(10.dp))
-            .background(if (pressed && enabled) accent.copy(alpha = .16f) else Color(0xFF14263B), RoundedCornerShape(10.dp))
-            .clickable(interactionSource = interaction, indication = null, enabled = enabled, onClick = onClick)
-            .padding(horizontal = 8.dp, vertical = 5.dp),
-        contentAlignment = Alignment.Center
-    ) {
-        Text(text, color = if (!enabled) Muted else if (danger) Color(0xFFFF8297) else Color(0xFFF5FAFF), fontSize = 8.sp, fontWeight = FontWeight.Bold, letterSpacing = .15.sp, maxLines = 1)
+    val accent = uiAccent(text)
+    Box(modifier.heightIn(min = 37.dp)
+        .shadow(if (pressed && enabled) 5.dp else 0.dp, RoundedCornerShape(10.dp), ambientColor = accent, spotColor = accent)
+        .border(if (pressed && enabled) 1.5.dp else 1.dp, accent.copy(alpha = if (enabled) .78f else .22f), RoundedCornerShape(10.dp))
+        .background(if (pressed && enabled) accent.copy(alpha = .16f) else Color(0xFF14263B), RoundedCornerShape(10.dp))
+        .clickable(interactionSource = interaction, indication = null, enabled = enabled, onClick = onClick)
+        .padding(horizontal = 8.dp, vertical = 6.dp), contentAlignment = Alignment.Center) {
+        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+            Text(uiGlyph(text), color = if (enabled) accent else Muted, fontSize = 12.sp, fontWeight = FontWeight.Bold)
+            Text(text, color = if (enabled) Color(0xFFF5FAFF) else Muted, fontSize = 8.sp,
+                fontWeight = FontWeight.Bold, letterSpacing = .1.sp, maxLines = 1)
+        }
     }
 }
