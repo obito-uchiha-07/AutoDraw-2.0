@@ -295,12 +295,16 @@ private fun VyroxPermissionsPage() {
         Toast.makeText(context, if (granted) "Notifications enabled" else "Notification permission not granted", Toast.LENGTH_SHORT).show()
     }
 
-    LaunchedEffect(Unit) {
-        refreshStatus()
-        while (true) {
-            kotlinx.coroutines.delay(1000)
-            refreshStatus()
+    // Refresh permission state when this page opens and whenever the app returns
+    // from Android Settings. Avoid polling the system every second while idle.
+    val hostLifecycle = (context as? androidx.activity.ComponentActivity)?.lifecycle
+    LaunchedEffect(Unit) { refreshStatus() }
+    DisposableEffect(hostLifecycle) {
+        val observer = androidx.lifecycle.LifecycleEventObserver { _, event ->
+            if (event == androidx.lifecycle.Lifecycle.Event.ON_RESUME) refreshStatus()
         }
+        hostLifecycle?.addObserver(observer)
+        onDispose { hostLifecycle?.removeObserver(observer) }
     }
 
     fun openAppDetails() {
