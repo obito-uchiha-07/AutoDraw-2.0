@@ -355,6 +355,43 @@ fun VyroxDashboard(page: String = "DRAWING", modifier: Modifier = Modifier) {
         }
         addEvent("Removed image ${index + 1} · ${items.size} remaining")
     }
+    fun openSavedProject(project: VyroxSavedProject) {
+        if (drawingActive) {
+            Toast.makeText(context, "Stop drawing before opening a saved project", Toast.LENGTH_SHORT).show()
+            return
+        }
+        context.startService(Intent(context, VyroxReferenceOverlayService::class.java).setAction(VyroxReferenceOverlayService.ACTION_HIDE))
+        VyroxDrawingSession.referenceBitmap = null
+        VyroxDrawingSession.setPlan(null, project.mode)
+        VyroxDrawingSession.clearSavedPlan(context)
+        imageUri = project.imageUri
+        mode = project.mode
+        subMode = project.subMode
+        detailLevel = project.detail
+        brightness = project.brightness.toFloat()
+        contrast = project.contrast
+        rotationDegrees = project.rotation
+        flipHorizontal = project.flipHorizontal
+        flipVertical = project.flipVertical
+        cropInsetPercent = project.cropInsetPercent
+        invertImage = project.invert
+        sharpenAmount = project.sharpen
+        queuedImages = emptyList()
+        queueIndex = 0
+        processedPreview = null
+        strokePlan = null
+        completedStrokes = 0
+        drawingActive = false
+        drawingPaused = false
+        processing = false
+        currentColorIndex = -1
+        completedColors = 0
+        paused = false
+        sessionMessage = "SAVED PROJECT OPENED · PREPARING PREVIEW"
+        showProjectsDialog = false
+        addEvent("Saved project opened · ${project.name}")
+    }
+
     fun resetSession(message: String) {
         context.startService(Intent(context, VyroxReferenceOverlayService::class.java).setAction(VyroxReferenceOverlayService.ACTION_HIDE))
         VyroxDrawingSession.referenceBitmap = null
@@ -1086,12 +1123,7 @@ fun VyroxDashboard(page: String = "DRAWING", modifier: Modifier = Modifier) {
                                                 Text(project.name, fontWeight = FontWeight.Bold, maxLines = 1, fontSize = 12.sp)
                                                 Text(project.mode, color = Muted, fontSize = 10.sp)
                                                 TextButton(onClick = {
-                                                    imageUri = project.imageUri; mode = project.mode; subMode = project.subMode
-                                                    detailLevel = project.detail; brightness = project.brightness.toFloat()
-                                                    contrast = project.contrast; rotationDegrees = project.rotation
-                                                    flipHorizontal = project.flipHorizontal; flipVertical = project.flipVertical
-                                                    cropInsetPercent = project.cropInsetPercent; invertImage = project.invert; sharpenAmount = project.sharpen
-                                                    queuedImages = emptyList(); queueIndex = 0; showProjectsDialog = false
+                                                    openSavedProject(project)
                                                 }) { Text("OPEN") }
                                                 TextButton(onClick = { renameTarget = project; renameValue = project.name }) { Text("RENAME") }
                                                 TextButton(onClick = { VyroxProjectStore.duplicate(context, project); savedProjects = VyroxProjectStore.list(context) }) { Text("DUPLICATE") }
@@ -1112,12 +1144,7 @@ fun VyroxDashboard(page: String = "DRAWING", modifier: Modifier = Modifier) {
                                             Text("${project.mode} · ${java.text.SimpleDateFormat("dd MMM yyyy, HH:mm", java.util.Locale.getDefault()).format(java.util.Date(project.savedAt))}", fontSize = 10.sp, color = Muted)
                                         }
                                         TextButton(onClick = {
-                                            imageUri = project.imageUri; mode = project.mode; subMode = project.subMode
-                                            detailLevel = project.detail; brightness = project.brightness.toFloat()
-                                            contrast = project.contrast; rotationDegrees = project.rotation
-                                            flipHorizontal = project.flipHorizontal; flipVertical = project.flipVertical
-                                            cropInsetPercent = project.cropInsetPercent; invertImage = project.invert; sharpenAmount = project.sharpen
-                                            queuedImages = emptyList(); queueIndex = 0; showProjectsDialog = false
+                                            openSavedProject(project)
                                         }) { Text("OPEN") }
                                         TextButton(onClick = { renameTarget = project; renameValue = project.name }) { Text("⋯") }
                                     }
