@@ -755,7 +755,7 @@ fun VyroxDashboard() {
                             val source = imageUri
                             if (source != null) {
                                 val result = runCatching { VyroxProjectStore.save(context, source, projectName, mode, subMode,
-                                    detailLevel, brightness.toInt(), contrast, rotationDegrees, flipHorizontal, flipVertical) }
+                                    detailLevel, brightness.toInt(), contrast, rotationDegrees, flipHorizontal, flipVertical, cropInsetPercent) }
                                 if (result.isSuccess) {
                                     savedProjects = VyroxProjectStore.list(context)
                                     Toast.makeText(context, "Project saved on this device", Toast.LENGTH_SHORT).show()
@@ -785,7 +785,7 @@ fun VyroxDashboard() {
                                         detailLevel = project.detail; brightness = project.brightness.toFloat()
                                         contrast = project.contrast; rotationDegrees = project.rotation
                                         flipHorizontal = project.flipHorizontal; flipVertical = project.flipVertical
-                                        cropInsetPercent = 0; queuedImages = emptyList(); queueIndex = 0
+                                        cropInsetPercent = project.cropInsetPercent; queuedImages = emptyList(); queueIndex = 0
                                         showProjectsDialog = false
                                     }) { Text("OPEN") }
                                     TextButton(onClick = {
