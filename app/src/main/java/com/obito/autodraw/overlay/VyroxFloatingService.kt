@@ -28,8 +28,10 @@ class VyroxFloatingService : Service() {
     private var root: View? = null
     private var expanded = false
     private var params: WindowManager.LayoutParams? = null
-    private val neon = Color.rgb(121, 92, 255)
+    private val neon: Int get() = prefs.getInt("controller_accent", Color.rgb(121, 92, 255))
     private val cyan = Color.rgb(53, 167, 255)
+    private val controllerOpacity: Float
+        get() = prefs.getFloat("controller_opacity", 0.94f).coerceIn(0.70f, 1f)
     private var pauseButton: TextView? = null
     private var controllerTouchThrough = false
     private val prefs by lazy { getSharedPreferences(PREFS, MODE_PRIVATE) }
@@ -67,13 +69,13 @@ class VyroxFloatingService : Service() {
             NotificationChannel(channelId, "VYROX Floating Control", NotificationManager.IMPORTANCE_LOW)
         )
         val notification = if (Build.VERSION.SDK_INT >= 26) {
-            Notification.Builder(this, channelId).setContentTitle("OBITO drawing controls")
-                .setContentText("Single START / PAUSE controller active")
+            Notification.Builder(this, channelId).setContentTitle("VYROX Drawing Controls")
+                .setContentText("Floating drawing controls active")
                 .setSmallIcon(android.R.drawable.ic_menu_view).setOngoing(true).build()
         } else {
             @Suppress("DEPRECATION")
-            Notification.Builder(this).setContentTitle("OBITO drawing controls")
-                .setContentText("START and PAUSE controller active")
+            Notification.Builder(this).setContentTitle("VYROX Drawing Controls")
+                .setContentText("Floating drawing controls active")
                 .setSmallIcon(android.R.drawable.ic_menu_view).setOngoing(true).build()
         }
         if (Build.VERSION.SDK_INT >= 34) startForeground(41, notification, android.content.pm.ServiceInfo.FOREGROUND_SERVICE_TYPE_SPECIAL_USE)
@@ -120,7 +122,7 @@ class VyroxFloatingService : Service() {
         // overlay. Keep combined obscuring opacity safely below 0.8 while
         // drawing; restore the normal opacity when the controller is touchable.
         // Keep the controller clearly visible while remaining under Android 12+'s 0.8 obscuring-opacity threshold.
-        lp.alpha = if (shouldPassTouches) 0.79f else 1f
+        lp.alpha = if (shouldPassTouches) minOf(controllerOpacity, 0.79f) else controllerOpacity
         root?.let { view -> runCatching { wm.updateViewLayout(view, lp) } }
         controllerTouchThrough = shouldPassTouches
     }
@@ -147,7 +149,12 @@ class VyroxFloatingService : Service() {
             w, h, type,
             WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE or WindowManager.LayoutParams.FLAG_LAYOUT_IN_SCREEN,
             PixelFormat.TRANSLUCENT
-        ).apply { gravity = Gravity.TOP or Gravity.START; this.x = x; this.y = y }
+        ).apply {
+            gravity = Gravity.TOP or Gravity.START
+            this.x = x
+            this.y = y
+            alpha = controllerOpacity
+        }
         params = lp
         root = view
         controllerTouchThrough = false
@@ -249,7 +256,7 @@ class VyroxFloatingService : Service() {
             orientation = LinearLayout.HORIZONTAL
             gravity = Gravity.CENTER_VERTICAL
         }
-        val title = label("VYROX  ·  DRAWING CONTROL", 10f)
+        val title = label("VYROX DRAW", 11f)
         title.typeface = android.graphics.Typeface.DEFAULT_BOLD
         header.addView(title, LinearLayout.LayoutParams(0, dp(30), 1f))
         val collapse = label("—", 18f)
@@ -298,7 +305,7 @@ class VyroxFloatingService : Service() {
             setPadding(dp(6), dp(5), dp(6), dp(5))
             background = buttonBackground()
         }
-        confirmPanel.addView(label("STOP DRAWING?  PROGRESS CHECKPOINT WILL BE KEPT", 8.5f),
+        confirmPanel.addView(label("STOP DRAWING?", 9f),
             LinearLayout.LayoutParams(-1, dp(28)))
         val confirmActions = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL }
         val cancelStop = controlButton("CANCEL")
