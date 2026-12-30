@@ -207,7 +207,7 @@ private fun VyroxAppShellContent(theme: String, onThemeChange: (String) -> Unit)
                         )
                         Text("OBITO UCHIHA", color = ShellBlue, fontSize = 9.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.5.sp, maxLines = 1)
                     }
-                    Text("V", color = ShellBlue, fontSize = 19.sp, fontWeight = FontWeight.Black)
+                    FloatingLauncherControls(compact = true)
                 }
             },
             bottomBar = {},
