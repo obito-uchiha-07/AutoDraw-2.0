@@ -8,6 +8,7 @@ import java.io.File
 import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
+import java.util.UUID
 
 internal data class VyroxSavedProject(
     val id: String,
@@ -81,7 +82,7 @@ internal object VyroxProjectStore {
         sharpen: Float
     ): VyroxSavedProject {
         val directory = File(context.filesDir, "vyrox-projects").apply { mkdirs() }
-        val id = "project-" + System.currentTimeMillis()
+        val id = "project-" + UUID.randomUUID().toString()
         val image = File(directory, "$id.img")
         val input = context.contentResolver.openInputStream(source)
             ?: error("Selected image could not be opened")
@@ -108,7 +109,7 @@ internal object VyroxProjectStore {
         val source = File(project.imagePath)
         require(source.isFile) { "Project image is missing" }
         val directory = File(context.filesDir, "vyrox-projects").apply { mkdirs() }
-        val id = "project-" + System.currentTimeMillis() + "-copy"
+        val id = "project-" + UUID.randomUUID().toString() + "-copy"
         val image = File(directory, "$id.img")
         source.copyTo(image, overwrite = false)
         val copy = project.copy(id = id, name = (project.name + " copy").take(64),
