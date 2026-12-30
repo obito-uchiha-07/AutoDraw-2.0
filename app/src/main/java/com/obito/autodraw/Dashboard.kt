@@ -235,6 +235,7 @@ fun VyroxDashboard() {
     var cropInsetPercent by remember { mutableIntStateOf(adjustmentPrefs.getInt("crop_inset", 0)) }
     var invertImage by remember { mutableStateOf(adjustmentPrefs.getBoolean("invert", false)) }
     var sharpenAmount by remember { mutableFloatStateOf(adjustmentPrefs.getFloat("sharpen", 0f)) }
+    var clearBackground by remember { mutableStateOf(adjustmentPrefs.getBoolean("clear_background", true)) }
     var showSaveProjectDialog by remember { mutableStateOf(false) }
     var showProjectsDialog by remember { mutableStateOf(false) }
     var projectName by remember { mutableStateOf(VyroxProjectStore.suggestedName()) }
@@ -315,7 +316,7 @@ fun VyroxDashboard() {
         if (uris.isNotEmpty()) { queuedImages = uris; queueIndex = 0; imageUri = uris.first(); addEvent("Image queue loaded · ${uris.size} images") }
     }
 
-    LaunchedEffect(detailLevel, brightness, contrast, rotationDegrees, flipHorizontal, flipVertical, cropInsetPercent, invertImage, sharpenAmount) {
+    LaunchedEffect(detailLevel, brightness, contrast, rotationDegrees, flipHorizontal, flipVertical, cropInsetPercent, invertImage, sharpenAmount, clearBackground) {
         adjustmentPrefs.edit()
             .putFloat("detail", detailLevel)
             .putFloat("brightness", brightness)
@@ -326,6 +327,7 @@ fun VyroxDashboard() {
             .putInt("crop_inset", cropInsetPercent)
             .putBoolean("invert", invertImage)
             .putFloat("sharpen", sharpenAmount)
+            .putBoolean("clear_background", clearBackground)
             .apply()
     }
 
@@ -432,7 +434,7 @@ fun VyroxDashboard() {
                                 processed = ImageProcessor.process(
                                     workingBitmap, mode, detailLevel.coerceIn(0f, 100f), subMode,
                                     brightness.toInt().coerceIn(-100, 100), contrast.coerceIn(0.5f, 2f),
-                                    invertImage, sharpenAmount
+                                    invertImage, sharpenAmount, clearBackground
                                 )
                                 processingContext.ensureActive()
                             } catch (memory: OutOfMemoryError) {
@@ -681,8 +683,9 @@ fun VyroxDashboard() {
                                     Text("%.1f".format(sharpenAmount), color = Neon, fontSize = 10.sp, fontWeight = FontWeight.Bold)
                                 }
                                 Slider(value = sharpenAmount, onValueChange = { sharpenAmount = it }, valueRange = 0f..2f)
-                                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End) {
+                                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
                                     SmallButton(if (invertImage) "INVERT ON" else "INVERT OFF") { invertImage = !invertImage }
+                                    SmallButton(if (clearBackground) "BACKGROUND CLEAR ON" else "BACKGROUND CLEAR OFF") { clearBackground = !clearBackground }
                                 }
                                 Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
                                     Text("CENTER CROP INSET", color = Muted, fontSize = 10.sp, fontWeight = FontWeight.Bold)
@@ -693,7 +696,7 @@ fun VyroxDashboard() {
                                     SmallButton("RESET ADJUSTMENTS") {
                                         detailLevel = 70f; brightness = 0f; contrast = 1f
                                         rotationDegrees = 0; flipHorizontal = false; flipVertical = false
-                                        cropInsetPercent = 0; invertImage = false; sharpenAmount = 0f
+                                        cropInsetPercent = 0; invertImage = false; sharpenAmount = 0f; clearBackground = true
                                     }
                                     SmallButton("EXPORT PREVIEW") {
                                         val bitmap = processedPreview
@@ -759,7 +762,7 @@ fun VyroxDashboard() {
                             val source = imageUri
                             if (source != null) {
                                 val result = runCatching { VyroxProjectStore.save(context, source, projectName, mode, subMode,
-                                    detailLevel, brightness.toInt(), contrast, rotationDegrees, flipHorizontal, flipVertical, cropInsetPercent, invertImage, sharpenAmount) }
+                                    detailLevel, brightness.toInt(), contrast, rotationDegrees, flipHorizontal, flipVertical, cropInsetPercent, invertImage, sharpenAmount, clearBackground) }
                                 if (result.isSuccess) {
                                     savedProjects = VyroxProjectStore.list(context)
                                     Toast.makeText(context, "Project saved on this device", Toast.LENGTH_SHORT).show()
@@ -789,7 +792,7 @@ fun VyroxDashboard() {
                                         detailLevel = project.detail; brightness = project.brightness.toFloat()
                                         contrast = project.contrast; rotationDegrees = project.rotation
                                         flipHorizontal = project.flipHorizontal; flipVertical = project.flipVertical
-                                        cropInsetPercent = project.cropInsetPercent; invertImage = project.invert; sharpenAmount = project.sharpen
+                                        cropInsetPercent = project.cropInsetPercent; invertImage = project.invert; sharpenAmount = project.sharpen; clearBackground = project.backgroundClear
                                         queuedImages = emptyList(); queueIndex = 0
                                         showProjectsDialog = false
                                     }) { Text("OPEN") }
