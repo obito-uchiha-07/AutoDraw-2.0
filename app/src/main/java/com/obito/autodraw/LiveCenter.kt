@@ -40,18 +40,18 @@ fun VyroxLiveCenter(
     val status = when { processing -> "PREPARING"; drawingActive && paused -> "PAUSED"; drawingActive -> "DRAWING"; total > 0 && completed >= total -> "COMPLETE"; plan != null -> "READY"; else -> "WAITING" }
     val statusColor = when (status) { "DRAWING", "READY", "COMPLETE" -> Color(0xFF20E3A2); "PAUSED" -> Color(0xFFFFB547); "PREPARING" -> Color(0xFF287BFF); else -> LiveMuted }
 
-    Column(Modifier.fillMaxWidth().background(Color(0xFF0B1422), RoundedCornerShape(18.dp))
-        .border(1.dp, LiveNeon.copy(alpha = .45f), RoundedCornerShape(18.dp)).padding(12.dp),
-        verticalArrangement = Arrangement.spacedBy(10.dp)) {
+    Column(Modifier.fillMaxWidth().background(VyroxDesign.Glass, RoundedCornerShape(20.dp))
+        .border(1.dp, LiveNeon.copy(alpha = .42f), RoundedCornerShape(20.dp)).padding(VyroxDesign.SPACE_2.dp),
+        verticalArrangement = Arrangement.spacedBy(VyroxDesign.SPACE_1.dp)) {
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
-            Text("LIVE DRAWING STUDIO", color = LiveNeon, fontSize = 14.sp, fontWeight = FontWeight.Black, letterSpacing = 1.sp)
-            Text(status, color = statusColor, fontSize = 10.sp, fontWeight = FontWeight.ExtraBold)
+            Text("LIVE DRAWING STUDIO", color = LiveNeon, fontSize = VyroxDesign.TYPE_SECTION.sp, fontWeight = FontWeight.Black, letterSpacing = 1.sp)
+            Text(status, color = statusColor, fontSize = VyroxDesign.TYPE_BODY.sp, fontWeight = FontWeight.ExtraBold)
         }
-        Text("$currentMode  ·  $currentSubMode", color = LiveMuted, fontSize = 9.sp)
+        Text("$currentMode  ·  $currentSubMode", color = LiveMuted, fontSize = VyroxDesign.TYPE_BODY.sp)
         Box(Modifier.fillMaxWidth().height(250.dp).background(Color(0xFF070B14), RoundedCornerShape(14.dp))
             .border(1.dp, LiveNeon.copy(alpha = .4f), RoundedCornerShape(14.dp)), contentAlignment = Alignment.Center) {
             if (plan != null) VyroxStrokeCanvas(plan, completed, Modifier.fillMaxSize().padding(5.dp))
-            else Text(if (processing) "Preparing stroke path…" else "Select an image on Home", color = LiveMuted, fontSize = 11.sp)
+            else Text(if (processing) "Preparing stroke path…" else "Select an image on Home", color = LiveMuted, fontSize = VyroxDesign.TYPE_CONTROL.sp)
             if (processing) LinearProgressIndicator(Modifier.align(Alignment.BottomCenter).fillMaxWidth(), color = LiveNeon)
         }
         if (total > 0) {
@@ -60,14 +60,14 @@ fun VyroxLiveCenter(
                 Text("$completed / $total strokes", color = LiveMuted, fontSize = 10.sp)
             }
             LinearProgressIndicator(progress = { completed.toFloat() / total }, modifier = Modifier.fillMaxWidth().height(7.dp), color = Color(0xFF287BFF))
-            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(7.dp)) {
+            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(VyroxDesign.SPACE_1.dp)) {
                 MetricTile("REMAINING", remaining.toString(), LiveNeon, Modifier.weight(1f))
                 MetricTile("TIME LEFT", if (drawingActive && !paused) "%02d:%02d".format(eta / 60, eta % 60) else "—", Color(0xFFA855F7), Modifier.weight(1f))
                 MetricTile("DONE", "$percent%", Color(0xFF20E3A2), Modifier.weight(1f))
             }
         }
         if (paletteMode) {
-            Column(Modifier.fillMaxWidth().background(Color(0xFF101A2B), RoundedCornerShape(12.dp)).padding(10.dp), verticalArrangement = Arrangement.spacedBy(7.dp)) {
+            Column(Modifier.fillMaxWidth().background(VyroxDesign.GlassRaised, RoundedCornerShape(12.dp)).padding(10.dp), verticalArrangement = Arrangement.spacedBy(7.dp)) {
                 Text("COLOUR SEQUENCE", color = Color(0xFFA855F7), fontSize = 10.sp, fontWeight = FontWeight.Bold)
                 Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(9.dp)) {
                     Box(Modifier.size(32.dp).background(swatch, RoundedCornerShape(8.dp)).border(1.dp, Color.White.copy(alpha = .5f), RoundedCornerShape(8.dp)))
@@ -88,7 +88,7 @@ fun VyroxLiveCenter(
                 Text("%.1f / 15 batches".format(speed), color = Color(0xFFFFB547), fontSize = 11.sp, fontWeight = FontWeight.Bold)
             }
             Slider(value = speed, onValueChange = { speed = kotlin.math.round(it * 2f) / 2f; prefs.edit().putFloat("default_speed", speed).apply(); VyroxDrawingSession.updateMasterSpeed(speed) }, valueRange = 1f..15f, steps = 27)
-            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) { Text("1 · PRECISE", color = LiveMuted, fontSize = 8.sp); Text("15 · FAST", color = LiveMuted, fontSize = 8.sp) }
+            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) { Text("1 · PRECISE", color = LiveMuted, fontSize = VyroxDesign.TYPE_BODY.sp); Text("15 · FAST", color = LiveMuted, fontSize = 8.sp) }
         }
         FloatingLauncherControls(Modifier.fillMaxWidth())
         Text("PRECISION FRAME", color = Color(0xFF287BFF), fontSize = 10.sp, fontWeight = FontWeight.Bold)
@@ -103,10 +103,10 @@ fun VyroxLiveCenter(
 
 @Composable
 private fun MetricTile(label: String, value: String, accent: Color, modifier: Modifier = Modifier) {
-    Column(modifier.background(accent.copy(alpha = .09f), RoundedCornerShape(11.dp))
+    Column(modifier.background(accent.copy(alpha = .09f), RoundedCornerShape(12.dp))
         .border(1.dp, accent.copy(alpha = .35f), RoundedCornerShape(11.dp)).padding(8.dp),
         verticalArrangement = Arrangement.spacedBy(3.dp)) {
         Text(label, color = accent, fontSize = 8.sp, fontWeight = FontWeight.Bold)
-        Text(value, color = Color(0xFFF5FAFF), fontSize = 14.sp, fontWeight = FontWeight.Black)
+        Text(value, color = Color(0xFFF5FAFF), fontSize = VyroxDesign.TYPE_SECTION.sp, fontWeight = FontWeight.Black)
     }
 }
