@@ -60,6 +60,16 @@ class MainActivity : ComponentActivity() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        if (intent?.action == com.obito.autodraw.overlay.VyroxFloatingService.ACTION_CLOSE_APP) {
+            VyroxDrawingSession.pause()
+            VyroxDrawingSession.persistProgress(this)
+            startService(
+                Intent(this, com.obito.autodraw.overlay.VyroxFloatingService::class.java)
+                    .setAction(com.obito.autodraw.overlay.VyroxFloatingService.ACTION_DISABLE_FLOATING)
+            )
+            finishAndRemoveTask()
+            return
+        }
         window.statusBarColor = android.graphics.Color.rgb(8, 11, 19)
         window.navigationBarColor = android.graphics.Color.rgb(8, 11, 19)
         setContent { VYROXEntry(permissionRefresh.intValue) }
