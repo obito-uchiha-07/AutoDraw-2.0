@@ -16,6 +16,7 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
@@ -116,7 +117,7 @@ private fun VyroxAppShellContent(theme: String, onThemeChange: (String) -> Unit)
     val overlayGranted = Build.VERSION.SDK_INT < 23 || Settings.canDrawOverlays(context)
     val accessibilityGranted = Settings.Secure.getString(context.contentResolver, Settings.Secure.ENABLED_ACCESSIBILITY_SERVICES)
         ?.split(':')?.any { it.contains(context.packageName, true) } == true
-    var page by remember { mutableStateOf(VyroxPage.HOME) }
+    var page by rememberSaveable { mutableStateOf(VyroxPage.HOME) }
     val drawer = rememberDrawerState(DrawerValue.Closed)
     val scope = rememberCoroutineScope()
     ModalNavigationDrawer(
