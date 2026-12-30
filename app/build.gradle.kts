@@ -14,7 +14,7 @@ android {
         applicationId = "com.obito.autodraw"
         minSdk = 30
         targetSdk = 35
-        // The workflow is manual-only; each requested build receives a new monotonic run number.
+        // GitHub Actions run numbers provide monotonic version codes for CI builds.
         val buildNumber = System.getenv("GITHUB_RUN_NUMBER")?.toIntOrNull() ?: 1
         versionCode = buildNumber
         versionName = "1.0.$buildNumber"
