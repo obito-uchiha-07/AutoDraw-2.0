@@ -1021,7 +1021,7 @@ fun VyroxDashboard(page: String = "DRAWING", modifier: Modifier = Modifier) {
                                     }
                                 )
                             }
-                            PanelCard("EXECUTION SPEED", "ALTERNATING H/V LINES · ULTRA OVERDRIVE SPEED CONTROL") {
+                            PanelCard("DRAWING SPEED", "CONTROL DRAWING PACE") {
                                 SpeedExecutionControls()
                             }
                             }
@@ -1176,11 +1176,10 @@ private fun SpeedExecutionControls() {
     val context = LocalContext.current
     val prefs = remember { context.getSharedPreferences("vyrox_drawing_settings", android.content.Context.MODE_PRIVATE) }
     val configuredSpeed = prefs.getFloat("default_speed", 12.5f).coerceIn(1f, 15f)
-    val measuredRate = VyroxDrawingSession.actualBatchesPerSecond
     var sliderValue by remember { mutableFloatStateOf(configuredSpeed) }
     LaunchedEffect(configuredSpeed) {
         sliderValue = configuredSpeed
-        if (!VyroxDrawingSession.running) VyroxDrawingSession.updateMasterSpeed(configuredSpeed.toInt().coerceIn(1, 15))
+        if (!VyroxDrawingSession.running) VyroxDrawingSession.updateMasterSpeed(configuredSpeed)
     }
     Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
@@ -1188,15 +1187,15 @@ private fun SpeedExecutionControls() {
             Text("${"%.1f".format(sliderValue)} / 15", color = Neon, fontSize = 15.sp, fontWeight = FontWeight.Bold)
         }
         Slider(value = sliderValue, onValueChange = {
-            sliderValue = it
-            prefs.edit().putFloat("default_speed", it).apply()
-            VyroxDrawingSession.updateMasterSpeed(it.toInt().coerceIn(1, 15))
-        }, valueRange = 1f..15f, steps = 13)
+            val selected = (kotlin.math.round(it * 2f) / 2f).coerceIn(1f, 15f)
+            sliderValue = selected
+            prefs.edit().putFloat("default_speed", selected).apply()
+            VyroxDrawingSession.updateMasterSpeed(selected)
+        }, valueRange = 1f..15f, steps = 27)
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
             Text("1 · PRECISE", color = Muted, fontSize = 9.sp)
             Text("15 · FAST", color = Muted, fontSize = 9.sp)
         }
-        Text("Measured rate: ${if (measuredRate > 0f) "%.2f".format(measuredRate) else "Waiting"} batches/sec", color = Cyan, fontSize = 11.sp)
     }
 }
 
