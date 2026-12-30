@@ -1224,24 +1224,24 @@ private fun ActionTile(
     title: String, subtitle: String, glyph: String, selected: Boolean, enabled: Boolean,
     modifier: Modifier = Modifier, onClick: () -> Unit
 ) {
-    val borderColor = if (selected) Cyan else Color(0xFF168DC4)
+    val borderColor = if (selected) Cyan else Color(0xFF287BFF)
     Column(
         modifier.height(38.dp)
-            .background(if (selected) Color(0xFF10445E) else Color(0xFF10283A), RoundedCornerShape(11.dp))
+            .background(if (selected) Color(0xFF123B59) else Color(0xFF14263B), RoundedCornerShape(11.dp))
             .border(1.dp, borderColor.copy(alpha = if (enabled) .95f else .35f), RoundedCornerShape(11.dp))
             .clickable(enabled = enabled, onClick = onClick)
             .padding(horizontal = 3.dp, vertical = 4.dp),
         horizontalAlignment = Alignment.CenterHorizontally,
         verticalArrangement = Arrangement.spacedBy(2.dp)
     ) {
-        Text(glyph, color = if (enabled) Color(0xFF42D7F5) else Muted, fontSize = 12.sp, fontWeight = FontWeight.Bold)
-        Text(title, color = if (enabled) Color(0xFFE4F3FC) else Muted, fontSize = 8.sp, fontWeight = FontWeight.Bold, maxLines = 1)
+        Text(glyph, color = if (enabled) Color(0xFF43F3FF) else Muted, fontSize = 12.sp, fontWeight = FontWeight.Bold)
+        Text(title, color = if (enabled) Color(0xFFF5FAFF) else Muted, fontSize = 8.sp, fontWeight = FontWeight.Bold, maxLines = 1)
         Text(subtitle, color = if (selected) Cyan else Muted, fontSize = 7.sp, maxLines = 1)
     }
 }
 @Composable
 private fun PanelCard(title: String, subtitle: String, content: @Composable ColumnScope.() -> Unit) {
-    Column(Modifier.fillMaxWidth().background(Panel, RoundedCornerShape(15.dp)).border(1.dp, Cyan.copy(alpha = .38f), RoundedCornerShape(15.dp)).padding(12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+    Column(Modifier.fillMaxWidth().background(Panel, RoundedCornerShape(15.dp)).border(1.dp, Cyan.copy(alpha = .55f), RoundedCornerShape(15.dp)).padding(12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
         Text(title, color = Neon, fontSize = 12.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.0.sp)
         if (subtitle.isNotBlank()) Text(subtitle, color = Muted, fontSize = 9.sp)
         content()
@@ -1253,9 +1253,9 @@ private fun NeonButton(text: String, onClick: () -> Unit) {
     val pressed by interaction.collectIsPressedAsState()
     Box(
         Modifier.fillMaxWidth().height(42.dp)
-            .shadow(if (pressed) 5.dp else 0.dp, RoundedCornerShape(11.dp), ambientColor = Neon, spotColor = Neon)
-            .border(if (pressed) 1.5.dp else 1.dp, Neon.copy(alpha = if (pressed) 1f else .78f), RoundedCornerShape(11.dp))
-            .background(Color(0xFF10283A), RoundedCornerShape(11.dp))
+            .shadow(if (pressed) 12.dp else 7.dp, RoundedCornerShape(11.dp), ambientColor = Neon, spotColor = Neon)
+            .border(if (pressed) 2.dp else 1.dp, Neon.copy(alpha = if (pressed) 1f else .78f), RoundedCornerShape(11.dp))
+            .background(Color(0xFF14263B), RoundedCornerShape(11.dp))
             .clickable(interactionSource = interaction, indication = null, onClick = onClick),
         contentAlignment = Alignment.Center
     ) {
@@ -1285,11 +1285,11 @@ private fun SmallButton(text: String, enabled: Boolean = true, modifier: Modifie
         modifier.height(30.dp)
             .shadow(if (pressed && enabled) 5.dp else 0.dp, RoundedCornerShape(11.dp), ambientColor = Neon, spotColor = Neon)
             .border(if (pressed && enabled) 1.5.dp else 1.dp, Cyan.copy(alpha = if (enabled) .82f else .24f), RoundedCornerShape(11.dp))
-            .background(if (pressed && enabled) Neon.copy(alpha = .14f) else Color(0xFF10283A), RoundedCornerShape(11.dp))
+            .background(if (pressed && enabled) Neon.copy(alpha = .14f) else Color(0xFF14263B), RoundedCornerShape(11.dp))
             .clickable(interactionSource = interaction, indication = null, enabled = enabled, onClick = onClick)
             .padding(horizontal = 5.dp, vertical = 4.dp),
         contentAlignment = Alignment.Center
     ) {
-        Text(text, color = if (enabled) Color(0xFFE4F3FC) else Muted, fontSize = 9.sp, fontWeight = FontWeight.Bold, letterSpacing = .2.sp)
+        Text(text, color = if (enabled) Color(0xFFF5FAFF) else Muted, fontSize = 9.sp, fontWeight = FontWeight.Bold, letterSpacing = .2.sp)
     }
 }
