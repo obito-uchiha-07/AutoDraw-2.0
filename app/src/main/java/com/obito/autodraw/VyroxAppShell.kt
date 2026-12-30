@@ -43,6 +43,7 @@ private enum class VyroxPage(val label: String, val icon: String) {
 fun VyroxAppShell() {
     val context = LocalContext.current
     val uiPrefs = remember(context) { context.getSharedPreferences("vyrox_ui_settings", android.content.Context.MODE_PRIVATE) }
+    var theme by remember(uiPrefs) { mutableStateOf(uiPrefs.getString("theme", "Dark") ?: "Dark") }
     val darkTheme = when (theme) {
         "Light" -> false
         "System" -> androidx.compose.foundation.isSystemInDarkTheme()
@@ -123,14 +124,14 @@ private fun VyroxAppShellContent(theme: String, onThemeChange: (String) -> Unit)
                     Text("☰", color = ShellBlue, fontSize = 24.sp,
                         modifier = Modifier.clickable { scope.launch { drawer.open() } }.padding(end = 16.dp))
                     Column(Modifier.weight(1f)) {
-                        Text(page.label, color = Color.White, fontSize = 20.sp, fontWeight = FontWeight.Bold)
+                        Text(page.label, color = ShellText, fontSize = 20.sp, fontWeight = FontWeight.Bold)
                         Text("VYROX DRAWING SYSTEM", color = ShellMuted, fontSize = 9.sp, letterSpacing = 1.sp)
                     }
                     Text("V", color = ShellViolet, fontSize = 20.sp, fontWeight = FontWeight.Black)
                 }
             },
             bottomBar = {
-                NavigationBar(containerColor = ShellCard, contentColor = Color.White) {
+                NavigationBar(containerColor = ShellCard, contentColor = ShellText) {
                     listOf(VyroxPage.HOME, VyroxPage.DRAWING, VyroxPage.PROJECTS, VyroxPage.TOOLS).forEach { item ->
                         NavigationBarItem(
                             selected = page == item,
@@ -197,7 +198,7 @@ private fun VyroxHomePage(onOpen: (VyroxPage) -> Unit) {
             androidx.compose.ui.graphics.Brush.linearGradient(listOf(Color(0xFF242044), Color(0xFF111B2B))),
             RoundedCornerShape(22.dp)
         ).padding(22.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-            Text("VYROX", color = Color.White, fontSize = 32.sp, fontWeight = FontWeight.Black, letterSpacing = 4.sp)
+            Text("VYROX", color = ShellText, fontSize = 32.sp, fontWeight = FontWeight.Black, letterSpacing = 4.sp)
             Text("Turn images into precise drawing paths.", color = ShellBlue, fontSize = 14.sp)
             Text("Choose a workspace to get started.", color = ShellMuted, fontSize = 12.sp)
             Button(onClick = { onOpen(VyroxPage.DRAWING) }, colors = ButtonDefaults.buttonColors(containerColor = ShellViolet)) {
@@ -227,7 +228,6 @@ private fun VyroxSettingsPage(theme: String, onThemeChange: (String) -> Unit) {
     val density = context.resources.displayMetrics.density
     val screenWidth = context.resources.displayMetrics.widthPixels
     val screenHeight = context.resources.displayMetrics.heightPixels
-    var theme by remember { mutableStateOf(uiPrefs.getString("theme", "Dark") ?: "Dark") }
     var haptics by remember { mutableStateOf(uiPrefs.getBoolean("haptics", true)) }
     var bubbleSize by remember { mutableIntStateOf(floatingPrefs.getInt("bubble_size_dp", 44)) }
     var panelWidth by remember { mutableIntStateOf(floatingPrefs.getInt("panel_width", (screenWidth * .94f).toInt())) }
@@ -267,19 +267,19 @@ private fun VyroxSettingsPage(theme: String, onThemeChange: (String) -> Unit) {
 
         ShellCard("Floating Controller", "Controller visibility and compact launcher", "◉") {
             FloatingLauncherControls(Modifier.fillMaxWidth())
-            Text("Bubble size · ${bubbleSize} dp", color = Color.White, fontSize = 12.sp)
+            Text("Bubble size · ${bubbleSize} dp", color = ShellText, fontSize = 12.sp)
             Slider(value = bubbleSize.toFloat(), onValueChange = {
                 bubbleSize = it.toInt()
                 floatingPrefs.edit().putInt("bubble_size_dp", bubbleSize).apply()
                 refreshFloating()
             }, valueRange = 32f..72f, steps = 39)
-            Text("Expanded panel width · ${(panelWidth / density).toInt()} dp", color = Color.White, fontSize = 12.sp)
+            Text("Expanded panel width · ${(panelWidth / density).toInt()} dp", color = ShellText, fontSize = 12.sp)
             Slider(value = panelWidth.toFloat(), onValueChange = {
                 panelWidth = it.toInt()
                 floatingPrefs.edit().putInt("panel_width", panelWidth).apply()
                 refreshFloating()
             }, valueRange = (190f * density)..(screenWidth * .94f), steps = 20)
-            Text("Panel height · ${if (panelHeight == 0) "Auto" else "${(panelHeight / density).toInt()} dp"}", color = Color.White, fontSize = 12.sp)
+            Text("Panel height · ${if (panelHeight == 0) "Auto" else "${(panelHeight / density).toInt()} dp"}", color = ShellText, fontSize = 12.sp)
             Slider(value = (if (panelHeight == 0) 220f * density else panelHeight.toFloat()),
                 onValueChange = {
                     panelHeight = it.toInt()
@@ -301,25 +301,25 @@ private fun VyroxSettingsPage(theme: String, onThemeChange: (String) -> Unit) {
 
         ShellCard("Smart Drawing Frame", "Frame size, visibility, border colour and opacity", "▣") {
             SmartDrawingFrameControl(Modifier.fillMaxWidth())
-            Text("Frame width · ${(frameWidth / density).toInt()} dp", color = Color.White, fontSize = 12.sp)
+            Text("Frame width · ${(frameWidth / density).toInt()} dp", color = ShellText, fontSize = 12.sp)
             Slider(value = frameWidth.toFloat(), onValueChange = {
                 frameWidth = it.toInt()
                 framePrefs.edit().putInt("width", frameWidth).apply()
                 refreshFrame()
             }, valueRange = (140f * density)..screenWidth.toFloat(), steps = 24)
-            Text("Frame height · ${(frameHeight / density).toInt()} dp", color = Color.White, fontSize = 12.sp)
+            Text("Frame height · ${(frameHeight / density).toInt()} dp", color = ShellText, fontSize = 12.sp)
             Slider(value = frameHeight.toFloat(), onValueChange = {
                 frameHeight = it.toInt()
                 framePrefs.edit().putInt("height", frameHeight).apply()
                 refreshFrame()
             }, valueRange = (140f * density)..screenHeight.toFloat(), steps = 24)
-            Text("Frame opacity · ${(frameOpacity * 100).toInt()}%", color = Color.White, fontSize = 12.sp)
+            Text("Frame opacity · ${(frameOpacity * 100).toInt()}%", color = ShellText, fontSize = 12.sp)
             Slider(value = frameOpacity, onValueChange = {
                 frameOpacity = it
                 framePrefs.edit().putFloat("opacity", frameOpacity).apply()
                 refreshFrame()
             }, valueRange = .2f..1f, steps = 15)
-            Text("Border colour", color = Color.White, fontSize = 12.sp)
+            Text("Border colour", color = ShellText, fontSize = 12.sp)
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 listOf(
                     "Violet" to 0xFF795CFF.toInt(),
@@ -347,12 +347,12 @@ private fun VyroxSettingsPage(theme: String, onThemeChange: (String) -> Unit) {
         }
 
         ShellCard("Drawing Settings", "Default execution speed and drawing behaviour", "✎") {
-            Text("Default speed · ${"%.1f".format(defaultSpeed)} / 15", color = Color.White, fontSize = 12.sp)
+            Text("Default speed · ${"%.1f".format(defaultSpeed)} / 15", color = ShellText, fontSize = 12.sp)
             Slider(value = defaultSpeed, onValueChange = {
                 defaultSpeed = it
                 drawingPrefs.edit().putFloat("default_speed", it).apply()
             }, valueRange = 1f..15f, steps = 13)
-            Text("Default drawing style", color = Color.White, fontSize = 12.sp)
+            Text("Default drawing style", color = ShellText, fontSize = 12.sp)
             Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                 listOf("OUTLINE", "COLOR", "SHADING", "DITHER").forEach { mode ->
                     FilterChip(selected = defaultMode == mode, onClick = {
@@ -362,7 +362,7 @@ private fun VyroxSettingsPage(theme: String, onThemeChange: (String) -> Unit) {
                 }
             }
             Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-                Text("Confirm before stopping", color = Color.White, modifier = Modifier.weight(1f))
+                Text("Confirm before stopping", color = ShellText, modifier = Modifier.weight(1f))
                 Switch(checked = confirmStop, onCheckedChange = {
                     confirmStop = it
                     drawingPrefs.edit().putBoolean("confirm_stop", it).apply()
@@ -372,7 +372,7 @@ private fun VyroxSettingsPage(theme: String, onThemeChange: (String) -> Unit) {
         }
 
         ShellCard("Image Settings", "Default image preparation", "◈") {
-            Text("Default detail · ${defaultDetail.toInt()}%", color = Color.White, fontSize = 12.sp)
+            Text("Default detail · ${defaultDetail.toInt()}%", color = ShellText, fontSize = 12.sp)
             Slider(value = defaultDetail, onValueChange = {
                 defaultDetail = it
                 imagePrefs.edit().putFloat("detail", it).apply()
@@ -383,7 +383,7 @@ private fun VyroxSettingsPage(theme: String, onThemeChange: (String) -> Unit) {
         ShellCard("Device & Battery", "Android runtime and background operation", "▣") {
             val power = context.getSystemService(android.content.Context.POWER_SERVICE) as android.os.PowerManager
             val batteryAllowed = android.os.Build.VERSION.SDK_INT < 23 || power.isIgnoringBatteryOptimizations(context.packageName)
-            Text("Android ${android.os.Build.VERSION.RELEASE} · API ${android.os.Build.VERSION.SDK_INT}", color = Color.White, fontSize = 12.sp)
+            Text("Android ${android.os.Build.VERSION.RELEASE} · API ${android.os.Build.VERSION.SDK_INT}", color = ShellText, fontSize = 12.sp)
             Text("Battery optimisation exemption · ${if (batteryAllowed) "Granted" else "Not granted"}", color = if (batteryAllowed) Color(0xFF28C995) else Color(0xFFFFB547), fontSize = 11.sp)
             OutlinedButton(onClick = { context.startActivity(Intent(android.provider.Settings.ACTION_IGNORE_BATTERY_OPTIMIZATION_SETTINGS)) }) {
                 Text("Open Battery Settings")
@@ -404,7 +404,7 @@ private fun VyroxSettingsPage(theme: String, onThemeChange: (String) -> Unit) {
             fun measureSize(file: java.io.File): Long =
                 if (file.isFile) file.length() else file.listFiles()?.sumOf { measureSize(it) } ?: 0L
             cacheBytes = measureSize(context.cacheDir)
-            Text("Temporary cache · ${"%.1f".format(cacheBytes / (1024f * 1024f))} MB", color = Color.White, fontSize = 12.sp)
+            Text("Temporary cache · ${"%.1f".format(cacheBytes / (1024f * 1024f))} MB", color = ShellText, fontSize = 12.sp)
             OutlinedButton(onClick = {
                 context.cacheDir.listFiles()?.forEach { it.deleteRecursively() }
                 cacheBytes = measureSize(context.cacheDir)
@@ -414,7 +414,7 @@ private fun VyroxSettingsPage(theme: String, onThemeChange: (String) -> Unit) {
 
         ShellCard("General", "Interface preferences", "⚙") {
             Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-                Text("Haptic feedback preference", color = Color.White, modifier = Modifier.weight(1f))
+                Text("Haptic feedback preference", color = ShellText, modifier = Modifier.weight(1f))
                 Switch(checked = haptics, onCheckedChange = {
                     haptics = it
                     uiPrefs.edit().putBoolean("haptics", it).apply()
@@ -476,7 +476,7 @@ private fun VyroxPermissionsPage() {
 private fun VyroxFeaturePage(title: String, description: String, details: List<String>, action: String, onAction: () -> Unit) {
     Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
         ShellCard(title, description, "V") {
-            details.forEach { Text("•  $it", color = Color.White, fontSize = 13.sp) }
+            details.forEach { Text("•  $it", color = ShellText, fontSize = 13.sp) }
             Button(onClick = onAction, colors = ButtonDefaults.buttonColors(containerColor = ShellViolet)) { Text(action) }
         }
     }
@@ -492,7 +492,7 @@ private fun ShellCard(title: String, subtitle: String, icon: String, content: @C
         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
             Text(icon, color = ShellBlue, fontSize = 20.sp)
             Column {
-                Text(title, color = Color.White, fontWeight = FontWeight.Bold, fontSize = 15.sp)
+                Text(title, color = ShellText, fontWeight = FontWeight.Bold, fontSize = 15.sp)
                 Text(subtitle, color = ShellMuted, fontSize = 11.sp)
             }
         }

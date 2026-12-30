@@ -685,7 +685,7 @@ fun VyroxDashboard(page: String = "DRAWING", modifier: Modifier = Modifier) {
                                             .clickable { queueIndex = index; imageUri = uri }.padding(10.dp),
                                             verticalAlignment = Alignment.CenterVertically) {
                                             Text("${index + 1}", color = Cyan, fontWeight = FontWeight.Bold, modifier = Modifier.padding(end = 12.dp))
-                                            Text(if (index == queueIndex) "Selected image" else "Queued image", color = Color.White, modifier = Modifier.weight(1f))
+                                            Text(if (index == queueIndex) "Selected image" else "Queued image", color = MaterialTheme.colorScheme.onSurface, modifier = Modifier.weight(1f))
                                             if (index == queueIndex) Text("ACTIVE", color = Neon, fontSize = 9.sp)
                                         }
                                     }
@@ -752,9 +752,9 @@ fun VyroxDashboard(page: String = "DRAWING", modifier: Modifier = Modifier) {
                                             Box(Modifier.size(24.dp).background(
                                                 Color(ColorPalette.swatchAt(0) ?: android.graphics.Color.BLACK),
                                                 RoundedCornerShape(3.dp)
-                                            ).border(1.dp, Color.White, RoundedCornerShape(3.dp)))
+                                            ).border(1.dp, MaterialTheme.colorScheme.onSurface, RoundedCornerShape(3.dp)))
                                             Text("SLOT 1 · BLACK · " + (ColorPalette.hexAt(0) ?: "#000000"),
-                                                color = Color.White, fontSize = 9.sp)
+                                                color = MaterialTheme.colorScheme.onSurface, fontSize = 9.sp)
                                         }
                                     }
                                     NeonButton(if (ColorPalette.isLoaded) "REPLACE / RELOAD ORIGINAL PALETTE" else "LOAD ORIGINAL PALETTE") {
@@ -844,7 +844,7 @@ fun VyroxDashboard(page: String = "DRAWING", modifier: Modifier = Modifier) {
                             PanelCard("DEVICE READINESS", "LOCAL CHECKS BEFORE DRAWING") {
                                 val am = context.getSystemService(android.content.Context.ACTIVITY_SERVICE) as ActivityManager
                                 val overlayAllowed = if (Build.VERSION.SDK_INT >= 23) Settings.canDrawOverlays(context) else true
-                                Text("ANDROID ${Build.VERSION.RELEASE} · API ${Build.VERSION.SDK_INT}", color = Color.White, fontSize = 10.sp)
+                                Text("ANDROID ${Build.VERSION.RELEASE} · API ${Build.VERSION.SDK_INT}", color = MaterialTheme.colorScheme.onSurface, fontSize = 10.sp)
                                 Text("MEMORY CLASS ${am.memoryClass} MB · LOW RAM ${am.isLowRamDevice}", color = Muted, fontSize = 9.sp)
                                 Text("ACCESSIBILITY · ${if (accessibilityEnabled) "ENABLED" else "NOT ENABLED"}", color = if (accessibilityEnabled) Neon else Color(0xFFFFB45B), fontSize = 10.sp)
                                 Text("FLOATING OVERLAY · ${if (overlayAllowed) "ALLOWED" else "NOT ALLOWED"}", color = if (overlayAllowed) Neon else Color(0xFFFFB45B), fontSize = 10.sp)
