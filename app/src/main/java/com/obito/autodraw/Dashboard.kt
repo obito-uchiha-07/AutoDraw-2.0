@@ -282,6 +282,7 @@ fun VyroxDashboard(page: String = "DRAWING", modifier: Modifier = Modifier) {
     var selectedProjectIds by remember { mutableStateOf(setOf<String>()) }
     var confirmDeleteAllProjects by remember { mutableStateOf(false) }
     var confirmDeleteSelectedProjects by remember { mutableStateOf(false) }
+    var deleteProjectTarget by remember { mutableStateOf<VyroxSavedProject?>(null) }
     var autoSavedProjectKey by remember { mutableStateOf("") }
     var savedProjects by remember { mutableStateOf(VyroxProjectStore.list(context)) }
     var projectSearch by remember { mutableStateOf("") }
@@ -1170,7 +1171,7 @@ fun VyroxDashboard(page: String = "DRAWING", modifier: Modifier = Modifier) {
                                                 TextButton(onClick = { renameTarget = project; renameValue = project.name }) { Text("RENAME") }
                                                 TextButton(onClick = { VyroxProjectStore.duplicate(context, project); savedProjects = VyroxProjectStore.list(context) }) { Text("DUPLICATE") }
                                                 TextButton(onClick = { exportTarget = project; projectExportLauncher.launch(project.name.replace(Regex("[^A-Za-z0-9._-]"), "_") + savedProjectImageExtension(project.imagePath)) }) { Text("EXPORT") }
-                                                TextButton(onClick = { VyroxProjectStore.delete(context, project); savedProjects = VyroxProjectStore.list(context) }) { Text("DELETE") }
+                                                TextButton(onClick = { deleteProjectTarget = project }) { Text("DELETE") }
                                             }
                                         }
                                         if (rowProjects.size == 1) Spacer(Modifier.weight(1f))
@@ -1221,6 +1222,23 @@ fun VyroxDashboard(page: String = "DRAWING", modifier: Modifier = Modifier) {
                     dismissButton = {
                         TextButton(onClick = { confirmDeleteSelectedProjects = false }) { Text("CANCEL") }
                     }
+                )
+            }
+            if (deleteProjectTarget != null) {
+                val target = deleteProjectTarget
+                AlertDialog(
+                    onDismissRequest = { deleteProjectTarget = null },
+                    title = { Text("Delete project?") },
+                    text = { Text("“${target?.name.orEmpty()}” and its saved image will be permanently removed from this device.") },
+                    confirmButton = {
+                        TextButton(onClick = {
+                            target?.let { VyroxProjectStore.delete(context, it) }
+                            savedProjects = VyroxProjectStore.list(context)
+                            selectedProjectIds = selectedProjectIds - (target?.id ?: "")
+                            deleteProjectTarget = null
+                        }) { Text("DELETE", color = Color(0xFFFF4568)) }
+                    },
+                    dismissButton = { TextButton(onClick = { deleteProjectTarget = null }) { Text("CANCEL") } }
                 )
             }
             if (confirmDeleteAllProjects) {
