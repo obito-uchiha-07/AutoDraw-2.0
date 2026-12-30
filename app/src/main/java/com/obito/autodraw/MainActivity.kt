@@ -1,6 +1,9 @@
 package com.obito.autodraw
 
 import android.os.Bundle
+import android.Manifest
+import android.content.pm.PackageManager
+import android.os.Build
 import android.net.Uri
 import android.content.Intent
 import android.provider.Settings
@@ -44,11 +47,14 @@ private val CardBackground = Color(0xEE05070B)
 private val MutedGreen = Color(0xFF9AA6BA)
 
 class MainActivity : ComponentActivity() {
+    private val permissionRefresh = mutableIntStateOf(0)
+
     override fun onResume() {
         super.onResume()
+        permissionRefresh.intValue++
         VyroxDrawingSession.service?.markDashboardForeground()
         // Prevent an active accessibility executor from drawing on the VYROX dashboard
-        // when the user returns from WePlay. Resume from the floating controller in WePlay.
+        // when the user returns from the target app.
         if (VyroxDrawingSession.running && !VyroxDrawingSession.paused) VyroxDrawingSession.pause()
     }
 
@@ -56,7 +62,93 @@ class MainActivity : ComponentActivity() {
         super.onCreate(savedInstanceState)
         window.statusBarColor = android.graphics.Color.rgb(8, 11, 19)
         window.navigationBarColor = android.graphics.Color.rgb(8, 11, 19)
-        setContent { VyroxDashboard() }
+        setContent { VYROXEntry(permissionRefresh.intValue) }
+    }
+}
+
+@Composable
+private fun VYROXEntry(refreshKey: Int) {
+    val context = androidx.compose.ui.platform.LocalContext.current
+    val accessibilityEnabled = remember(refreshKey) {
+        val enabled = Settings.Secure.getString(
+            context.contentResolver, Settings.Secure.ENABLED_ACCESSIBILITY_SERVICES
+        ).orEmpty()
+        enabled.split(':').any { it.contains(context.packageName, ignoreCase = true) }
+    }
+    val overlayEnabled = remember(refreshKey) {
+        Build.VERSION.SDK_INT < Build.VERSION_CODES.M || Settings.canDrawOverlays(context)
+    }
+    val notificationsEnabled = remember(refreshKey) {
+        Build.VERSION.SDK_INT < 33 ||
+            context.checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS) == PackageManager.PERMISSION_GRANTED
+    }
+    val allRequired = accessibilityEnabled && overlayEnabled && notificationsEnabled
+    val notificationPermission = rememberLauncherForActivityResult(
+        ActivityResultContracts.RequestPermission()
+    ) { }
+    MaterialTheme(colorScheme = darkColorScheme(primary = MatrixGreen, background = DarkBackground, surface = CardBackground)) {
+        if (allRequired) {
+            VyroxDashboard()
+        } else {
+            Box(
+                Modifier.fillMaxSize().background(DarkBackground).padding(20.dp),
+                contentAlignment = Alignment.Center
+            ) {
+                Card(
+                    modifier = Modifier.fillMaxWidth(),
+                    shape = RoundedCornerShape(20.dp),
+                    colors = CardDefaults.cardColors(containerColor = CardBackground),
+                    border = androidx.compose.foundation.BorderStroke(1.dp, MatrixCyan)
+                ) {
+                    Column(
+                        Modifier.fillMaxWidth().padding(20.dp),
+                        verticalArrangement = Arrangement.spacedBy(12.dp)
+                    ) {
+                        Text("VYROX", color = MatrixGreen, fontSize = 28.sp, fontWeight = FontWeight.ExtraBold)
+                        Text("PERMISSION CENTER", color = Color.White, fontWeight = FontWeight.Bold)
+                        Text("Drawing controls start after the required Android permissions are enabled.", color = MutedGreen)
+                        PermissionRow("Accessibility", accessibilityEnabled, "Required for drawing gestures") {
+                            context.startActivity(Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS))
+                        }
+                        PermissionRow("Display over other apps", overlayEnabled, "Required for floating controls") {
+                            context.startActivity(
+                                Intent(Settings.ACTION_MANAGE_OVERLAY_PERMISSION, Uri.parse("package:${context.packageName}"))
+                            )
+                        }
+                        PermissionRow("Notifications", notificationsEnabled, "Required for background controls") {
+                            if (Build.VERSION.SDK_INT >= 33) notificationPermission.launch(Manifest.permission.POST_NOTIFICATIONS)
+                        }
+                        OutlinedButton(
+                            onClick = {
+                                context.startActivity(
+                                    Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.parse("package:${context.packageName}"))
+                                )
+                            },
+                            modifier = Modifier.fillMaxWidth()
+                        ) { Text("APP INFO · ALLOW RESTRICTED SETTINGS") }
+                        Text(
+                            "If Android shows “Allow restricted settings”, open App Info, tap the three-dot menu, allow it, then enable Accessibility.",
+                            color = MutedGreen,
+                            fontSize = 11.sp
+                        )
+                    }
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun PermissionRow(title: String, enabled: Boolean, description: String, onClick: () -> Unit) {
+    Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
+            Text(title, color = Color.White, fontWeight = FontWeight.SemiBold)
+            Text(if (enabled) "ON" else "SET UP", color = if (enabled) MatrixGreen else Color(0xFFFFC857), fontSize = 11.sp)
+        }
+        Text(description, color = MutedGreen, fontSize = 11.sp)
+        OutlinedButton(onClick = onClick, modifier = Modifier.fillMaxWidth()) {
+            Text(if (enabled) "CHECK SETTINGS" else "ENABLE")
+        }
     }
 }
 
