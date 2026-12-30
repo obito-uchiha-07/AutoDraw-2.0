@@ -200,6 +200,27 @@ private fun applyDrawingImageTransform(
     return cropped
 }
 
+private fun savedProjectImageExtension(path: String): String {
+    val header = runCatching {
+        File(path).inputStream().use { input ->
+            val buffer = ByteArray(12)
+            val count = input.read(buffer)
+            if (count > 0) buffer.copyOf(count) else byteArrayOf()
+        }
+    }.getOrDefault(byteArrayOf())
+    return when {
+        header.size >= 8 && header[0] == 0x89.toByte() && header[1] == 0x50.toByte() &&
+            header[2] == 0x4E.toByte() && header[3] == 0x47.toByte() -> ".png"
+        header.size >= 3 && header[0] == 0xFF.toByte() && header[1] == 0xD8.toByte() && header[2] == 0xFF.toByte() -> ".jpg"
+        header.size >= 6 && String(header, 0, 3, Charsets.US_ASCII) == "GIF" -> ".gif"
+        header.size >= 12 && String(header, 0, 4, Charsets.US_ASCII) == "RIFF" &&
+            String(header, 8, 4, Charsets.US_ASCII) == "WEBP" -> ".webp"
+        header.size >= 12 && String(header, 4, 4, Charsets.US_ASCII) == "ftyp" -> ".heic"
+        header.size >= 2 && header[0] == 0x42.toByte() && header[1] == 0x4D.toByte() -> ".bmp"
+        else -> ".img"
+    }
+}
+
 private fun exportPreviewToGallery(context: android.content.Context, bitmap: Bitmap): Boolean {
     val values = ContentValues().apply {
         put(MediaStore.Images.Media.DISPLAY_NAME, "VYROX-DRAW-${System.currentTimeMillis()}.png")
@@ -319,10 +340,10 @@ fun VyroxDashboard(page: String = "DRAWING", modifier: Modifier = Modifier) {
         val project = exportTarget
         if (destination != null && project != null) {
             val copied = runCatching {
-                context.contentResolver.openInputStream(project.imageUri)?.use { input ->
+                File(project.imagePath).inputStream().use { input ->
                     context.contentResolver.openOutputStream(destination)?.use { output -> input.copyTo(output) }
                         ?: error("Export destination could not be opened")
-                } ?: error("Project image could not be opened")
+                }
             }
             Toast.makeText(context, if (copied.isSuccess) "Project image exported" else "Export failed", Toast.LENGTH_SHORT).show()
         }
@@ -923,7 +944,7 @@ fun VyroxDashboard(page: String = "DRAWING", modifier: Modifier = Modifier) {
                                                 }) { Text("OPEN") }
                                                 TextButton(onClick = { renameTarget = project; renameValue = project.name }) { Text("RENAME") }
                                                 TextButton(onClick = { VyroxProjectStore.duplicate(context, project); savedProjects = VyroxProjectStore.list(context) }) { Text("DUPLICATE") }
-                                                TextButton(onClick = { exportTarget = project; projectExportLauncher.launch(project.name.replace(Regex("[^A-Za-z0-9._-]"), "_") + ".png") }) { Text("EXPORT") }
+                                                TextButton(onClick = { exportTarget = project; projectExportLauncher.launch(project.name.replace(Regex("[^A-Za-z0-9._-]"), "_") + savedProjectImageExtension(project.imagePath)) }) { Text("EXPORT") }
                                                 TextButton(onClick = { VyroxProjectStore.delete(context, project); savedProjects = VyroxProjectStore.list(context) }) { Text("DELETE") }
                                             }
                                         }
@@ -951,7 +972,7 @@ fun VyroxDashboard(page: String = "DRAWING", modifier: Modifier = Modifier) {
                                     }
                                     Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End) {
                                         TextButton(onClick = { VyroxProjectStore.duplicate(context, project); savedProjects = VyroxProjectStore.list(context) }) { Text("DUPLICATE") }
-                                        TextButton(onClick = { exportTarget = project; projectExportLauncher.launch(project.name.replace(Regex("[^A-Za-z0-9._-]"), "_") + ".png") }) { Text("EXPORT") }
+                                        TextButton(onClick = { exportTarget = project; projectExportLauncher.launch(project.name.replace(Regex("[^A-Za-z0-9._-]"), "_") + savedProjectImageExtension(project.imagePath)) }) { Text("EXPORT") }
                                         TextButton(onClick = { VyroxProjectStore.delete(context, project); savedProjects = VyroxProjectStore.list(context) }) { Text("DELETE") }
                                     }
                                     HorizontalDivider()
