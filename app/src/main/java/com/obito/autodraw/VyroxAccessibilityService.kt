@@ -23,6 +23,7 @@ import android.widget.Toast
 import android.view.accessibility.AccessibilityEvent
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
@@ -56,9 +57,11 @@ object VyroxDrawingSession {
         private set
     var speedPercent by mutableIntStateOf(100)
         private set
-    var batchesPerSecond by mutableIntStateOf(10)
+    var batchesPerSecond by mutableIntStateOf(13)
         private set
-    var masterSpeedLevel by mutableIntStateOf(0)
+    var speedSetting by mutableFloatStateOf(12.5f)
+        private set
+    var masterSpeedLevel by mutableIntStateOf(821)
         private set
     var completedBatches by mutableIntStateOf(0)
         private set
@@ -76,13 +79,12 @@ object VyroxDrawingSession {
         private set
     private var lastBatchStartAtMs = 0L
 
-    fun updateMasterSpeed(value: Int) {
-        masterSpeedLevel = value.coerceIn(0, 1000)
+    fun updateMasterSpeed(value: Float) {
+        speedSetting = value.coerceIn(1f, 15f)
+        batchesPerSecond = (speedSetting + 0.5f).toInt().coerceIn(1, 15)
+        masterSpeedLevel = (((speedSetting - 1f) / 14f) * 1000f).toInt().coerceIn(0, 1000)
         speedMode = "ULTRA"
         speedPercent = 100
-        // Slider selects a requested batch-start ceiling from 1 to 1000/sec.
-        // Android gesture completion still gates every next batch; this is not a guaranteed throughput.
-        batchesPerSecond = masterSpeedLevel.coerceAtLeast(1)
     }
 
     internal fun overdriveScale(): Float =
