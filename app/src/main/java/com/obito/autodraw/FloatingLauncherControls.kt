@@ -74,7 +74,7 @@ fun FloatingLauncherControls(modifier: Modifier = Modifier) {
             .clickable {
                 if (enabled) {
                     context.stopService(Intent(context, VyroxFloatingService::class.java))
-                    Toast.makeText(context, "FLOATING CONTROLLER DISABLED", Toast.LENGTH_SHORT).show()
+                    Toast.makeText(context, "DRAW OVERLAY DISABLED", Toast.LENGTH_SHORT).show()
                 } else if (!hasPermission) {
                     Toast.makeText(context, "ALLOW DISPLAY OVER OTHER APPS", Toast.LENGTH_SHORT).show()
                     context.startActivity(
@@ -90,7 +90,7 @@ fun FloatingLauncherControls(modifier: Modifier = Modifier) {
                     } else {
                         context.startService(intent)
                     }
-                    Toast.makeText(context, "FLOATING CONTROLLER ENABLED", Toast.LENGTH_SHORT).show()
+                    Toast.makeText(context, "DRAW OVERLAY ENABLED", Toast.LENGTH_SHORT).show()
                 }
             }
             .padding(horizontal = 2.dp, vertical = 1.dp),
@@ -98,7 +98,7 @@ fun FloatingLauncherControls(modifier: Modifier = Modifier) {
         verticalArrangement = Arrangement.spacedBy(3.dp)
     ) {
         Text(
-            text = if (enabled) "CONTROLLER ON" else "CONTROLLER OFF",
+            text = if (enabled) "DRAW OVERLAY ON" else "ENABLE DRAW OVERLAY",
             color = if (enabled) neon else Color(0xFF9AA9BA),
             fontSize = 8.sp,
             fontWeight = FontWeight.ExtraBold,
