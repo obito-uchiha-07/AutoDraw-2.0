@@ -877,6 +877,14 @@ fun VyroxDashboard(page: String = "DRAWING", modifier: Modifier = Modifier) {
                             }
                             }
                             if (page == "DRAWING") {
+                                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End) {
+                                    SmallButton("✎", modifier = Modifier.width(34.dp)) {
+                                        showAdjustments = !showAdjustments
+                                        selectedAdjustment = null
+                                    }
+                                }
+                            }
+                            if (page == "DRAWING" && !showAdjustments) {
 
                             PanelCard("DRAWING WORKFLOW", "") {
                                 Text("DRAWING STYLE", color = Neon, fontSize = 10.sp, fontWeight = FontWeight.Bold)
@@ -943,7 +951,7 @@ fun VyroxDashboard(page: String = "DRAWING", modifier: Modifier = Modifier) {
                                 }
                             }
                             }
-                            if (page == "DRAWING" && imageUri != null) {
+                            if (page == "DRAWING" && showAdjustments && imageUri != null) {
                                 PanelCard("IMAGE EDITING", "SELECT A TOOL · CONTROL OPENS BELOW") {
                                     val tools = listOf("DETAIL", "BRIGHTNESS", "CONTRAST", "ROTATE 90°", "FLIP H", "FLIP V", "SHARPEN", "INVERT", "CENTER CROP")
                                     tools.chunked(3).forEach { toolRow ->
