@@ -83,9 +83,10 @@ internal object VyroxProjectStore {
         val directory = File(context.filesDir, "vyrox-projects").apply { mkdirs() }
         val id = "project-" + System.currentTimeMillis()
         val image = File(directory, "$id.img")
-        context.contentResolver.openInputStream(source).use { input ->
-            requireNotNull(input) { "Selected image could not be opened" }
-            image.outputStream().use { output -> input.copyTo(output) }
+        val input = context.contentResolver.openInputStream(source)
+            ?: error("Selected image could not be opened")
+        input.use { stream ->
+            image.outputStream().use { output -> stream.copyTo(output) }
         }
         val project = VyroxSavedProject(
             id, name.trim().ifBlank { "Untitled drawing" }, image.absolutePath,
