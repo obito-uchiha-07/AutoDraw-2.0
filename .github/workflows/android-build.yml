@@ -145,6 +145,10 @@ jobs:
           compression-level: 0
           retention-days: 90
 
+      - name: Prepare stable update asset name
+        if: env.BUILD_TYPE == 'debug'
+        run: cp dist/VYROX-DRAW-debug.apk dist/VYROX-DRAW-update.apk
+
       - name: Publish update APK to GitHub Releases
         if: env.BUILD_TYPE == 'debug'
         uses: softprops/action-gh-release@v2
@@ -154,6 +158,6 @@ jobs:
           body: |
             VYROX-DRAW Android update.
             Install this APK over the existing app when it has the same signing certificate.
-          files: dist/VYROX-DRAW-debug.apk
+          files: dist/VYROX-DRAW-update.apk
           draft: false
           prerelease: false
