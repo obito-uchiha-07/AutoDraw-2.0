@@ -28,8 +28,8 @@ class VyroxFloatingService : Service() {
     private var root: View? = null
     private var expanded = false
     private var params: WindowManager.LayoutParams? = null
-    private val neon: Int get() = prefs.getInt("controller_accent", Color.rgb(121, 92, 255))
-    private val cyan = Color.rgb(53, 167, 255)
+    private val neon: Int get() = prefs.getInt("controller_accent", Color.rgb(18, 214, 197))
+    private val cyan = Color.rgb(98, 221, 245)
     private val controllerOpacity: Float
         get() = prefs.getFloat("controller_opacity", 0.94f).coerceIn(0.70f, 1f)
     private var pauseButton: TextView? = null
