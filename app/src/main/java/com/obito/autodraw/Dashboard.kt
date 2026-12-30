@@ -906,6 +906,11 @@ fun VyroxDashboard(page: String = "DRAWING", modifier: Modifier = Modifier) {
                             if (page == "DRAWING" && !showAdjustments) {
 
                             PanelCard("DRAWING WORKFLOW", "") {
+                                Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically,
+                                    horizontalArrangement = Arrangement.SpaceBetween) {
+                                    Text("DRAW OVERLAY", color = Muted, fontSize = 10.sp, fontWeight = FontWeight.Bold)
+                                    FloatingLauncherControls(compact = true)
+                                }
                                 Text("DRAWING STYLE", color = Neon, fontSize = 10.sp, fontWeight = FontWeight.Bold)
                                 val modes = listOf("OUTLINE", "COLOR", "COLOR-QUANTIZATION", "SHADING", "BLACK & WHITE", "12-SHADE", "SKETCH", "COMIC", "PIXEL ART", "DITHER")
                                 modes.chunked(2).forEach { rowModes ->
