@@ -951,59 +951,58 @@ fun VyroxDashboard(page: String = "DRAWING", modifier: Modifier = Modifier) {
                             }
                             }
                             if (page == "DRAWING" && showAdjustments) {
-                            PanelCard("IMAGE ADJUSTMENTS", "") {
-                                if (imageUri == null) {
-                                    Text("No image selected. Select an image above to start editing.", color = Muted, fontSize = 11.sp)
-                                }
-                                if (drawingActive) {
-                                    Text("Image adjustments are locked while drawing is active. Stop the current session to edit.", color = Color(0xFFFFB45B), fontSize = 10.sp)
-                                }
-                                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-                                    Text(if (mode in setOf("COLOR", "COLOR-QUANTIZATION", "12-SHADE")) "DETAIL · FIXED IN THIS MODE" else "DETAIL", color = Muted, fontSize = 10.sp, fontWeight = FontWeight.Bold)
-                                    Text("${detailLevel.toInt()}%", color = Neon, fontSize = 10.sp, fontWeight = FontWeight.Bold)
-                                }
-                                Slider(
-                                    value = detailLevel,
-                                    onValueChange = { detailLevel = it },
-                                    valueRange = 0f..100f,
-                                    enabled = imageUri != null && !drawingActive && !processing && mode !in setOf("COLOR", "COLOR-QUANTIZATION", "12-SHADE")
-                                )
-                                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-                                    Text("BRIGHTNESS", color = Muted, fontSize = 10.sp, fontWeight = FontWeight.Bold)
-                                    Text("${brightness.toInt()}", color = Neon, fontSize = 10.sp, fontWeight = FontWeight.Bold)
-                                }
-                                Slider(value = brightness, onValueChange = { brightness = it }, valueRange = -100f..100f, enabled = imageUri != null && !drawingActive && !processing)
-                                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-                                    Text("CONTRAST", color = Muted, fontSize = 10.sp, fontWeight = FontWeight.Bold)
-                                    Text("%.2f".format(contrast), color = Neon, fontSize = 10.sp, fontWeight = FontWeight.Bold)
-                                }
-                                Slider(value = contrast, onValueChange = { contrast = it }, valueRange = 0.5f..2f, enabled = imageUri != null && !drawingActive && !processing)
-                                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                                    SmallButton("ROTATE 90°") { if (imageUri != null && !drawingActive) rotationDegrees = (rotationDegrees + 90) % 360 else Toast.makeText(context, "Select an image and stop drawing first", Toast.LENGTH_SHORT).show() }
-                                    SmallButton(if (flipHorizontal) "FLIP H ✓" else "FLIP H") { if (imageUri != null && !drawingActive) flipHorizontal = !flipHorizontal else Toast.makeText(context, "Select an image and stop drawing first", Toast.LENGTH_SHORT).show() }
-                                    SmallButton(if (flipVertical) "FLIP V ✓" else "FLIP V") { if (imageUri != null && !drawingActive) flipVertical = !flipVertical else Toast.makeText(context, "Select an image and stop drawing first", Toast.LENGTH_SHORT).show() }
-                                }
-                                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-                                    Text("SHARPEN", color = Muted, fontSize = 10.sp, fontWeight = FontWeight.Bold)
-                                    Text("%.1f".format(sharpenAmount), color = Neon, fontSize = 10.sp, fontWeight = FontWeight.Bold)
-                                }
-                                Slider(value = sharpenAmount, onValueChange = { sharpenAmount = it }, valueRange = 0f..2f, enabled = imageUri != null && !drawingActive && !processing)
-                                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End) {
-                                    SmallButton(if (invertImage) "INVERT ON" else "INVERT OFF") { if (imageUri != null && !drawingActive) invertImage = !invertImage else Toast.makeText(context, "Select an image and stop drawing first", Toast.LENGTH_SHORT).show() }
-                                }
-                                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-                                    Text("CENTER CROP INSET", color = Muted, fontSize = 10.sp, fontWeight = FontWeight.Bold)
-                                    Text("${cropInsetPercent}%", color = Neon, fontSize = 10.sp, fontWeight = FontWeight.Bold)
-                                }
-                                Slider(value = cropInsetPercent.toFloat(), onValueChange = { cropInsetPercent = it.toInt() }, valueRange = 0f..20f, steps = 19, enabled = imageUri != null && !drawingActive && !processing)
-                                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End) {
-                                    SmallButton("RESET ADJUSTMENTS", enabled = imageUri != null && !drawingActive && !processing) {
-                                        detailLevel = 70f; brightness = 0f; contrast = 1f
-                                        rotationDegrees = 0; flipHorizontal = false; flipVertical = false
-                                        cropInsetPercent = 0; invertImage = false; sharpenAmount = 0f
+                                PanelCard("IMAGE EDITING", "SELECT A TOOL · CONTROL OPENS BELOW") {
+                                    val tools = listOf("DETAIL", "BRIGHTNESS", "CONTRAST", "ROTATE 90°", "FLIP H", "FLIP V", "SHARPEN", "INVERT", "CENTER CROP")
+                                    tools.chunked(3).forEach { toolRow ->
+                                        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(5.dp)) {
+                                            toolRow.forEach { tool ->
+                                                ModeChip(tool, selectedAdjustment == tool, Modifier.weight(1f)) {
+                                                    if (tool == "ROTATE 90°" || tool == "FLIP H" || tool == "FLIP V" || tool == "INVERT") {
+                                                        if (imageUri == null || drawingActive) Toast.makeText(context, "Select an image and stop drawing first", Toast.LENGTH_SHORT).show()
+                                                        else when (tool) {
+                                                            "ROTATE 90°" -> rotationDegrees = (rotationDegrees + 90) % 360
+                                                            "FLIP H" -> flipHorizontal = !flipHorizontal
+                                                            "FLIP V" -> flipVertical = !flipVertical
+                                                            "INVERT" -> invertImage = !invertImage
+                                                        }
+                                                    } else selectedAdjustment = if (selectedAdjustment == tool) null else tool
+                                                }
+                                            }
+                                            repeat(3 - toolRow.size) { Spacer(Modifier.weight(1f)) }
+                                        }
+                                    }
+                                    when (selectedAdjustment) {
+                                        "DETAIL" -> {
+                                            Text("DETAIL · " + detailLevel.toInt() + "%", color = Neon, fontSize = 10.sp, fontWeight = FontWeight.Bold)
+                                            Slider(value = detailLevel, onValueChange = { detailLevel = it }, valueRange = 0f..100f,
+                                                enabled = imageUri != null && !drawingActive && !processing && mode !in setOf("COLOR", "COLOR-QUANTIZATION", "12-SHADE"))
+                                        }
+                                        "BRIGHTNESS" -> {
+                                            Text("BRIGHTNESS · " + brightness.toInt(), color = Neon, fontSize = 10.sp, fontWeight = FontWeight.Bold)
+                                            Slider(value = brightness, onValueChange = { brightness = it }, valueRange = -100f..100f, enabled = imageUri != null && !drawingActive && !processing)
+                                        }
+                                        "CONTRAST" -> {
+                                            Text("CONTRAST · " + "%.2f".format(contrast), color = Neon, fontSize = 10.sp, fontWeight = FontWeight.Bold)
+                                            Slider(value = contrast, onValueChange = { contrast = it }, valueRange = 0.5f..2f, enabled = imageUri != null && !drawingActive && !processing)
+                                        }
+                                        "SHARPEN" -> {
+                                            Text("SHARPEN · " + "%.1f".format(sharpenAmount), color = Neon, fontSize = 10.sp, fontWeight = FontWeight.Bold)
+                                            Slider(value = sharpenAmount, onValueChange = { sharpenAmount = it }, valueRange = 0f..2f, enabled = imageUri != null && !drawingActive && !processing)
+                                        }
+                                        "CENTER CROP" -> {
+                                            Text("CENTER CROP INSET · " + cropInsetPercent + "%", color = Neon, fontSize = 10.sp, fontWeight = FontWeight.Bold)
+                                            Slider(value = cropInsetPercent.toFloat(), onValueChange = { cropInsetPercent = it.toInt() }, valueRange = 0f..20f, steps = 19, enabled = imageUri != null && !drawingActive && !processing)
+                                        }
+                                    }
+                                    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End) {
+                                        SmallButton("RESET ADJUSTMENTS", enabled = imageUri != null && !drawingActive && !processing) {
+                                            detailLevel = 70f; brightness = 0f; contrast = 1f
+                                            rotationDegrees = 0; flipHorizontal = false; flipVertical = false
+                                            cropInsetPercent = 0; invertImage = false; sharpenAmount = 0f
+                                            selectedAdjustment = null
+                                        }
                                     }
                                 }
-                            }
                             }
                             if (page == "SETTINGS") {
                                 PanelCard("SYSTEM STATUS", "LIVE DEVICE AND ENGINE STATE") {
