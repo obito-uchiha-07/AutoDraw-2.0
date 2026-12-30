@@ -568,10 +568,11 @@ class VyroxAccessibilityService : AccessibilityService() {
                     window.isFocused
             }?.root?.packageName?.toString()
         }.getOrNull()
-        // Event package names are not reliable focus evidence (overlays emit them).
-        val candidate = focusedApp ?: return
+        // Prefer the genuinely focused application window, but fall back to the
+        // non-system package from the accessibility event when OEM window APIs
+        // temporarily return no focused root. Our own app/overlay events are filtered.
+        val candidate = focusedApp ?: fallbackPackage ?: return
         if (candidate.isBlank() || candidate == packageName ||
-            candidate.startsWith("com.android.systemui") ||
             candidate.startsWith("com.android.") ||
             candidate.startsWith("com.google.android.")) return
 
