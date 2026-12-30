@@ -10,6 +10,8 @@ import android.graphics.Color
 import android.graphics.PixelFormat
 import android.graphics.drawable.GradientDrawable
 import android.os.Build
+import android.os.Handler
+import android.os.Looper
 import android.os.IBinder
 import android.provider.Settings
 import android.util.Log
@@ -33,6 +35,14 @@ class VyroxFloatingService : Service() {
     private val cyan = Color.rgb(0, 217, 255)
     private var pauseButton: TextView? = null
     private var controllerTouchThrough = false
+    private val touchSyncHandler = Handler(Looper.getMainLooper())
+    private val touchSyncRunnable = object : Runnable {
+        override fun run() {
+            if (root != null) syncControllerTouchThrough()
+            touchSyncHandler.postDelayed(this, 8L)
+        }
+    }
+    private var shutdownWithoutPausing = false
     private val prefs by lazy { getSharedPreferences(PREFS, MODE_PRIVATE) }
 
     override fun onCreate() {
@@ -47,6 +57,7 @@ class VyroxFloatingService : Service() {
             startAsForeground()
             wm = getSystemService(WINDOW_SERVICE) as WindowManager
             showBubble()
+            touchSyncHandler.post(touchSyncRunnable)
             getSharedPreferences(PREFS, MODE_PRIVATE).edit().putBoolean("enabled", true).apply()
         } catch (error: Exception) {
             Log.e("VYROX", "Floating controller startup failed", error)
@@ -115,8 +126,11 @@ class VyroxFloatingService : Service() {
      * touch-through while automated drawing is actively dispatching.
      */
     private fun syncControllerTouchThrough(force: Boolean? = null) {
-        val shouldPassTouches = force ?: (VyroxDrawingSession.running &&
-            !VyroxDrawingSession.paused && !VyroxDrawingSession.awaitingColor)
+        // Keep the controller touchable between Android gesture dispatches so
+        // PAUSE remains available. Pass touches through only during the active
+        // gesture itself, when injected drawing coordinates must reach the canvas.
+        val shouldPassTouches = force ?: (VyroxDrawingSession.inFlight &&
+            VyroxDrawingSession.running && !VyroxDrawingSession.paused && !VyroxDrawingSession.awaitingColor)
         if (controllerTouchThrough == shouldPassTouches) return
         val lp = params ?: return
         lp.flags = if (shouldPassTouches) {
@@ -572,6 +586,7 @@ class VyroxFloatingService : Service() {
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
         when (intent?.action) {
             ACTION_DISABLE_FLOATING -> {
+                shutdownWithoutPausing = true
                 VyroxDrawingSession.persistProgress(this)
                 stopSelf(startId)
                 return START_NOT_STICKY
@@ -606,8 +621,13 @@ class VyroxFloatingService : Service() {
     }
 
     override fun onDestroy() {
-        // Preserve the drawing checkpoint when the overlay service is closed.
-        VyroxDrawingSession.pause()
+        // Floating OFF only removes the controller. Other shutdown paths pause
+        // and checkpoint the drawing before releasing the foreground service.
+        if (!shutdownWithoutPausing) {
+            VyroxDrawingSession.pause()
+            VyroxDrawingSession.persistProgress(this)
+        }
+        touchSyncHandler.removeCallbacks(touchSyncRunnable)
         getSharedPreferences(PREFS, MODE_PRIVATE).edit().putBoolean("enabled", false).apply()
         runCatching {
             startService(Intent(this, VyroxReferenceOverlayService::class.java)
