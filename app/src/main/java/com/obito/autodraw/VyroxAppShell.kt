@@ -6,6 +6,7 @@ import android.os.Build
 import android.provider.Settings
 import android.widget.Toast
 import androidx.compose.foundation.background
+import androidx.compose.animation.animateContentSize
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.horizontalScroll
@@ -409,7 +410,7 @@ private fun VyroxFeaturePage(title: String, description: String, details: List<S
 @Composable
 private fun ShellCard(title: String, subtitle: String, icon: String, content: @Composable ColumnScope.() -> Unit = {}) {
     Column(
-        Modifier.fillMaxWidth()
+        Modifier.fillMaxWidth().animateContentSize()
             .background(ShellCard, RoundedCornerShape(18.dp))
             .border(1.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = .68f), RoundedCornerShape(18.dp))
             .padding(16.dp),
