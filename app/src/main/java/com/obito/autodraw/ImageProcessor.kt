@@ -58,7 +58,7 @@ object ImageProcessor {
             setPixels(output, 0, width, 0, 0, width, height)
         }
     }
-    suspend fun process(source: Bitmap, mode: String, detail: Float, subMode: String = "FULL"): Bitmap {
+    suspend fun process(source: Bitmap, mode: String, detail: Float, subMode: String = "FULL", brightness: Int = 0, contrast: Float = 1f): Bitmap {
         // Apply the same memory budget and cancellation contract to every mode,
         // including COLOR. Previously COLOR returned before reaching this guard.
         val width = source.width
@@ -87,7 +87,9 @@ object ImageProcessor {
             val r = (pixel ushr 16) and 255
             val g = (pixel ushr 8) and 255
             val b = pixel and 255
-            gray[i] = (0.299 * r + 0.587 * g + 0.114 * b).toInt()
+            val luminance = (0.299 * r + 0.587 * g + 0.114 * b).toInt()
+            gray[i] = (((luminance - 128f) * contrast.coerceIn(0.5f, 2f)) + 128f + brightness.coerceIn(-100, 100))
+                .toInt().coerceIn(0, 255)
         }
         currentCoroutineContext().ensureActive()
         val styleFactor = when (subMode) {
