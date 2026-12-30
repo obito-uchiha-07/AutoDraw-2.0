@@ -27,6 +27,26 @@ object ImageProcessor {
      * sharpening and luminance contrast; no image is uploaded or sent online.
      * This is not a generative AI model.
      */
+    private fun adjustRgb(source: Bitmap, brightness: Int, contrast: Float): Bitmap {
+        val width = source.width
+        val height = source.height
+        val pixels = IntArray(width * height)
+        source.getPixels(pixels, 0, width, 0, 0, width, height)
+        val safeBrightness = brightness.coerceIn(-100, 100)
+        val safeContrast = contrast.coerceIn(0.5f, 2f)
+        for (i in pixels.indices) {
+            val color = pixels[i]
+            fun channel(shift: Int): Int {
+                val value = (color ushr shift) and 255
+                return (((value - 128f) * safeContrast) + 128f + safeBrightness).toInt().coerceIn(0, 255)
+            }
+            pixels[i] = (color and -0x1000000) or (channel(16) shl 16) or (channel(8) shl 8) or channel(0)
+        }
+        return Bitmap.createBitmap(width, height, Bitmap.Config.ARGB_8888).apply {
+            setPixels(pixels, 0, width, 0, 0, width, height)
+        }
+    }
+
     fun enhanceLocally(source: Bitmap): Bitmap {
         val width = source.width
         val height = source.height
@@ -69,10 +89,16 @@ object ImageProcessor {
         currentCoroutineContext().ensureActive()
         if (mode == "COLOR" || mode == "COLOR-QUANTIZATION") {
             require(ColorPalette.isLoaded) { "Load the original 120-colour palette before colour mode" }
-            return if (mode == "COLOR-QUANTIZATION") {
-                ColorPalette.applyQuantizedIfLoadedCancellable(source)
-            } else {
-                ColorPalette.applyIfLoadedCancellable(source)
+            val adjustedSource = if (brightness == 0 && contrast == 1f) source
+                else adjustRgb(source, brightness, contrast)
+            return try {
+                if (mode == "COLOR-QUANTIZATION") {
+                    ColorPalette.applyQuantizedIfLoadedCancellable(adjustedSource)
+                } else {
+                    ColorPalette.applyIfLoadedCancellable(adjustedSource)
+                }
+            } finally {
+                if (adjustedSource !== source && !adjustedSource.isRecycled) adjustedSource.recycle()
             }
         }
         if (mode == "12-SHADE") {
