@@ -28,8 +28,8 @@ class VyroxFloatingService : Service() {
     private var root: View? = null
     private var expanded = false
     private var params: WindowManager.LayoutParams? = null
-    private val neon = Color.rgb(0, 217, 255)
-    private val cyan = Color.rgb(0, 217, 255)
+    private val neon = Color.rgb(121, 92, 255)
+    private val cyan = Color.rgb(53, 167, 255)
     private var pauseButton: TextView? = null
     private var controllerTouchThrough = false
     private val prefs by lazy { getSharedPreferences(PREFS, MODE_PRIVATE) }
@@ -81,14 +81,14 @@ class VyroxFloatingService : Service() {
     }
 
     private fun panelBackground() = GradientDrawable().apply {
-        colors = intArrayOf(Color.rgb(3, 14, 20), Color.rgb(0, 0, 0))
-        cornerRadius = dp(5).toFloat()
+        colors = intArrayOf(Color.rgb(35, 27, 69), Color.rgb(12, 17, 28))
+        cornerRadius = dp(18).toFloat()
         setStroke(dp(1), neon)
     }
 
     private fun buttonBackground(pressed: Boolean = false) = GradientDrawable().apply {
-        setColor(if (pressed) Color.rgb(0, 40, 50) else Color.rgb(5, 12, 18))
-        cornerRadius = dp(4).toFloat()
+        colors = if (pressed) intArrayOf(Color.rgb(67, 48, 126), Color.rgb(35, 27, 69)) else intArrayOf(Color.rgb(32, 43, 59), Color.rgb(20, 28, 42))
+        cornerRadius = dp(12).toFloat()
         setStroke(dp(if (pressed) 2 else 1), if (pressed) cyan else neon)
     }
 
@@ -196,7 +196,7 @@ class VyroxFloatingService : Service() {
         removeCurrent()
         expanded = false
         val bubble = TextView(this).apply {
-            text = "O"
+            text = "V"
             textSize = 13f
             typeface = android.graphics.Typeface.DEFAULT_BOLD
             setTextColor(Color.WHITE)
@@ -207,7 +207,7 @@ class VyroxFloatingService : Service() {
                 setStroke(dp(2), neon)
             }
             elevation = dp(10).toFloat()
-            contentDescription = "Open VYROX drawing controls"
+            contentDescription = "Open VYROX floating drawing controller"
         }
         addOverlay(bubble, dp(30), dp(30), bubble, compact = true)
         bubble.setOnTouchListener { _, event ->
@@ -248,7 +248,7 @@ class VyroxFloatingService : Service() {
             orientation = LinearLayout.HORIZONTAL
             gravity = Gravity.CENTER_VERTICAL
         }
-        val title = label("VYROX  ·  OBITO", 10f)
+        val title = label("VYROX  ·  DRAWING CONTROL", 10f)
         title.typeface = android.graphics.Typeface.DEFAULT_BOLD
         header.addView(title, LinearLayout.LayoutParams(0, dp(30), 1f))
         val collapse = label("—", 18f)
