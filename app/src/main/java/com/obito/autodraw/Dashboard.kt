@@ -1260,7 +1260,8 @@ private fun ActionTile(
     val borderColor = if (selected) Cyan else Color(0xFF287BFF)
     Column(
         modifier.height(42.dp)
-            .background(if (selected) Color(0xFF123B59) else Color(0xFF14263B), RoundedCornerShape(11.dp))
+            .shadow(if (selected) 5.dp else 2.dp, RoundedCornerShape(11.dp), ambientColor = borderColor.copy(alpha = .22f), spotColor = Color.Black.copy(alpha = .3f))
+            .background(Brush.linearGradient(if (selected) listOf(Color(0xFF1B5875), Color(0xFF10283D)) else listOf(Color(0xFF1A3048), Color(0xFF101B2C))), RoundedCornerShape(11.dp))
             .border(1.dp, borderColor.copy(alpha = if (enabled) .95f else .35f), RoundedCornerShape(11.dp))
             .clickable(enabled = enabled, onClick = onClick)
             .padding(horizontal = 3.dp, vertical = 4.dp),
@@ -1314,8 +1315,9 @@ private fun uiGlyph(label: String): String {
 @Composable
 private fun PanelCard(title: String, subtitle: String, content: @Composable ColumnScope.() -> Unit) {
     val accent = uiAccent(title)
-    Column(Modifier.fillMaxWidth().background(VyroxDesign.Glass, RoundedCornerShape(16.dp))
-        .border(1.dp, accent.copy(alpha = .42f), RoundedCornerShape(16.dp)).padding(VyroxDesign.SPACE_2.dp),
+    Column(Modifier.fillMaxWidth().shadow(9.dp, RoundedCornerShape(16.dp), ambientColor = VyroxDesign.AmbientCyan, spotColor = VyroxDesign.AmbientBlue)
+        .background(VyroxDesign.GlassBrush, RoundedCornerShape(16.dp))
+        .border(1.dp, accent.copy(alpha = .48f), RoundedCornerShape(16.dp)).padding(VyroxDesign.SPACE_2.dp),
         verticalArrangement = Arrangement.spacedBy(VyroxDesign.SPACE_1.dp)) {
         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(9.dp)) {
             Box(Modifier.size(29.dp).background(accent.copy(alpha = .13f), RoundedCornerShape(9.dp))
@@ -1378,7 +1380,7 @@ private fun SmallButton(text: String, enabled: Boolean = true, modifier: Modifie
     Box(modifier.heightIn(min = 37.dp)
         .shadow(if (pressed && enabled) 5.dp else 0.dp, RoundedCornerShape(10.dp), ambientColor = accent, spotColor = accent)
         .border(if (pressed && enabled) 1.5.dp else 1.dp, accent.copy(alpha = if (enabled) .78f else .22f), RoundedCornerShape(10.dp))
-        .background(if (pressed && enabled) accent.copy(alpha = .16f) else Color(0xFF14263B), RoundedCornerShape(10.dp))
+        .background(Brush.linearGradient(if (pressed && enabled) listOf(accent.copy(alpha = .25f), accent.copy(alpha = .08f)) else listOf(Color(0xFF1A3048), Color(0xFF101B2C))), RoundedCornerShape(10.dp))
         .clickable(interactionSource = interaction, indication = null, enabled = enabled, onClick = onClick)
         .padding(horizontal = 8.dp, vertical = 6.dp), contentAlignment = Alignment.Center) {
         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(4.dp)) {
