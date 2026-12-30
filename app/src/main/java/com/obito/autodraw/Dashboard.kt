@@ -4,6 +4,9 @@ import android.graphics.Bitmap
 import android.app.ActivityManager
 import android.graphics.BitmapFactory
 import android.graphics.Matrix
+import android.content.ContentValues
+import android.os.Build
+import android.provider.MediaStore
 import android.graphics.ImageDecoder
 import androidx.exifinterface.media.ExifInterface
 import android.content.Intent
@@ -176,21 +179,46 @@ private fun isVyroxAccessibilityEnabled(context: android.content.Context): Boole
 }
 
 private fun applyDrawingImageTransform(
-    source: Bitmap,
-    rotationDegrees: Int,
-    flipHorizontal: Boolean,
-    flipVertical: Boolean
+    source: Bitmap, rotationDegrees: Int, flipHorizontal: Boolean, flipVertical: Boolean, cropInsetPercent: Int
 ): Bitmap {
-    if (rotationDegrees % 360 == 0 && !flipHorizontal && !flipVertical) return source
-    val matrix = Matrix().apply {
-        if (rotationDegrees % 360 != 0) postRotate(rotationDegrees.toFloat())
-        if (flipHorizontal || flipVertical) {
-            postScale(if (flipHorizontal) -1f else 1f, if (flipVertical) -1f else 1f)
+    val transformed = if (rotationDegrees % 360 != 0 || flipHorizontal || flipVertical) {
+        val matrix = Matrix().apply {
+            if (rotationDegrees % 360 != 0) postRotate(rotationDegrees.toFloat())
+            if (flipHorizontal || flipVertical) postScale(if (flipHorizontal) -1f else 1f, if (flipVertical) -1f else 1f)
+        }
+        Bitmap.createBitmap(source, 0, 0, source.width, source.height, matrix, true)
+    } else source
+    if (transformed !== source && !source.isRecycled) source.recycle()
+    val insetX = (transformed.width * cropInsetPercent.coerceIn(0, 20) / 100).coerceAtMost((transformed.width - 1) / 2)
+    val insetY = (transformed.height * cropInsetPercent.coerceIn(0, 20) / 100).coerceAtMost((transformed.height - 1) / 2)
+    if (insetX == 0 && insetY == 0) return transformed
+    val cropped = Bitmap.createBitmap(transformed, insetX, insetY,
+        (transformed.width - insetX * 2).coerceAtLeast(1), (transformed.height - insetY * 2).coerceAtLeast(1))
+    if (cropped !== transformed && !transformed.isRecycled) transformed.recycle()
+    return cropped
+}
+
+private fun exportPreviewToGallery(context: android.content.Context, bitmap: Bitmap): Boolean {
+    val values = ContentValues().apply {
+        put(MediaStore.Images.Media.DISPLAY_NAME, "VYROX-DRAW-${System.currentTimeMillis()}.png")
+        put(MediaStore.Images.Media.MIME_TYPE, "image/png")
+        if (Build.VERSION.SDK_INT >= 29) {
+            put(MediaStore.Images.Media.RELATIVE_PATH, "Pictures/VYROX-DRAW")
+            put(MediaStore.Images.Media.IS_PENDING, 1)
         }
     }
-    val transformed = Bitmap.createBitmap(source, 0, 0, source.width, source.height, matrix, true)
-    if (transformed !== source && !source.isRecycled) source.recycle()
-    return transformed
+    val uri = context.contentResolver.insert(MediaStore.Images.Media.EXTERNAL_CONTENT_URI, values) ?: return false
+    return try {
+        context.contentResolver.openOutputStream(uri)?.use { check(bitmap.compress(Bitmap.CompressFormat.PNG, 100, it)) }
+            ?: error("Could not open gallery output")
+        if (Build.VERSION.SDK_INT >= 29) {
+            values.clear(); values.put(MediaStore.Images.Media.IS_PENDING, 0)
+            context.contentResolver.update(uri, values, null, null)
+        }
+        true
+    } catch (_: Exception) {
+        context.contentResolver.delete(uri, null, null); false
+    }
 }
 
 @Composable
@@ -200,6 +228,14 @@ fun VyroxDashboard() {
         context.getSharedPreferences("vyrox_image_adjustments", android.content.Context.MODE_PRIVATE)
     }
     var imageUri by remember { mutableStateOf<Uri?>(null) }
+    var queuedImages by remember { mutableStateOf<List<Uri>>(emptyList()) }
+    var queueIndex by remember { mutableIntStateOf(0) }
+    var cropInsetPercent by remember { mutableIntStateOf(adjustmentPrefs.getInt("crop_inset", 0)) }
+    var showSaveProjectDialog by remember { mutableStateOf(false) }
+    var showProjectsDialog by remember { mutableStateOf(false) }
+    var projectName by remember { mutableStateOf(VyroxProjectStore.suggestedName()) }
+    var savedProjects by remember { mutableStateOf(VyroxProjectStore.list(context)) }
+    var rateHistory by remember { mutableStateOf(listOf<Float>()) }
     var mode by remember { mutableStateOf("OUTLINE") }
     var subMode by remember { mutableStateOf(defaultSubMode("OUTLINE")) }
     var performanceProfile by remember { mutableStateOf("BALANCED") }
@@ -268,8 +304,11 @@ fun VyroxDashboard() {
     val palettePicker = rememberLauncherForActivityResult(ActivityResultContracts.GetContent()) { uri ->
         paletteUri = uri
     }
+    val multiImagePicker = rememberLauncherForActivityResult(ActivityResultContracts.GetMultipleContents()) { uris ->
+        if (uris.isNotEmpty()) { queuedImages = uris; queueIndex = 0; imageUri = uris.first(); addEvent("Image queue loaded · ${uris.size} images") }
+    }
 
-    LaunchedEffect(detailLevel, brightness, contrast, rotationDegrees, flipHorizontal, flipVertical) {
+    LaunchedEffect(detailLevel, brightness, contrast, rotationDegrees, flipHorizontal, flipVertical, cropInsetPercent) {
         adjustmentPrefs.edit()
             .putFloat("detail", detailLevel)
             .putFloat("brightness", brightness)
@@ -277,11 +316,16 @@ fun VyroxDashboard() {
             .putInt("rotation", rotationDegrees)
             .putBoolean("flip_horizontal", flipHorizontal)
             .putBoolean("flip_vertical", flipVertical)
+            .putInt("crop_inset", cropInsetPercent)
             .apply()
     }
 
     LaunchedEffect(Unit) {
-        while (true) { accessibilityEnabled = isVyroxAccessibilityEnabled(context); delay(1500) }
+        while (true) {
+            accessibilityEnabled = isVyroxAccessibilityEnabled(context)
+            rateHistory = (rateHistory + VyroxDrawingSession.actualBatchesPerSecond.coerceAtLeast(0f)).takeLast(36)
+            delay(1000)
+        }
     }
 
     LaunchedEffect(Unit) {
@@ -322,7 +366,7 @@ fun VyroxDashboard() {
         if (loaded) { currentColorIndex = 0; completedColors = 0 }
     }
 
-    LaunchedEffect(imageUri, mode, subMode, paletteMessage, detailLevel, brightness, contrast, rotationDegrees, flipHorizontal, flipVertical) {
+    LaunchedEffect(imageUri, mode, subMode, paletteMessage, detailLevel, brightness, contrast, rotationDegrees, flipHorizontal, flipVertical, cropInsetPercent) {
         val uri = imageUri ?: return@LaunchedEffect
         if (mode in setOf("COLOR", "COLOR-QUANTIZATION") && !ColorPalette.isLoaded) {
             processing = false
@@ -374,7 +418,7 @@ fun VyroxDashboard() {
                                     context, uri, sample, targetWidth, targetHeight
                                 )
                                 val workingBitmap = applyDrawingImageTransform(
-                                    decodedBitmap, rotationDegrees, flipHorizontal, flipVertical
+                                    decodedBitmap, rotationDegrees, flipHorizontal, flipVertical, cropInsetPercent
                                 )
                                 decoded = workingBitmap
                                 processed = ImageProcessor.process(
@@ -514,6 +558,24 @@ fun VyroxDashboard() {
                                     }
                                 }
                                 NeonButton(if (imageUri == null) "＋  SELECT IMAGE" else "CHANGE IMAGE") { picker.launch("image/*") }
+                                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                                    SmallButton("IMAGE QUEUE") { multiImagePicker.launch("image/*") }
+                                    SmallButton("SAVE PROJECT") {
+                                        if (imageUri == null) Toast.makeText(context, "Select an image first", Toast.LENGTH_SHORT).show()
+                                        else { projectName = VyroxProjectStore.suggestedName(); showSaveProjectDialog = true }
+                                    }
+                                    SmallButton("PROJECTS") { savedProjects = VyroxProjectStore.list(context); showProjectsDialog = true }
+                                }
+                                if (queuedImages.isNotEmpty()) {
+                                    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
+                                        Text("QUEUE ${queueIndex + 1}/${queuedImages.size}", color = Neon, fontSize = 9.sp, fontWeight = FontWeight.Bold)
+                                        Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+                                            SmallButton("PREV") { queueIndex = (queueIndex - 1).coerceAtLeast(0); imageUri = queuedImages[queueIndex] }
+                                            SmallButton("NEXT") { queueIndex = (queueIndex + 1).coerceAtMost(queuedImages.lastIndex); imageUri = queuedImages[queueIndex] }
+                                            SmallButton("CLEAR") { queuedImages = emptyList(); queueIndex = 0 }
+                                        }
+                                    }
+                                }
                                 if (imageUri != null || strokePlan != null) {
                                     Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End) {
                                         SmallButton("REMOVE IMAGE") { resetSession("READY · SELECT AN IMAGE") }
@@ -607,12 +669,14 @@ fun VyroxDashboard() {
                                 }
                                 Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End) {
                                     SmallButton("RESET ADJUSTMENTS") {
-                                        detailLevel = 70f
-                                        brightness = 0f
-                                        contrast = 1f
-                                        rotationDegrees = 0
-                                        flipHorizontal = false
-                                        flipVertical = false
+                                        detailLevel = 70f; brightness = 0f; contrast = 1f
+                                        rotationDegrees = 0; flipHorizontal = false; flipVertical = false
+                                        cropInsetPercent = 0
+                                    }
+                                    SmallButton("EXPORT PREVIEW") {
+                                        val bitmap = processedPreview
+                                        val ok = bitmap != null && exportPreviewToGallery(context, bitmap)
+                                        Toast.makeText(context, if (ok) "Saved to Pictures/VYROX-DRAW" else "Preview export failed", Toast.LENGTH_SHORT).show()
                                     }
                                 }
                             }
@@ -642,6 +706,30 @@ fun VyroxDashboard() {
                             PanelCard("EXECUTION SPEED", "ALTERNATING H/V LINES · ULTRA OVERDRIVE SPEED CONTROL") {
                                 SpeedExecutionControls()
                             }
+                            PanelCard("LIVE PERFORMANCE", "MEASURED BATCH THROUGHPUT · LAST 36 SECONDS") {
+                                val peak = (rateHistory.maxOrNull() ?: 0f).coerceAtLeast(1f)
+                                Row(Modifier.fillMaxWidth().height(64.dp), horizontalArrangement = Arrangement.spacedBy(3.dp), verticalAlignment = Alignment.Bottom) {
+                                    rateHistory.forEach { sample ->
+                                        Box(Modifier.weight(1f).height((sample / peak * 58f).coerceAtLeast(2f).dp)
+                                            .background(Neon.copy(alpha = 0.35f + 0.65f * (sample / peak).coerceIn(0f, 1f)),
+                                                RoundedCornerShape(topStart = 2.dp, topEnd = 2.dp)))
+                                    }
+                                }
+                                Text("CURRENT ${"%.2f".format(VyroxDrawingSession.actualBatchesPerSecond)} BATCH/SEC · PEAK ${"%.2f".format(rateHistory.maxOrNull() ?: 0f)}", color = Neon, fontSize = 10.sp)
+                                Text("STROKES ${VyroxDrawingSession.completed} · BATCHES ${VyroxDrawingSession.completedBatches} · FAILED ${VyroxDrawingSession.failedBatches}", color = Muted, fontSize = 9.sp)
+                                Text("LAST BATCH ${VyroxDrawingSession.lastBatchDurationMs} MS · REMAINING ${VyroxDrawingSession.estimatedRemainingSeconds} SEC", color = Muted, fontSize = 9.sp)
+                            }
+                            PanelCard("DEVICE READINESS", "LOCAL CHECKS BEFORE DRAWING") {
+                                val am = context.getSystemService(android.content.Context.ACTIVITY_SERVICE) as ActivityManager
+                                val overlayAllowed = if (Build.VERSION.SDK_INT >= 23) Settings.canDrawOverlays(context) else true
+                                Text("ANDROID ${Build.VERSION.RELEASE} · API ${Build.VERSION.SDK_INT}", color = Color.White, fontSize = 10.sp)
+                                Text("MEMORY CLASS ${am.memoryClass} MB · LOW RAM ${am.isLowRamDevice}", color = Muted, fontSize = 9.sp)
+                                Text("ACCESSIBILITY · ${if (accessibilityEnabled) "ENABLED" else "NOT ENABLED"}", color = if (accessibilityEnabled) Neon else Color(0xFFFFB45B), fontSize = 10.sp)
+                                Text("FLOATING OVERLAY · ${if (overlayAllowed) "ALLOWED" else "NOT ALLOWED"}", color = if (overlayAllowed) Neon else Color(0xFFFFB45B), fontSize = 10.sp)
+                                if (!overlayAllowed) OutlinedButton(onClick = {
+                                    context.startActivity(Intent(Settings.ACTION_MANAGE_OVERLAY_PERMISSION, Uri.parse("package:${context.packageName}")))
+                                }, modifier = Modifier.fillMaxWidth()) { Text("ENABLE FLOATING OVERLAY") }
+                            }
                             PanelCard("QUICK CONTROLS", "FLOATING CONTROLLER · SMART FRAME · ACCESSIBILITY") {
                                 FloatingLauncherControls(Modifier.fillMaxWidth())
                                 SmartDrawingFrameControl(Modifier.fillMaxWidth())
@@ -651,6 +739,61 @@ fun VyroxDashboard() {
                             }
                         }
                 }
+            }
+            if (showSaveProjectDialog) {
+                AlertDialog(
+                    onDismissRequest = { showSaveProjectDialog = false },
+                    title = { Text("Save drawing project") },
+                    text = { OutlinedTextField(value = projectName, onValueChange = { projectName = it }, label = { Text("Project name") }, singleLine = true) },
+                    confirmButton = {
+                        TextButton(onClick = {
+                            val source = imageUri
+                            if (source != null) {
+                                val result = runCatching { VyroxProjectStore.save(context, source, projectName, mode, subMode,
+                                    detailLevel, brightness.toInt(), contrast, rotationDegrees, flipHorizontal, flipVertical) }
+                                if (result.isSuccess) {
+                                    savedProjects = VyroxProjectStore.list(context)
+                                    Toast.makeText(context, "Project saved on this device", Toast.LENGTH_SHORT).show()
+                                } else Toast.makeText(context, result.exceptionOrNull()?.message ?: "Save failed", Toast.LENGTH_LONG).show()
+                            }
+                            showSaveProjectDialog = false
+                        }) { Text("SAVE") }
+                    },
+                    dismissButton = { TextButton(onClick = { showSaveProjectDialog = false }) { Text("CANCEL") } }
+                )
+            }
+            if (showProjectsDialog) {
+                AlertDialog(
+                    onDismissRequest = { showProjectsDialog = false },
+                    title = { Text("Saved projects") },
+                    text = {
+                        Column(Modifier.heightIn(max = 420.dp).verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                            if (savedProjects.isEmpty()) Text("No saved projects yet.")
+                            savedProjects.forEach { project ->
+                                Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                                    Column(Modifier.weight(1f)) {
+                                        Text(project.name, fontWeight = FontWeight.Bold)
+                                        Text("${project.mode} · ${java.text.SimpleDateFormat("dd MMM yyyy, HH:mm", java.util.Locale.getDefault()).format(java.util.Date(project.savedAt))}", fontSize = 10.sp, color = Muted)
+                                    }
+                                    TextButton(onClick = {
+                                        imageUri = project.imageUri; mode = project.mode; subMode = project.subMode
+                                        detailLevel = project.detail; brightness = project.brightness.toFloat()
+                                        contrast = project.contrast; rotationDegrees = project.rotation
+                                        flipHorizontal = project.flipHorizontal; flipVertical = project.flipVertical
+                                        cropInsetPercent = 0; queuedImages = emptyList(); queueIndex = 0
+                                        showProjectsDialog = false
+                                    }) { Text("OPEN") }
+                                    TextButton(onClick = {
+                                        VyroxProjectStore.delete(context, project)
+                                        savedProjects = VyroxProjectStore.list(context)
+                                    }) { Text("DELETE") }
+                                }
+                                HorizontalDivider()
+                            }
+                        }
+                    },
+                    confirmButton = { TextButton(onClick = { showProjectsDialog = false }) { Text("CLOSE") } }
+                )
             }
             Text(
                 "OBITO UCHIHA",
