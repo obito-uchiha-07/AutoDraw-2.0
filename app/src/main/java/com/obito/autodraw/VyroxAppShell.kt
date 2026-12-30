@@ -255,35 +255,6 @@ private fun VyroxAppShellContent(theme: String, onThemeChange: (String) -> Unit)
 }
 
 @Composable
-private fun VyroxHomePage(onOpen: (VyroxPage) -> Unit) {
-    Column(
-        Modifier.fillMaxSize().background(ShellBg).verticalScroll(rememberScrollState()).padding(16.dp),
-        verticalArrangement = Arrangement.spacedBy(14.dp)
-    ) {
-        Column(Modifier.fillMaxWidth().background(
-            androidx.compose.ui.graphics.Brush.linearGradient(listOf(ShellViolet.copy(alpha = .24f), ShellCard)),
-            RoundedCornerShape(22.dp)
-        ).padding(22.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-            Text("VYROX", color = ShellText, fontSize = 32.sp, fontWeight = FontWeight.Black, letterSpacing = 4.sp)
-            Text("Turn images into precise drawing paths.", color = ShellBlue, fontSize = 14.sp)
-            Text("Choose a workspace to get started.", color = ShellMuted, fontSize = 12.sp)
-            Button(onClick = { onOpen(VyroxPage.DRAWING) }, colors = ButtonDefaults.buttonColors(containerColor = ShellViolet)) {
-                Text("Open Drawing Workspace")
-            }
-        }
-        listOf(
-            VyroxPage.TOOLS to "Edit, adjust and prepare images",
-            VyroxPage.QUEUE to "Manage multiple images",
-            VyroxPage.PROJECTS to "Continue saved drawing projects",
-            VyroxPage.PERMISSIONS to "Check required Android access",
-            VyroxPage.SETTINGS to "Choose the app appearance"
-        ).forEach { (item, subtitle) ->
-            ShellCard(item.label, subtitle, item.icon) { onOpen(item) }
-        }
-    }
-}
-
-@Composable
 private fun VyroxSettingsPage(theme: String, onThemeChange: (String) -> Unit) {
     Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(16.dp),
         verticalArrangement = Arrangement.spacedBy(12.dp)) {
