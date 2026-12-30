@@ -112,8 +112,8 @@ class SmartDrawingFrameService : Service() {
             text = if (isMove) "✥" else "↘"
             textSize = 16f
             gravity = Gravity.CENTER
-            setTextColor(0xFF00D9FF.toInt())
-            setBackgroundColor(0xCC05070B.toInt())
+            setTextColor(0xFFB8A8FF.toInt())
+            setBackgroundColor(0xEE171F2D.toInt())
             contentDescription = if (isMove) "Move Smart Drawing Frame" else "Resize Smart Drawing Frame"
         }
         val type = if (android.os.Build.VERSION.SDK_INT >= 26) WindowManager.LayoutParams.TYPE_APPLICATION_OVERLAY else WindowManager.LayoutParams.TYPE_PHONE
@@ -192,36 +192,36 @@ class SmartDrawingFrameService : Service() {
     private inner class FrameView : View(this@SmartDrawingFrameService) {
         private val density = resources.displayMetrics.density
         private val outerPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-            color = 0xFF00D9FF.toInt()
+            color = 0xFF795CFF.toInt()
             style = Paint.Style.STROKE
-            strokeWidth = 6f * density
+            strokeWidth = 4.5f * density
         }
         private val accentPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-            color = 0xFF8AF2FF.toInt()
+            color = 0xFF35A7FF.toInt()
             style = Paint.Style.STROKE
             strokeWidth = 3.2f * density
         }
         private val innerPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-            color = 0xCC00AFCF.toInt()
+            color = 0xAA795CFF.toInt()
             style = Paint.Style.STROKE
             strokeWidth = 2.2f * density
         }
         private val tickPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-            color = 0xCC00D9FF.toInt()
+            color = 0xCC35A7FF.toInt()
             style = Paint.Style.STROKE
             strokeWidth = 1.5f * density
         }
         private val handlePaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-            color = 0xEE00D9FF.toInt()
+            color = 0xEEB8A8FF.toInt()
             style = Paint.Style.FILL
         }
         private val namePaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-            color = 0xE600D9FF.toInt()
+            color = 0xE6B8A8FF.toInt()
             textSize = 10f * density
             typeface = Typeface.create(Typeface.MONOSPACE, Typeface.BOLD)
         }
         private val metaPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-            color = 0xAA00D9FF.toInt()
+            color = 0xAA8DA1C7.toInt()
             textSize = 7f * density
             typeface = Typeface.create(Typeface.MONOSPACE, Typeface.NORMAL)
         }
@@ -265,7 +265,7 @@ class SmartDrawingFrameService : Service() {
             canvas.drawLine(midX - target, midY, midX + target, midY, tickPaint)
             canvas.drawLine(midX, midY - target, midX, midY + target, tickPaint)
             canvas.drawCircle(midX, midY, 3f * density, handlePaint)
-            canvas.drawText("VYROX  /  SMART FRAME", inset + 12f * density, inset + 19f * density, namePaint)
+            canvas.drawText("VYROX  /  SMART DRAWING FRAME", inset + 12f * density, inset + 19f * density, namePaint)
             canvas.drawText("ACTIVE DRAW BOUNDARY", inset + 12f * density, inset + 31f * density, metaPaint)
             val sizeLabel = "${width} × ${height}"
             canvas.drawText(sizeLabel, right - namePaint.measureText(sizeLabel) - 12f * density, bottom - 13f * density, metaPaint)
