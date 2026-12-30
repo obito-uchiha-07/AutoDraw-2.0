@@ -4,6 +4,7 @@ import android.content.Intent
 import android.net.Uri
 import android.os.Build
 import android.provider.Settings
+import android.widget.Toast
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
@@ -33,35 +34,39 @@ fun FloatingLauncherControls(modifier: Modifier = Modifier) {
             delay(350)
         }
     }
-    val activeGreen = Color(0xFF00A85A)
-    val inactive = Color(0xFF424A55)
+    val activeGreen = Color(0xFF087FC4)
+    val inactive = Color(0xFF263341)
     Row(
         modifier = modifier
             .widthIn(max = 220.dp)
-            .height(48.dp)
+            .height(34.dp)
             .background(if (enabled) activeGreen else inactive, RoundedCornerShape(50))
             .clickable {
                 if (enabled) {
                     context.stopService(Intent(context, VyroxFloatingService::class.java))
+                    Toast.makeText(context, "FLOATING CONTROLLER DISABLED", Toast.LENGTH_SHORT).show()
                 } else if (!hasPermission) {
+                    Toast.makeText(context, "ALLOW DISPLAY OVER OTHER APPS", Toast.LENGTH_SHORT).show()
                     context.startActivity(Intent(Settings.ACTION_MANAGE_OVERLAY_PERMISSION, Uri.parse("package:" + context.packageName)))
                 } else {
                     val intent = Intent(context, VyroxFloatingService::class.java)
                     if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) context.startForegroundService(intent) else context.startService(intent)
+                    Toast.makeText(context, "FLOATING CONTROLLER ENABLED", Toast.LENGTH_SHORT).show()
                 }
             }
             .padding(horizontal = 10.dp, vertical = 6.dp),
         verticalAlignment = Alignment.CenterVertically
     ) {
         Text(
-            if (enabled) "Online" else "Offline",
-            modifier = Modifier.weight(1f).padding(start = 8.dp),
+            if (enabled) "FLOATING ON" else "FLOATING OFF",
+            modifier = Modifier.weight(1f).padding(start = 2.dp),
             color = Color.White,
-            fontSize = 16.sp,
-            fontWeight = FontWeight.Medium
+            fontSize = 9.sp,
+            fontWeight = FontWeight.Bold,
+            maxLines = 1
         )
         Box(
-            Modifier.size(34.dp).background(Color.White, CircleShape),
+            Modifier.size(22.dp).background(Color.White, CircleShape),
             contentAlignment = Alignment.Center
         ) {
             Box(Modifier.size(7.dp).background(if (enabled) activeGreen else inactive, CircleShape))
