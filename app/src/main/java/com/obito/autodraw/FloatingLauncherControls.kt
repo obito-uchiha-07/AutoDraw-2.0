@@ -42,13 +42,13 @@ fun FloatingLauncherControls(modifier: Modifier = Modifier) {
         }
     }
 
-    val neon = Color(0xFF27DFFF)
+    val neon = Color(0xFF48F4FF)
     val trackOn by animateColorAsState(
-        targetValue = if (enabled) Color(0xFF073D50) else Color(0xFF202D3C),
+        targetValue = if (enabled) Color(0xFF07566B) else Color(0xFF26394B),
         label = "floatingTrack"
     )
     val borderOn by animateColorAsState(
-        targetValue = if (enabled) neon else Color(0xFF536477),
+        targetValue = if (enabled) neon else Color(0xFF48F4FF),
         label = "floatingBorder"
     )
     val knobOffset by animateDpAsState(
@@ -87,7 +87,7 @@ fun FloatingLauncherControls(modifier: Modifier = Modifier) {
         verticalArrangement = Arrangement.spacedBy(3.dp)
     ) {
         Text(
-            text = if (enabled) "ACTIVE" else "DISABLE",
+            text = if (enabled) "CONTROLLER ON" else "CONTROLLER OFF",
             color = if (enabled) neon else Color(0xFF9AA9BA),
             fontSize = 8.sp,
             fontWeight = FontWeight.ExtraBold,
