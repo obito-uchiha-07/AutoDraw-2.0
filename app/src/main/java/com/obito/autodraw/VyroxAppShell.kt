@@ -52,10 +52,10 @@ fun VyroxAppShell() {
         else -> true
     }
     val scheme = if (darkTheme) darkColorScheme(
-        primary = Color(0xFF00CFFF), secondary = Color(0xFF37F4FF),
-        background = Color(0xFF050B14), surface = Color(0xFF0D1D2C), surfaceVariant = Color(0xFF123047), outlineVariant = Color(0xFF168FB0),
-        onBackground = Color(0xFFF4F6FB), onSurface = Color(0xFFF4F6FB),
-        onSurfaceVariant = Color(0xFF9AA6BA)
+        primary = Color(0xFF00CFFF), secondary = Color(0xFF287BFF),
+        background = Color(0xFF070B14), surface = Color(0xFF101A2B), surfaceVariant = Color(0xFF14263B), outlineVariant = Color(0xFF287BFF),
+        onBackground = Color(0xFFF5FAFF), onSurface = Color(0xFFF5FAFF),
+        onSurfaceVariant = Color(0xFF9AAEC4)
     ) else lightColorScheme(
         primary = Color(0xFF087BDF), secondary = Color(0xFF009FC7),
         background = Color(0xFFF4F6FB), surface = Color(0xFFFFFFFF),
@@ -64,7 +64,7 @@ fun VyroxAppShell() {
     )
     androidx.compose.runtime.SideEffect {
         (context as? android.app.Activity)?.window?.let { window ->
-            window.statusBarColor = if (darkTheme) android.graphics.Color.rgb(11, 14, 20) else android.graphics.Color.rgb(244, 246, 251)
+            window.statusBarColor = if (darkTheme) android.graphics.Color.rgb(7, 11, 20) else android.graphics.Color.rgb(244, 246, 251)
             window.navigationBarColor = if (darkTheme) android.graphics.Color.rgb(11, 14, 20) else android.graphics.Color.rgb(244, 246, 251)
             window.decorView.systemUiVisibility = if (darkTheme) 0 else
                 android.view.View.SYSTEM_UI_FLAG_LIGHT_STATUS_BAR or android.view.View.SYSTEM_UI_FLAG_LIGHT_NAVIGATION_BAR
@@ -99,7 +99,7 @@ private fun VyroxAppShellContent(theme: String, onThemeChange: (String) -> Unit)
                     Text("VYROX", color = ShellText, fontSize = 25.sp, fontWeight = FontWeight.Black, letterSpacing = 3.sp)
                     Text("DRAWING WORKSPACE", color = ShellBlue, fontSize = 10.sp)
                 }
-                HorizontalDivider(color = ShellViolet.copy(alpha = .35f))
+                HorizontalDivider(color = ShellViolet.copy(alpha = .48f))
                 listOf(VyroxPage.HOME, VyroxPage.DRAWING_VIEW, VyroxPage.PROJECTS, VyroxPage.SETTINGS, VyroxPage.PERMISSIONS, VyroxPage.HELP, VyroxPage.ABOUT).forEach { item ->
                     NavigationDrawerItem(
                         label = { Text(item.label) },
@@ -229,7 +229,7 @@ private fun VyroxHomePage(onOpen: (VyroxPage) -> Unit) {
         verticalArrangement = Arrangement.spacedBy(14.dp)
     ) {
         Column(Modifier.fillMaxWidth().background(
-            androidx.compose.ui.graphics.Brush.linearGradient(listOf(ShellViolet.copy(alpha = .18f), ShellCard)),
+            androidx.compose.ui.graphics.Brush.linearGradient(listOf(ShellViolet.copy(alpha = .24f), ShellCard)),
             RoundedCornerShape(22.dp)
         ).padding(22.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
             Text("VYROX", color = ShellText, fontSize = 32.sp, fontWeight = FontWeight.Black, letterSpacing = 4.sp)
@@ -411,7 +411,7 @@ private fun ShellCard(title: String, subtitle: String, icon: String, content: @C
     Column(
         Modifier.fillMaxWidth()
             .background(ShellCard, RoundedCornerShape(18.dp))
-            .border(1.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = .55f), RoundedCornerShape(18.dp))
+            .border(1.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = .68f), RoundedCornerShape(18.dp))
             .padding(16.dp),
         verticalArrangement = Arrangement.spacedBy(10.dp)
     ) {
