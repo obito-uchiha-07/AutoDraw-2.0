@@ -698,17 +698,17 @@ fun VyroxDashboard(page: String = "DRAWING", modifier: Modifier = Modifier) {
     MaterialTheme(colorScheme = dashboardColorScheme) {
         Box(modifier.fillMaxSize().background(Background)) {
             Column(
-                Modifier.fillMaxSize().windowInsetsPadding(WindowInsets.safeDrawing)
-                    .background(Background.copy(alpha = .78f)).padding(horizontal = 14.dp, vertical = 12.dp),
-                verticalArrangement = Arrangement.spacedBy(10.dp)
+                Modifier.fillMaxSize().navigationBarsPadding()
+                    .background(Background.copy(alpha = .78f)).padding(horizontal = 10.dp, vertical = 8.dp),
+                verticalArrangement = Arrangement.spacedBy(8.dp)
             ) {
                 Column(
                     Modifier.weight(1f).fillMaxWidth().verticalScroll(rememberScrollState()),
-                    verticalArrangement = Arrangement.spacedBy(10.dp)
+                    verticalArrangement = Arrangement.spacedBy(8.dp)
                 ) {
                     run {
                             if (page in setOf("DRAWING", "TOOLS", "QUEUE", "PROJECTS", "DRAWING_VIEW")) {
-                            PanelCard("DRAWING WORKSPACE", "") {
+                            PanelCard("IMAGE WORKSPACE", "") {
                                 if (page == "DRAWING") {
                                     if (previewImage != null) {
                                         Image(previewImage!!, contentDescription = "Selected drawing preview",
@@ -748,15 +748,12 @@ fun VyroxDashboard(page: String = "DRAWING", modifier: Modifier = Modifier) {
                                 }
                                 when (page) {
                                     "DRAWING" -> {
-                                        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                                            SmallButton(if (imageUri == null) "SELECT IMAGE" else "CHANGE IMAGE", enabled = !drawingActive) {
+                                        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(7.dp)) {
+                                            SmallButton(if (imageUri == null) "SELECT IMAGE" else "CHANGE IMAGE", enabled = !drawingActive, modifier = Modifier.weight(1f)) {
                                                 if (!drawingActive) picker.launch("image/*")
                                             }
-                                            if (imageUri != null) SmallButton("REMOVE", enabled = !drawingActive) {
+                                            if (imageUri != null) SmallButton("REMOVE IMAGE", enabled = !drawingActive, modifier = Modifier.weight(1f)) {
                                                 if (!drawingActive) resetSession("READY · SELECT AN IMAGE")
-                                            }
-                                            SmallButton("SAVE PROJECT", enabled = imageUri != null && !drawingActive) {
-                                                projectName = VyroxProjectStore.suggestedName(); showSaveProjectDialog = true
                                             }
                                         }
                                     }
@@ -879,15 +876,21 @@ fun VyroxDashboard(page: String = "DRAWING", modifier: Modifier = Modifier) {
                             }
                             if (page == "DRAWING") {
                                 Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(7.dp)) {
-                                    SmallButton(if (showAdjustments) "EDIT ON" else "EDIT", enabled = !drawingActive) {
+                                    ActionTile("EDIT", if (showAdjustments) "ENABLED" else "DISABLED", "⚙", showAdjustments, !drawingActive, Modifier.weight(1f)) {
                                         showAdjustments = !showAdjustments
                                         if (showAdjustments) showWorkflow = false
                                         Toast.makeText(context, if (showAdjustments) "EDITING ENABLED" else "EDITING DISABLED", Toast.LENGTH_SHORT).show()
                                     }
-                                    SmallButton(if (showWorkflow) "WORKFLOW ON" else "WORKFLOW", enabled = !drawingActive) {
+                                    ActionTile("WORKFLOW", if (showWorkflow) "ENABLED" else "DISABLED", "▣", showWorkflow, !drawingActive, Modifier.weight(1f)) {
                                         showWorkflow = !showWorkflow
                                         if (showWorkflow) showAdjustments = false
                                         Toast.makeText(context, if (showWorkflow) "DRAWING WORKFLOW OPENED" else "DRAWING WORKFLOW CLOSED", Toast.LENGTH_SHORT).show()
+                                    }
+                                    ActionTile("SAVE", "PROJECT", "▤", false, imageUri != null && !drawingActive, Modifier.weight(1f)) {
+                                        if (imageUri != null && !drawingActive) {
+                                            projectName = VyroxProjectStore.suggestedName()
+                                            showSaveProjectDialog = true
+                                        }
                                     }
                                 }
                             }
@@ -1239,9 +1242,29 @@ private fun SpeedExecutionControls() {
 }
 
 @Composable
+private fun ActionTile(
+    title: String, subtitle: String, glyph: String, selected: Boolean, enabled: Boolean,
+    modifier: Modifier = Modifier, onClick: () -> Unit
+) {
+    val borderColor = if (selected) Cyan else Color(0xFF168DC4)
+    Column(
+        modifier.height(74.dp)
+            .background(if (selected) Color(0xFF10445E) else Color(0xFF10283A), RoundedCornerShape(11.dp))
+            .border(1.dp, borderColor.copy(alpha = if (enabled) .95f else .35f), RoundedCornerShape(11.dp))
+            .clickable(enabled = enabled, onClick = onClick)
+            .padding(horizontal = 4.dp, vertical = 7.dp),
+        horizontalAlignment = Alignment.CenterHorizontally,
+        verticalArrangement = Arrangement.spacedBy(2.dp)
+    ) {
+        Text(glyph, color = if (enabled) Color(0xFF42D7F5) else Muted, fontSize = 17.sp, fontWeight = FontWeight.Bold)
+        Text(title, color = if (enabled) Color(0xFFE4F3FC) else Muted, fontSize = 9.sp, fontWeight = FontWeight.Bold, maxLines = 1)
+        Text(subtitle, color = if (selected) Cyan else Muted, fontSize = 8.sp, maxLines = 1)
+    }
+}
+@Composable
 private fun PanelCard(title: String, subtitle: String, content: @Composable ColumnScope.() -> Unit) {
-    Column(Modifier.fillMaxWidth().background(Panel, RoundedCornerShape(16.dp)).border(1.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = .55f), RoundedCornerShape(16.dp)).padding(15.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-        Text(title, color = Neon, fontSize = 11.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.1.sp)
+    Column(Modifier.fillMaxWidth().background(Panel, RoundedCornerShape(15.dp)).border(1.dp, Cyan.copy(alpha = .38f), RoundedCornerShape(15.dp)).padding(12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        Text(title, color = Neon, fontSize = 12.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.0.sp)
         if (subtitle.isNotBlank()) Text(subtitle, color = Muted, fontSize = 9.sp)
         content()
     }
@@ -1251,14 +1274,14 @@ private fun NeonButton(text: String, onClick: () -> Unit) {
     val interaction = remember { MutableInteractionSource() }
     val pressed by interaction.collectIsPressedAsState()
     Box(
-        Modifier.fillMaxWidth().height(46.dp)
-            .shadow(if (pressed) 8.dp else 0.dp, RoundedCornerShape(14.dp), ambientColor = Neon, spotColor = Neon)
-            .border(if (pressed) 2.dp else 1.dp, Neon.copy(alpha = if (pressed) 1f else .72f), RoundedCornerShape(14.dp))
-            .background(MaterialTheme.colorScheme.surfaceVariant, RoundedCornerShape(14.dp))
+        Modifier.fillMaxWidth().height(42.dp)
+            .shadow(if (pressed) 5.dp else 0.dp, RoundedCornerShape(11.dp), ambientColor = Neon, spotColor = Neon)
+            .border(if (pressed) 1.5.dp else 1.dp, Neon.copy(alpha = if (pressed) 1f else .78f), RoundedCornerShape(11.dp))
+            .background(Color(0xFF10283A), RoundedCornerShape(11.dp))
             .clickable(interactionSource = interaction, indication = null, onClick = onClick),
         contentAlignment = Alignment.Center
     ) {
-        Text(text, color = Neon, fontSize = 11.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.sp)
+        Text(text, color = Neon, fontSize = 10.sp, fontWeight = FontWeight.Bold, letterSpacing = .7.sp)
     }
 }
 @Composable
@@ -1277,16 +1300,18 @@ private fun ModeChip(text: String, selected: Boolean, modifier: Modifier = Modif
     }
 }
 @Composable
-private fun SmallButton(text: String, enabled: Boolean = true, onClick: () -> Unit) {
+private fun SmallButton(text: String, enabled: Boolean = true, modifier: Modifier = Modifier, onClick: () -> Unit) {
     val interaction = remember { MutableInteractionSource() }
     val pressed by interaction.collectIsPressedAsState()
     Box(
-        Modifier.shadow(if (pressed && enabled) 6.dp else 0.dp, RoundedCornerShape(10.dp), ambientColor = Neon, spotColor = Neon)
-            .border(if (pressed && enabled) 2.dp else 1.dp, Neon.copy(alpha = if (enabled) .85f else .25f), RoundedCornerShape(10.dp))
-            .background(if (pressed && enabled) Neon.copy(alpha = .14f) else Color.Transparent, RoundedCornerShape(4.dp))
+        modifier.height(42.dp)
+            .shadow(if (pressed && enabled) 5.dp else 0.dp, RoundedCornerShape(11.dp), ambientColor = Neon, spotColor = Neon)
+            .border(if (pressed && enabled) 1.5.dp else 1.dp, Cyan.copy(alpha = if (enabled) .82f else .24f), RoundedCornerShape(11.dp))
+            .background(if (pressed && enabled) Neon.copy(alpha = .14f) else Color(0xFF10283A), RoundedCornerShape(11.dp))
             .clickable(interactionSource = interaction, indication = null, enabled = enabled, onClick = onClick)
-            .padding(horizontal = 11.dp, vertical = 9.dp)
+            .padding(horizontal = 8.dp, vertical = 7.dp),
+        contentAlignment = Alignment.Center
     ) {
-        Text(text, color = if (enabled) Neon else Muted, fontSize = 9.sp, fontWeight = FontWeight.Bold)
+        Text(text, color = if (enabled) Color(0xFFE4F3FC) else Muted, fontSize = 9.sp, fontWeight = FontWeight.Bold, letterSpacing = .2.sp)
     }
 }
