@@ -1,19 +1,27 @@
-# VYROX Android
+# VYROX-DRAW
 
-Native Android app built with Kotlin and Jetpack Compose.
+Native Android drawing-assistant app built with Kotlin and Jetpack Compose.
 
-## Current implemented features
-- VYROX black/neon-green interface and Matrix rain background.
-- Select a photo from Android's image picker.
-- Choose OUTLINE, COLOR, or SHADING processing.
-- Generate an in-app processed image preview.
-- Adjust image detail and reference opacity controls.
+## Current app structure
 
-## Not implemented yet
-- Android Accessibility Service based drawing automation.
-- Draggable floating controller and reference overlay window.
-- LIVE MIRROR / MediaProjection capture.
-- Actual stroke-path generation, pause/resume, and drawing progress.
+- **Home** — dashboard entry point and quick navigation.
+- **Drawing** — select an image, choose a drawing mode, adjust image processing, and prepare a stroke plan.
+- **Drawing View** — live stroke preview, progress metrics, colour navigation, drawing pace, floating controls, and Precision Frame.
+- **Projects** — save and reopen projects, search and sort saved items, duplicate projects, and delete selected or all projects.
+- **Image Tools / Queue** — image preparation and queued-image workflow.
+- **Settings** — appearance preferences.
+- **Permissions Center** — checks and shortcuts for Android accessibility, overlay, notification, and battery settings.
 
-The preview is an image-processing result only; it does not draw into another app.
-Builds are configured through the GitHub Actions workflow.
+## Drawing engine
+
+The app contains on-device image processing, stroke-plan generation, a stroke preview renderer, an accessibility-service drawing executor, and floating overlay services. Actual drawing into another app depends on the Android permissions, target-app behaviour, and device compatibility. Preview generation alone does not guarantee that a target app will accept every gesture.
+
+## Build
+
+GitHub Actions builds the Android app from the `vyrox-full-ui-redesign` and `vyrox-practical-features` branches. The workflow publishes a debug APK artifact when the build succeeds. Release builds require the configured signing secrets.
+
+## Development notes
+
+- Package: `com.obito.autodraw`
+- UI: Jetpack Compose / Material 3
+- Keep UI styling aligned with the Dark Navy + Cyber Neon palette and the shared `VyroxDesign` tokens.
