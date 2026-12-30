@@ -52,8 +52,8 @@ fun VyroxAppShell() {
         else -> true
     }
     val scheme = if (darkTheme) darkColorScheme(
-        primary = Color(0xFF159CEB), secondary = Color(0xFF20D8F5),
-        background = Color(0xFF050B14), surface = Color(0xFF0D1D2C), surfaceVariant = Color(0xFF10283A), outlineVariant = Color(0xFF17627B),
+        primary = Color(0xFF00CFFF), secondary = Color(0xFF37F4FF),
+        background = Color(0xFF050B14), surface = Color(0xFF0D1D2C), surfaceVariant = Color(0xFF123047), outlineVariant = Color(0xFF168FB0),
         onBackground = Color(0xFFF4F6FB), onSurface = Color(0xFFF4F6FB),
         onSurfaceVariant = Color(0xFF9AA6BA)
     ) else lightColorScheme(
@@ -154,15 +154,22 @@ private fun VyroxAppShellContent(theme: String, onThemeChange: (String) -> Unit)
                     verticalAlignment = Alignment.CenterVertically,
                     horizontalArrangement = Arrangement.spacedBy(7.dp)
                 ) {
-                    Text("☰", color = ShellBlue, fontSize = 20.sp,
-                        modifier = Modifier.clickable { scope.launch { drawer.open() } }.padding(horizontal = 5.dp, vertical = 5.dp))
+                    Column(
+                        modifier = Modifier.width(24.dp).height(22.dp)
+                            .clickable { scope.launch { drawer.open() } }.padding(vertical = 5.dp),
+                        verticalArrangement = Arrangement.spacedBy(5.dp),
+                        horizontalAlignment = Alignment.Start
+                    ) {
+                        Box(Modifier.width(19.dp).height(2.dp).background(ShellBlue, RoundedCornerShape(2.dp)))
+                        Box(Modifier.width(19.dp).height(2.dp).background(ShellBlue, RoundedCornerShape(2.dp)))
+                    }
                     Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(1.dp)) {
                         Text(
                             if (page == VyroxPage.HOME) "VYROX-DRAW" else page.label.uppercase(),
                             color = ShellText, fontSize = 15.sp, fontWeight = FontWeight.ExtraBold,
                             letterSpacing = .7.sp, maxLines = 1, softWrap = false
                         )
-                        Text("OBITO UCHIHA", color = ShellBlue, fontSize = 8.sp, letterSpacing = 1.4.sp, maxLines = 1)
+                        Text("OBITO UCHIHA", color = ShellBlue, fontSize = 9.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.5.sp, maxLines = 1)
                     }
                     if (page == VyroxPage.HOME) {
                         FloatingLauncherControls(Modifier.width(126.dp).wrapContentHeight())
