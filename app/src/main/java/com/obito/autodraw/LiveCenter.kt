@@ -104,3 +104,13 @@ fun VyroxLiveCenter(
         }
     }
 }
+
+@Composable
+private fun MetricTile(label: String, value: String, accent: Color, modifier: Modifier = Modifier) {
+    Column(modifier.background(accent.copy(alpha = .09f), RoundedCornerShape(11.dp))
+        .border(1.dp, accent.copy(alpha = .35f), RoundedCornerShape(11.dp)).padding(8.dp),
+        verticalArrangement = Arrangement.spacedBy(3.dp)) {
+        Text(label, color = accent, fontSize = 8.sp, fontWeight = FontWeight.Bold)
+        Text(value, color = Color(0xFFF5FAFF), fontSize = 14.sp, fontWeight = FontWeight.Black)
+    }
+}
