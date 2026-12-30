@@ -29,7 +29,6 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.obito.autodraw.overlay.VyroxFloatingService
-import kotlinx.coroutines.delay
 
 @Composable
 fun FloatingLauncherControls(modifier: Modifier = Modifier, compact: Boolean = false) {
@@ -37,13 +36,35 @@ fun FloatingLauncherControls(modifier: Modifier = Modifier, compact: Boolean = f
     var enabled by remember { mutableStateOf(false) }
     val hasPermission = Build.VERSION.SDK_INT < Build.VERSION_CODES.M || Settings.canDrawOverlays(context)
 
-    LaunchedEffect(Unit) {
-        while (true) {
-            enabled = context.getSharedPreferences(
-                "vyrox_floating_position",
-                android.content.Context.MODE_PRIVATE
-            ).getBoolean("enabled", false)
-            delay(350)
+    fun refreshEnabledState() {
+        enabled = context.getSharedPreferences(
+            "vyrox_floating_position",
+            android.content.Context.MODE_PRIVATE
+        ).getBoolean("enabled", false)
+    }
+    val hostLifecycle = (context as? androidx.activity.ComponentActivity)?.lifecycle
+    var hostResumed by remember { mutableStateOf(true) }
+    DisposableEffect(hostLifecycle) {
+        val observer = androidx.lifecycle.LifecycleEventObserver { _, event ->
+            when (event) {
+                androidx.lifecycle.Lifecycle.Event.ON_RESUME -> {
+                    hostResumed = true
+                    refreshEnabledState()
+                }
+                androidx.lifecycle.Lifecycle.Event.ON_PAUSE -> hostResumed = false
+                else -> Unit
+            }
+        }
+        hostLifecycle?.addObserver(observer)
+        onDispose { hostLifecycle?.removeObserver(observer) }
+    }
+    LaunchedEffect(hostResumed) {
+        if (hostResumed) {
+            refreshEnabledState()
+            while (true) {
+                kotlinx.coroutines.delay(350)
+                refreshEnabledState()
+            }
         }
     }
 
