@@ -21,6 +21,7 @@ internal data class VyroxSavedProject(
     val rotation: Int,
     val flipHorizontal: Boolean,
     val flipVertical: Boolean,
+    val cropInsetPercent: Int,
     val savedAt: Long
 ) {
     val imageUri: Uri get() = Uri.fromFile(File(imagePath))
@@ -50,6 +51,7 @@ internal object VyroxProjectStore {
                         rotation = item.optInt("rotation", 0),
                         flipHorizontal = item.optBoolean("flipHorizontal", false),
                         flipVertical = item.optBoolean("flipVertical", false),
+                        cropInsetPercent = item.optInt("cropInsetPercent", 0),
                         savedAt = item.optLong("savedAt", 0L)
                     )
                 }.getOrNull()
@@ -69,7 +71,8 @@ internal object VyroxProjectStore {
         contrast: Float,
         rotation: Int,
         flipHorizontal: Boolean,
-        flipVertical: Boolean
+        flipVertical: Boolean,
+        cropInsetPercent: Int
     ): VyroxSavedProject {
         val directory = File(context.filesDir, "vyrox-projects").apply { mkdirs() }
         val id = "project-" + System.currentTimeMillis()
@@ -81,7 +84,7 @@ internal object VyroxProjectStore {
         val project = VyroxSavedProject(
             id, name.trim().ifBlank { "Untitled drawing" }, image.absolutePath,
             mode, subMode, detail, brightness, contrast, rotation,
-            flipHorizontal, flipVertical, System.currentTimeMillis()
+            flipHorizontal, flipVertical, cropInsetPercent.coerceIn(0, 20), System.currentTimeMillis()
         )
         val all = list(context).toMutableList()
         all.add(project)
@@ -109,6 +112,7 @@ internal object VyroxProjectStore {
                 put("rotation", p.rotation)
                 put("flipHorizontal", p.flipHorizontal)
                 put("flipVertical", p.flipVertical)
+                put("cropInsetPercent", p.cropInsetPercent)
                 put("savedAt", p.savedAt)
             })
         }
