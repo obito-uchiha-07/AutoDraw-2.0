@@ -290,6 +290,7 @@ fun VyroxDashboard(page: String = "DRAWING", modifier: Modifier = Modifier) {
     var projectLayout by remember { mutableStateOf("List") }
     var renameTarget by remember { mutableStateOf<VyroxSavedProject?>(null) }
     var renameValue by remember { mutableStateOf("") }
+    var projectMenuTargetId by remember { mutableStateOf<String?>(null) }
     var exportTarget by remember { mutableStateOf<VyroxSavedProject?>(null) }
     val drawingPrefs = remember(context) { context.getSharedPreferences("vyrox_drawing_settings", android.content.Context.MODE_PRIVATE) }
     var mode by remember { mutableStateOf(drawingPrefs.getString("default_mode", "OUTLINE") ?: "OUTLINE") }
@@ -1181,26 +1182,32 @@ fun VyroxDashboard(page: String = "DRAWING", modifier: Modifier = Modifier) {
                                                 TextButton(onClick = {
                                                     openSavedProject(project)
                                                 }) { Text("OPEN") }
-                                                TextButton(onClick = { renameTarget = project; renameValue = project.name }) { Text("RENAME") }
-                                                TextButton(onClick = { runCatching { VyroxProjectStore.duplicate(context, project) }
-                                                    .onSuccess {
-                                                        savedProjects = VyroxProjectStore.list(context)
-                                                        Toast.makeText(context, "Project duplicated", Toast.LENGTH_SHORT).show()
-                                                    }
-                                                    .onFailure {
-                                                        Toast.makeText(context, it.message ?: "Could not duplicate project", Toast.LENGTH_LONG).show()
-                                                    } }) { Text("DUPLICATE") }
-                                                TextButton(onClick = { runCatching {
-                                                    exportTarget = project
-                                                    projectExportLauncher.launch(
-                                                        project.name.replace(Regex("[^A-Za-z0-9._-]"), "_") +
-                                                            savedProjectImageExtension(project.imagePath)
-                                                    )
-                                                }.onFailure {
-                                                    exportTarget = null
-                                                    Toast.makeText(context, it.message ?: "Could not export project", Toast.LENGTH_LONG).show()
-                                                } }) { Text("EXPORT") }
-                                                TextButton(onClick = { deleteProjectTarget = project }) { Text("DELETE") }
+                                                ProjectActionsMenu(
+                                                    expanded = projectMenuTargetId == project.id,
+                                                    onOpen = { projectMenuTargetId = project.id },
+                                                    onDismiss = { projectMenuTargetId = null },
+                                                    onRename = { projectMenuTargetId = null; renameTarget = project; renameValue = project.name },
+                                                    onDuplicate = {
+                                                        projectMenuTargetId = null
+                                                        runCatching { VyroxProjectStore.duplicate(context, project) }
+                                                            .onSuccess {
+                                                                savedProjects = VyroxProjectStore.list(context)
+                                                                Toast.makeText(context, "Project duplicated", Toast.LENGTH_SHORT).show()
+                                                            }
+                                                            .onFailure { Toast.makeText(context, it.message ?: "Could not duplicate project", Toast.LENGTH_LONG).show() }
+                                                    },
+                                                    onExport = {
+                                                        projectMenuTargetId = null
+                                                        runCatching {
+                                                            exportTarget = project
+                                                            projectExportLauncher.launch(project.name.replace(Regex("[^A-Za-z0-9._-]"), "_") + savedProjectImageExtension(project.imagePath))
+                                                        }.onFailure {
+                                                            exportTarget = null
+                                                            Toast.makeText(context, it.message ?: "Could not export project", Toast.LENGTH_LONG).show()
+                                                        }
+                                                    },
+                                                    onDelete = { projectMenuTargetId = null; deleteProjectTarget = project }
+                                                )
                                             }
                                         }
                                         if (rowProjects.size == 1) Spacer(Modifier.weight(1f))
@@ -1222,28 +1229,32 @@ fun VyroxDashboard(page: String = "DRAWING", modifier: Modifier = Modifier) {
                                         TextButton(onClick = {
                                             openSavedProject(project)
                                         }) { Text("OPEN") }
-                                        TextButton(onClick = { renameTarget = project; renameValue = project.name }) { Text("⋯") }
-                                    }
-                                    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End) {
-                                        TextButton(onClick = { runCatching { VyroxProjectStore.duplicate(context, project) }
+                                        ProjectActionsMenu(
+                                            expanded = projectMenuTargetId == project.id,
+                                            onOpen = { projectMenuTargetId = project.id },
+                                            onDismiss = { projectMenuTargetId = null },
+                                            onRename = { projectMenuTargetId = null; renameTarget = project; renameValue = project.name },
+                                            onDuplicate = {
+                                                projectMenuTargetId = null
+                                                runCatching { VyroxProjectStore.duplicate(context, project) }
                                                     .onSuccess {
                                                         savedProjects = VyroxProjectStore.list(context)
                                                         Toast.makeText(context, "Project duplicated", Toast.LENGTH_SHORT).show()
                                                     }
-                                                    .onFailure {
-                                                        Toast.makeText(context, it.message ?: "Could not duplicate project", Toast.LENGTH_LONG).show()
-                                                    } }) { Text("DUPLICATE") }
-                                        TextButton(onClick = { runCatching {
+                                                    .onFailure { Toast.makeText(context, it.message ?: "Could not duplicate project", Toast.LENGTH_LONG).show() }
+                                            },
+                                            onExport = {
+                                                projectMenuTargetId = null
+                                                runCatching {
                                                     exportTarget = project
-                                                    projectExportLauncher.launch(
-                                                        project.name.replace(Regex("[^A-Za-z0-9._-]"), "_") +
-                                                            savedProjectImageExtension(project.imagePath)
-                                                    )
+                                                    projectExportLauncher.launch(project.name.replace(Regex("[^A-Za-z0-9._-]"), "_") + savedProjectImageExtension(project.imagePath))
                                                 }.onFailure {
                                                     exportTarget = null
                                                     Toast.makeText(context, it.message ?: "Could not export project", Toast.LENGTH_LONG).show()
-                                                } }) { Text("EXPORT") }
-                                        TextButton(onClick = { deleteProjectTarget = project }) { Text("DELETE") }
+                                                }
+                                            },
+                                            onDelete = { projectMenuTargetId = null; deleteProjectTarget = project }
+                                        )
                                     }
                                     HorizontalDivider()
                                 }
@@ -1528,6 +1539,30 @@ private fun ProjectThumbnail(
             contentAlignment = Alignment.Center
         ) {
             Text("NO PREVIEW", color = Muted, fontSize = 8.sp, fontWeight = FontWeight.Bold)
+        }
+    }
+}
+
+
+@Composable
+private fun ProjectActionsMenu(
+    expanded: Boolean,
+    onOpen: () -> Unit,
+    onDismiss: () -> Unit,
+    onRename: () -> Unit,
+    onDuplicate: () -> Unit,
+    onExport: () -> Unit,
+    onDelete: () -> Unit
+) {
+    Box {
+        TextButton(onClick = onOpen) {
+            Text("⋮", color = Neon, fontSize = 20.sp, fontWeight = FontWeight.Bold)
+        }
+        DropdownMenu(expanded = expanded, onDismissRequest = onDismiss) {
+            DropdownMenuItem(text = { Text("Rename") }, onClick = onRename)
+            DropdownMenuItem(text = { Text("Duplicate") }, onClick = onDuplicate)
+            DropdownMenuItem(text = { Text("Export") }, onClick = onExport)
+            DropdownMenuItem(text = { Text("Delete", color = Color(0xFFFF4568)) }, onClick = onDelete)
         }
     }
 }
