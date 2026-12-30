@@ -1314,17 +1314,17 @@ private fun uiGlyph(label: String): String {
 @Composable
 private fun PanelCard(title: String, subtitle: String, content: @Composable ColumnScope.() -> Unit) {
     val accent = uiAccent(title)
-    Column(Modifier.fillMaxWidth().background(Panel, RoundedCornerShape(16.dp))
-        .border(1.dp, accent.copy(alpha = .48f), RoundedCornerShape(16.dp)).padding(13.dp),
-        verticalArrangement = Arrangement.spacedBy(9.dp)) {
+    Column(Modifier.fillMaxWidth().background(VyroxDesign.Glass, RoundedCornerShape(16.dp))
+        .border(1.dp, accent.copy(alpha = .42f), RoundedCornerShape(16.dp)).padding(VyroxDesign.SPACE_2.dp),
+        verticalArrangement = Arrangement.spacedBy(VyroxDesign.SPACE_1.dp)) {
         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(9.dp)) {
             Box(Modifier.size(29.dp).background(accent.copy(alpha = .13f), RoundedCornerShape(9.dp))
                 .border(1.dp, accent.copy(alpha = .55f), RoundedCornerShape(9.dp)), contentAlignment = Alignment.Center) {
                 Text(uiGlyph(title), color = accent, fontSize = 16.sp, fontWeight = FontWeight.Bold)
             }
             Column(verticalArrangement = Arrangement.spacedBy(1.dp)) {
-                Text(title, color = accent, fontSize = 12.sp, fontWeight = FontWeight.ExtraBold, letterSpacing = 1.sp)
-                if (subtitle.isNotBlank()) Text(subtitle, color = Muted, fontSize = 9.sp)
+                Text(title, color = accent, fontSize = VyroxDesign.TYPE_CONTROL.sp, fontWeight = FontWeight.ExtraBold, letterSpacing = .6.sp)
+                if (subtitle.isNotBlank()) Text(subtitle, color = Muted, fontSize = VyroxDesign.TYPE_BODY.sp)
             }
         }
         content()
