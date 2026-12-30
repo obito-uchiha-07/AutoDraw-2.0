@@ -1057,13 +1057,12 @@ fun VyroxDashboard(page: String = "DRAWING", modifier: Modifier = Modifier) {
                                 }, modifier = Modifier.fillMaxWidth()) { Text("ENABLE FLOATING OVERLAY") }
                             }
                             }
-                            if (page == "SETTINGS") {
-                            PanelCard("QUICK CONTROLS", "FLOATING CONTROLLER · SMART FRAME · ACCESSIBILITY") {
+                            if (page == "DRAWING") {
+                            PanelCard("FLOATING CONTROLLER", "") {
                                 FloatingLauncherControls(Modifier.fillMaxWidth())
+                            }
+                            PanelCard("SMART DRAWING FRAME", "") {
                                 SmartDrawingFrameControl(Modifier.fillMaxWidth())
-                                if (!accessibilityEnabled) NeonButton("ENABLE DRAWING ACCESSIBILITY") {
-                                    context.startActivity(Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS))
-                                }
                             }
                             }
 
