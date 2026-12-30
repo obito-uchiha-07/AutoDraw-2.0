@@ -19,6 +19,9 @@ import android.net.Uri
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.Image
+import androidx.compose.animation.animateColorAsState
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -26,6 +29,7 @@ import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.interaction.collectIsPressedAsState
 import androidx.compose.ui.draw.shadow
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -698,7 +702,7 @@ fun VyroxDashboard(page: String = "DRAWING", modifier: Modifier = Modifier) {
     val dashboardColorScheme = MaterialTheme.colorScheme.copy(primary = Neon, secondary = Cyan)
     MaterialTheme(colorScheme = dashboardColorScheme) {
         Box(modifier.fillMaxSize().background(Background)) {
-            MatrixRain()
+            CyberParticles(enabled = !processing && !drawingActive)
             Column(
                 Modifier.fillMaxSize().navigationBarsPadding()
                     .padding(horizontal = 10.dp, vertical = 8.dp),
@@ -1251,11 +1255,14 @@ private fun PanelCard(title: String, subtitle: String, content: @Composable Colu
 private fun NeonButton(text: String, onClick: () -> Unit) {
     val interaction = remember { MutableInteractionSource() }
     val pressed by interaction.collectIsPressedAsState()
+    val pressScale by animateFloatAsState(if (pressed) .97f else 1f, tween(140), label = "buttonPressScale")
+    val buttonFill by animateColorAsState(if (pressed) Neon.copy(alpha = .20f) else Color(0xFF14263B), tween(160), label = "buttonFill")
+    val buttonBorder by animateColorAsState(if (pressed) Neon else Neon.copy(alpha = .78f), tween(160), label = "buttonBorder")
     Box(
-        Modifier.fillMaxWidth().height(42.dp)
-            .shadow(if (pressed) 12.dp else 7.dp, RoundedCornerShape(11.dp), ambientColor = Neon, spotColor = Neon)
-            .border(if (pressed) 2.dp else 1.dp, Neon.copy(alpha = if (pressed) 1f else .78f), RoundedCornerShape(11.dp))
-            .background(Color(0xFF14263B), RoundedCornerShape(11.dp))
+        Modifier.fillMaxWidth().height(42.dp).graphicsLayer { scaleX = pressScale; scaleY = pressScale }
+            .shadow(if (pressed) 12.dp else 3.dp, RoundedCornerShape(11.dp), ambientColor = Neon, spotColor = Neon)
+            .border(if (pressed) 2.dp else 1.dp, buttonBorder, RoundedCornerShape(11.dp))
+            .background(buttonFill, RoundedCornerShape(11.dp))
             .clickable(interactionSource = interaction, indication = null, onClick = onClick),
         contentAlignment = Alignment.Center
     ) {
@@ -1266,10 +1273,13 @@ private fun NeonButton(text: String, onClick: () -> Unit) {
 private fun ModeChip(text: String, selected: Boolean, modifier: Modifier = Modifier, onClick: () -> Unit) {
     val interaction = remember { MutableInteractionSource() }
     val pressed by interaction.collectIsPressedAsState()
+    val chipScale by animateFloatAsState(if (pressed) .96f else 1f, tween(130), label = "chipPressScale")
+    val chipFill by animateColorAsState(if (selected || pressed) Neon.copy(alpha = .14f) else MaterialTheme.colorScheme.surfaceVariant, tween(180), label = "chipFill")
     Box(
-        modifier.shadow(if (pressed) 6.dp else 0.dp, RoundedCornerShape(12.dp), ambientColor = Neon, spotColor = Neon)
+        modifier.graphicsLayer { scaleX = chipScale; scaleY = chipScale }
+            .shadow(if (selected || pressed) 5.dp else 0.dp, RoundedCornerShape(12.dp), ambientColor = Neon, spotColor = Neon)
             .border(if (selected || pressed) 1.5.dp else 1.dp, if (selected || pressed) Neon else MaterialTheme.colorScheme.outlineVariant, RoundedCornerShape(12.dp))
-            .background(if (selected || pressed) Neon.copy(alpha = .12f) else MaterialTheme.colorScheme.surfaceVariant, RoundedCornerShape(12.dp))
+            .background(chipFill, RoundedCornerShape(12.dp))
             .clickable(interactionSource = interaction, indication = null, onClick = onClick)
             .padding(vertical = 6.dp),
         contentAlignment = Alignment.Center
