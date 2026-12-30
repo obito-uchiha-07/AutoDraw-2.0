@@ -66,6 +66,10 @@ object VyroxDrawingSession {
         private set
     var actualBatchesPerSecond by mutableStateOf(0f)
         private set
+    var actualStrokesPerSecond by mutableStateOf(0f)
+        private set
+    var lastBatchStrokeCount by mutableIntStateOf(0)
+        private set
     var lastBatchDurationMs by mutableLongStateOf(0L)
         private set
     var lastSpeedFailure by mutableStateOf("")
@@ -86,9 +90,11 @@ object VyroxDrawingSession {
 
     fun overdriveScaleLabel(): String = "CONTACT SCALE " + (overdriveScale() * 100).toInt() + "%"
 
-    fun recordBatchCompleted(startedAtMs: Long) {
+    fun recordBatchCompleted(startedAtMs: Long, batchSize: Int) {
         completedBatches += 1
-        lastBatchDurationMs = (SystemClock.elapsedRealtime() - startedAtMs).coerceAtLeast(0L)
+        lastBatchStrokeCount = batchSize.coerceAtLeast(1)
+        lastBatchDurationMs = (SystemClock.elapsedRealtime() - startedAtMs).coerceAtLeast(1L)
+        actualStrokesPerSecond = lastBatchStrokeCount * 1000f / lastBatchDurationMs.toFloat()
         if (lastBatchStartAtMs > 0L) {
             val interval = (startedAtMs - lastBatchStartAtMs).coerceAtLeast(1L)
             actualBatchesPerSecond = 1000f / interval.toFloat()
@@ -108,6 +114,8 @@ object VyroxDrawingSession {
         appendLine("Speed: 100%")
         appendLine("Requested batch target: $batchesPerSecond/sec")
         appendLine("Measured batch rate: " + (if (actualBatchesPerSecond > 0f) "%.2f".format(actualBatchesPerSecond) else "not measured") + "/sec")
+        appendLine("Measured strokes/sec (last batch): " + (if (actualStrokesPerSecond > 0f) "%.1f".format(actualStrokesPerSecond) else "not measured"))
+        appendLine("Strokes in last confirmed batch: $lastBatchStrokeCount / 20 (Android limit)")
         appendLine("Contact scale: " + (overdriveScale() * 100).toInt() + "%")
         appendLine("Confirmed batches: $completedBatches")
         appendLine("Failed/cancelled batches: $failedBatches")
@@ -798,7 +806,7 @@ class VyroxAccessibilityService : AccessibilityService() {
                 // Android's completion callback is the authoritative success signal.
                 // Commit only this confirmed batch, including STOP-during-flight.
                 VyroxDrawingSession.strokeBatchCompleted(batchSize)
-                VyroxDrawingSession.recordBatchCompleted(batchDispatchStartedAt)
+                VyroxDrawingSession.recordBatchCompleted(batchDispatchStartedAt, batchSize)
                 if (!VyroxDrawingSession.running || VyroxDrawingSession.paused) {
                     VyroxDrawingSession.service?.showFrameOverlay()
                     return
