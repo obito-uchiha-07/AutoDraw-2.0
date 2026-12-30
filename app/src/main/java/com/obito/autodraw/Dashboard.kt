@@ -735,12 +735,12 @@ fun VyroxDashboard(page: String = "DRAWING", modifier: Modifier = Modifier) {
                                 if (page == "DRAWING") {
                                     if (previewImage != null) {
                                         Image(previewImage!!, contentDescription = "Selected drawing preview",
-                                            modifier = Modifier.fillMaxWidth().heightIn(min = 150.dp, max = 230.dp)
+                                            modifier = Modifier.fillMaxWidth().heightIn(min = 118.dp, max = 190.dp)
                                                 .border(1.dp, Cyan.copy(alpha = .55f), RoundedCornerShape(14.dp))
                                                 .clickable(enabled = !drawingActive) { picker.launch("image/*") },
                                             contentScale = ContentScale.Fit)
                                     } else {
-                                        Box(Modifier.fillMaxWidth().height(150.dp).background(Panel, RoundedCornerShape(14.dp))
+                                        Box(Modifier.fillMaxWidth().height(104.dp).background(Panel, RoundedCornerShape(14.dp))
                                             .border(1.dp, Cyan.copy(alpha = .35f), RoundedCornerShape(14.dp))
                                             .clickable(enabled = !drawingActive) { picker.launch("image/*") }, contentAlignment = Alignment.Center) {
                                             Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(6.dp)) {
@@ -761,7 +761,7 @@ fun VyroxDashboard(page: String = "DRAWING", modifier: Modifier = Modifier) {
                                             .border(1.dp, Cyan.copy(alpha = .45f), RoundedCornerShape(16.dp))
                                     )
                                 } else if (page == "DRAWING_VIEW") {
-                                    Box(Modifier.fillMaxWidth().height(132.dp).background(Panel, RoundedCornerShape(14.dp))
+                                    Box(Modifier.fillMaxWidth().height(108.dp).background(Panel, RoundedCornerShape(14.dp))
                                         .border(1.dp, Cyan.copy(alpha = .35f), RoundedCornerShape(14.dp)),
                                         contentAlignment = Alignment.Center) {
                                         Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(5.dp)) {
@@ -914,8 +914,8 @@ fun VyroxDashboard(page: String = "DRAWING", modifier: Modifier = Modifier) {
                                 }
                                 Text("DRAWING STYLE", color = Neon, fontSize = 10.sp, fontWeight = FontWeight.Bold)
                                 val modes = listOf("OUTLINE", "COLOR", "COLOR-QUANTIZATION", "SHADING", "BLACK & WHITE", "12-SHADE", "SKETCH", "COMIC", "PIXEL ART", "DITHER")
-                                modes.chunked(2).forEach { rowModes ->
-                                    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                                modes.chunked(3).forEach { rowModes ->
+                                    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                                         rowModes.forEach { item ->
                                             ModeChip(if (item == "COLOR-QUANTIZATION") "COLOR QUANT." else item, mode == item, Modifier.weight(1f)) {
                                                 if (mode != item) {
@@ -932,7 +932,7 @@ fun VyroxDashboard(page: String = "DRAWING", modifier: Modifier = Modifier) {
                                                 }
                                             }
                                         }
-                                        repeat(2 - rowModes.size) { Spacer(Modifier.weight(1f)) }
+                                        repeat(3 - rowModes.size) { Spacer(Modifier.weight(1f)) }
                                     }
                                 }
                                 // Expose the mode-specific processing styles. These options
@@ -1472,13 +1472,13 @@ private fun ModeChip(text: String, selected: Boolean, modifier: Modifier = Modif
     val accent = uiAccent(text)
     val chipScale by animateFloatAsState(if (pressed) .96f else 1f, tween(130), label = "chipPressScale")
     val fill by animateColorAsState(if (selected || pressed) accent.copy(alpha = .16f) else MaterialTheme.colorScheme.surfaceVariant, tween(180), label = "chipFill")
-    Column(modifier.heightIn(min = 49.dp).graphicsLayer { scaleX = chipScale; scaleY = chipScale }
+    Column(modifier.heightIn(min = 40.dp).graphicsLayer { scaleX = chipScale; scaleY = chipScale }
         .shadow(if (selected || pressed) 6.dp else 0.dp, RoundedCornerShape(12.dp), ambientColor = accent, spotColor = accent)
         .border(if (selected || pressed) 1.6.dp else 1.dp, accent.copy(alpha = if (selected || pressed) 1f else .42f), RoundedCornerShape(12.dp))
         .background(fill, RoundedCornerShape(12.dp))
         .clickable(interactionSource = interaction, indication = null, onClick = onClick)
-        .padding(horizontal = 4.dp, vertical = 6.dp),
-        horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(2.dp)) {
+        .padding(horizontal = 3.dp, vertical = 4.dp),
+        horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(1.dp)) {
         Text(uiGlyph(text), color = accent, fontSize = 14.sp, fontWeight = FontWeight.Bold)
         Text(text, color = if (selected || pressed) accent else MaterialTheme.colorScheme.onSurface,
             fontSize = 8.sp, fontWeight = FontWeight.Bold, maxLines = 2, lineHeight = 10.sp,
