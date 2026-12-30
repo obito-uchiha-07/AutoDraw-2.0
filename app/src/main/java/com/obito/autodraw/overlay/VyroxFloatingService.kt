@@ -1,6 +1,5 @@
 package com.obito.autodraw.overlay
 
-import android.app.AlertDialog
 import android.app.Notification
 import android.app.NotificationChannel
 import android.app.NotificationManager
@@ -293,26 +292,44 @@ class VyroxFloatingService : Service() {
         controls.addView(toggle, LinearLayout.LayoutParams(0, dp(40), 1f).apply {
             setMargins(0, 0, dp(6), 0)
         })
+        val confirmPanel = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            visibility = View.GONE
+            setPadding(dp(6), dp(5), dp(6), dp(5))
+            background = buttonBackground()
+        }
+        confirmPanel.addView(label("STOP DRAWING?  PROGRESS CHECKPOINT WILL BE KEPT", 8.5f),
+            LinearLayout.LayoutParams(-1, dp(28)))
+        val confirmActions = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL }
+        val cancelStop = controlButton("CANCEL")
+        cancelStop.setOnClickListener { confirmPanel.visibility = View.GONE }
+        val confirmStop = controlButton("STOP NOW")
+        confirmStop.setOnClickListener {
+            VyroxDrawingSession.stop()
+            syncControllerTouchThrough()
+            stats.text = progressText()
+            statusLine.text = VyroxDrawingSession.status
+            toggle.text = "RESUME"
+            confirmPanel.visibility = View.GONE
+        }
+        confirmActions.addView(cancelStop, LinearLayout.LayoutParams(0, dp(34), 1f).apply { setMargins(0, 0, dp(4), 0) })
+        confirmActions.addView(confirmStop, LinearLayout.LayoutParams(0, dp(34), 1f).apply { setMargins(dp(4), 0, 0, 0) })
+        confirmPanel.addView(confirmActions)
         val stop = controlButton("STOP")
         stop.setOnClickListener {
-            val stopDrawing = {
+            if (getSharedPreferences("vyrox_drawing_settings", MODE_PRIVATE).getBoolean("confirm_stop", true)) {
+                confirmPanel.visibility = View.VISIBLE
+            } else {
                 VyroxDrawingSession.stop()
                 syncControllerTouchThrough()
                 stats.text = progressText()
                 statusLine.text = VyroxDrawingSession.status
                 toggle.text = "RESUME"
             }
-            if (getSharedPreferences("vyrox_drawing_settings", MODE_PRIVATE).getBoolean("confirm_stop", true)) {
-                AlertDialog.Builder(this@VyroxFloatingService)
-                    .setTitle("Stop drawing?")
-                    .setMessage("The current progress checkpoint will be kept.")
-                    .setNegativeButton("CANCEL", null)
-                    .setPositiveButton("STOP") { _, _ -> stopDrawing() }
-                    .show()
-            } else stopDrawing()
         }
         controls.addView(stop, LinearLayout.LayoutParams(dp(72), dp(40)))
         panel.addView(controls, LinearLayout.LayoutParams(-1, dp(44)))
+        panel.addView(confirmPanel, LinearLayout.LayoutParams(-1, -2))
 
         panel.addView(stats, LinearLayout.LayoutParams(-1, dp(20)))
         panel.addView(statusLine, LinearLayout.LayoutParams(-1, dp(24)))
