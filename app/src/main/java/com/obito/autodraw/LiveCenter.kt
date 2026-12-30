@@ -4,7 +4,9 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material3.LinearProgressIndicator
+import androidx.compose.material3.*
+import androidx.compose.runtime.*
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
@@ -21,61 +23,84 @@ private val LiveMuted = Color(0xFF9AA6BA)
 fun VyroxLiveCenter(
     plan: VyroxStrokePlan?, completedStrokes: Int, drawingActive: Boolean, paused: Boolean,
     events: List<String>, sessionActive: Boolean, currentMode: String, currentSubMode: String,
-    processing: Boolean, sessionMessage: String, onStart: () -> Unit, onPauseResume: () -> Unit, onStop: () -> Unit
+    processing: Boolean, sessionMessage: String, onStart: () -> Unit, onPauseResume: () -> Unit, onStop: () -> Unit,
+    onPreviousColor: () -> Unit, onNextColor: () -> Unit
 ) {
+    val context = LocalContext.current
+    val prefs = remember(context) { context.getSharedPreferences("vyrox_drawing_settings", android.content.Context.MODE_PRIVATE) }
+    var speed by remember { mutableFloatStateOf(prefs.getFloat("default_speed", 12.5f).coerceIn(1f, 15f)) }
     val total = plan?.strokes?.size ?: 0
-    val serviceCompleted = VyroxDrawingSession.completed
-    val completed = maxOf(completedStrokes, serviceCompleted).coerceIn(0, total)
+    val completed = maxOf(completedStrokes, VyroxDrawingSession.completed).coerceIn(0, total)
+    val remaining = (total - completed).coerceAtLeast(0)
     val percent = if (total > 0) completed * 100 / total else 0
-    val remaining = VyroxDrawingSession.estimatedRemainingSeconds
+    val eta = VyroxDrawingSession.estimatedRemainingSeconds.coerceAtLeast(0)
+    val paletteMode = currentMode in setOf("COLOR", "COLOR-QUANTIZATION", "12-SHADE")
+    val colorIndex = VyroxDrawingSession.requiredColorIndex
+    val swatch = if (colorIndex in 0 until ColorPalette.SLOT_COUNT) Color(ColorPalette.swatchAt(colorIndex) ?: android.graphics.Color.BLACK) else LiveNeon
+    val status = when { processing -> "PREPARING"; drawingActive && paused -> "PAUSED"; drawingActive -> "DRAWING"; total > 0 && completed >= total -> "COMPLETE"; plan != null -> "READY"; else -> "WAITING" }
+    val statusColor = when (status) { "DRAWING", "READY", "COMPLETE" -> Color(0xFF20E3A2); "PAUSED" -> Color(0xFFFFB547); "PREPARING" -> Color(0xFF287BFF); else -> LiveMuted }
 
-    Column(
-        Modifier.fillMaxWidth()
-            .background(Color(0xEE05070B), RoundedCornerShape(4.dp))
-            .border(1.dp, LiveNeon.copy(alpha = .3f), RoundedCornerShape(4.dp))
-            .padding(13.dp),
-        verticalArrangement = Arrangement.spacedBy(9.dp)
-    ) {
-        Text("DRAWING VIEW", color = LiveNeon, fontSize = 13.sp, fontWeight = FontWeight.Black, letterSpacing = 1.4.sp)
-        Text(
-            "YOUR DRAWING APPEARS HERE AS STROKES ARE COMPLETED",
-            color = LiveMuted, fontSize = 9.sp, fontWeight = FontWeight.Bold
-        )
-        Box(
-            Modifier.fillMaxWidth().height(230.dp)
-                .border(1.dp, LiveMuted.copy(alpha = .18f), RoundedCornerShape(4.dp)),
-            contentAlignment = Alignment.Center
-        ) {
-            if (plan != null) {
-                VyroxStrokeCanvas(plan, completed, Modifier.fillMaxSize())
-            } else {
-                Text(if (processing) "PREPARING DRAWING…" else "SELECT AN IMAGE TO START", color = LiveMuted, fontSize = 10.sp)
-            }
-            if (processing) LinearProgressIndicator(
-                Modifier.align(Alignment.BottomCenter).fillMaxWidth(),
-                color = LiveNeon, trackColor = LiveMuted.copy(alpha = .2f)
-            )
+    Column(Modifier.fillMaxWidth().background(Color(0xFF0B1422), RoundedCornerShape(18.dp))
+        .border(1.dp, LiveNeon.copy(alpha = .45f), RoundedCornerShape(18.dp)).padding(12.dp),
+        verticalArrangement = Arrangement.spacedBy(10.dp)) {
+        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
+            Text("LIVE DRAWING STUDIO", color = LiveNeon, fontSize = 14.sp, fontWeight = FontWeight.Black, letterSpacing = 1.sp)
+            Text(status, color = statusColor, fontSize = 10.sp, fontWeight = FontWeight.ExtraBold)
+        }
+        Text("$currentMode  ·  $currentSubMode", color = LiveMuted, fontSize = 9.sp)
+        Box(Modifier.fillMaxWidth().height(250.dp).background(Color(0xFF070B14), RoundedCornerShape(14.dp))
+            .border(1.dp, LiveNeon.copy(alpha = .4f), RoundedCornerShape(14.dp)), contentAlignment = Alignment.Center) {
+            if (plan != null) VyroxStrokeCanvas(plan, completed, Modifier.fillMaxSize().padding(5.dp))
+            else Text(if (processing) "Preparing stroke path…" else "Select an image on Home", color = LiveMuted, fontSize = 11.sp)
+            if (processing) LinearProgressIndicator(Modifier.align(Alignment.BottomCenter).fillMaxWidth(), color = LiveNeon)
         }
         if (total > 0) {
-            LinearProgressIndicator(
-                progress = { completed.toFloat() / total.toFloat() },
-                modifier = Modifier.fillMaxWidth(),
-                color = LiveNeon,
-                trackColor = LiveMuted.copy(alpha = .2f)
-            )
-            Text(
-                "$percent% DRAWN · $completed / $total STROKES",
-                color = LiveNeon, fontSize = 9.sp, fontWeight = FontWeight.Bold
-            )
-            Text(
-                if (drawingActive && !paused) "EST. REMAINING · ${remaining / 60}m ${remaining % 60}s"
-                else if (paused) "DRAWING PAUSED"
-                else if (completed >= total) "DRAWING COMPLETE"
-                else "READY TO DRAW",
-                color = LiveMuted, fontSize = 9.sp
-            )
+            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+                Text("$percent% COMPLETE", color = LiveNeon, fontWeight = FontWeight.Bold, fontSize = 11.sp)
+                Text("$completed / $total strokes", color = LiveMuted, fontSize = 10.sp)
+            }
+            LinearProgressIndicator(progress = { completed.toFloat() / total }, modifier = Modifier.fillMaxWidth().height(7.dp), color = Color(0xFF287BFF))
+            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(7.dp)) {
+                MetricTile("REMAINING", remaining.toString(), LiveNeon, Modifier.weight(1f))
+                MetricTile("TIME LEFT", if (drawingActive && !paused) "%02d:%02d".format(eta / 60, eta % 60) else "—", Color(0xFFA855F7), Modifier.weight(1f))
+                MetricTile("DONE", "$percent%", Color(0xFF20E3A2), Modifier.weight(1f))
+            }
         }
-        Text("MODE · $currentMode    STYLE · $currentSubMode", color = LiveMuted, fontSize = 9.sp)
+        if (paletteMode) {
+            Column(Modifier.fillMaxWidth().background(Color(0xFF101A2B), RoundedCornerShape(12.dp)).padding(10.dp), verticalArrangement = Arrangement.spacedBy(7.dp)) {
+                Text("COLOUR SEQUENCE", color = Color(0xFFA855F7), fontSize = 10.sp, fontWeight = FontWeight.Bold)
+                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(9.dp)) {
+                    Box(Modifier.size(32.dp).background(swatch, RoundedCornerShape(8.dp)).border(1.dp, Color.White.copy(alpha = .5f), RoundedCornerShape(8.dp)))
+                    Column(Modifier.weight(1f)) {
+                        Text(if (colorIndex >= 0) "COLOUR " + (colorIndex + 1) else "WAITING FOR COLOUR", color = LiveNeon, fontSize = 11.sp, fontWeight = FontWeight.Bold)
+                        Text(if (colorIndex >= 0) (ColorPalette.hexAt(colorIndex) ?: "Palette slot") else "Colour prompt", color = LiveMuted, fontSize = 9.sp)
+                    }
+                }
+                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    OutlinedButton(onClick = onPreviousColor, modifier = Modifier.weight(1f), enabled = total > 0) { Text("‹ PREVIOUS") }
+                    Button(onClick = onNextColor, modifier = Modifier.weight(1f), enabled = colorIndex >= 0) { Text("NEXT COLOUR ›") }
+                }
+            }
+        }
+        Column(Modifier.fillMaxWidth().background(Color(0xFF101A2B), RoundedCornerShape(12.dp)).padding(10.dp)) {
+            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+                Text("DRAWING PACE", color = Color(0xFFFFB547), fontSize = 10.sp, fontWeight = FontWeight.Bold)
+                Text("%.1f / 15 batches".format(speed), color = Color(0xFFFFB547), fontSize = 11.sp, fontWeight = FontWeight.Bold)
+            }
+            Slider(value = speed, onValueChange = { speed = kotlin.math.round(it * 2f) / 2f; prefs.edit().putFloat("default_speed", speed).apply(); VyroxDrawingSession.updateMasterSpeed(speed) }, valueRange = 1f..15f, steps = 27)
+            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) { Text("1 · PRECISE", color = LiveMuted, fontSize = 8.sp); Text("15 · FAST", color = LiveMuted, fontSize = 8.sp) }
+        }
+        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+            Button(onClick = onStart, modifier = Modifier.weight(1f), enabled = plan != null && !drawingActive) { Text("START") }
+            Button(onClick = onPauseResume, modifier = Modifier.weight(1f), enabled = drawingActive) { Text(if (paused) "RESUME" else "PAUSE") }
+            OutlinedButton(onClick = onStop, modifier = Modifier.weight(1f), enabled = drawingActive) { Text("STOP") }
+        }
+        Text("PRECISION FRAME", color = Color(0xFF287BFF), fontSize = 10.sp, fontWeight = FontWeight.Bold)
+        SmartDrawingFrameControl(Modifier.fillMaxWidth())
         if (sessionMessage.isNotBlank()) Text(sessionMessage, color = LiveMuted, fontSize = 9.sp)
+        if (events.isNotEmpty()) {
+            Text("SESSION ACTIVITY", color = Color(0xFF287BFF), fontSize = 10.sp, fontWeight = FontWeight.Bold)
+            events.takeLast(4).asReversed().forEach { Text("•  $it", color = LiveMuted, fontSize = 9.sp, maxLines = 2) }
+        }
     }
 }
