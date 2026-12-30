@@ -882,12 +882,6 @@ fun VyroxDashboard(page: String = "DRAWING", modifier: Modifier = Modifier) {
                                         if (showWorkflow) showAdjustments = false
                                         Toast.makeText(context, if (showWorkflow) "DRAWING WORKFLOW OPENED" else "DRAWING WORKFLOW CLOSED", Toast.LENGTH_SHORT).show()
                                     }
-                                    ActionTile("SAVE", "PROJECT", "▤", false, imageUri != null && !drawingActive, Modifier.weight(1f)) {
-                                        if (imageUri != null && !drawingActive) {
-                                            projectName = VyroxProjectStore.suggestedName()
-                                            showSaveProjectDialog = true
-                                        }
-                                    }
                                 }
                             }
                             if (page == "DRAWING" && showWorkflow) {
@@ -1008,15 +1002,10 @@ fun VyroxDashboard(page: String = "DRAWING", modifier: Modifier = Modifier) {
                                         rotationDegrees = 0; flipHorizontal = false; flipVertical = false
                                         cropInsetPercent = 0; invertImage = false; sharpenAmount = 0f
                                     }
-                                    SmallButton("EXPORT PREVIEW", enabled = processedPreview != null && !processing) {
-                                        val bitmap = processedPreview
-                                        val ok = bitmap != null && !bitmap.isRecycled && exportPreviewToGallery(context, bitmap)
-                                        Toast.makeText(context, if (ok) "Saved to Pictures/VYROX-DRAW" else "Preview export failed", Toast.LENGTH_SHORT).show()
-                                    }
                                 }
                             }
                             }
-                            if (page == "DRAWING") {
+                            if (page == "SETTINGS") {
                                 PanelCard("SYSTEM STATUS", "LIVE DEVICE AND ENGINE STATE") {
                                     val overlayAllowed = Build.VERSION.SDK_INT < 23 || Settings.canDrawOverlays(context)
                                     val engineState = when {
@@ -1080,7 +1069,7 @@ fun VyroxDashboard(page: String = "DRAWING", modifier: Modifier = Modifier) {
                                 }, modifier = Modifier.fillMaxWidth()) { Text("ENABLE FLOATING OVERLAY") }
                             }
                             }
-                            if (page == "DRAWING") {
+                            if (page == "SETTINGS") {
                             PanelCard("SMART DRAWING FRAME", "") {
                                 SmartDrawingFrameControl(Modifier.fillMaxWidth())
                             }
@@ -1244,7 +1233,7 @@ private fun ActionTile(
 ) {
     val borderColor = if (selected) Cyan else Color(0xFF168DC4)
     Column(
-        modifier.height(48.dp)
+        modifier.height(38.dp)
             .background(if (selected) Color(0xFF10445E) else Color(0xFF10283A), RoundedCornerShape(11.dp))
             .border(1.dp, borderColor.copy(alpha = if (enabled) .95f else .35f), RoundedCornerShape(11.dp))
             .clickable(enabled = enabled, onClick = onClick)
@@ -1252,7 +1241,7 @@ private fun ActionTile(
         horizontalAlignment = Alignment.CenterHorizontally,
         verticalArrangement = Arrangement.spacedBy(2.dp)
     ) {
-        Text(glyph, color = if (enabled) Color(0xFF42D7F5) else Muted, fontSize = 13.sp, fontWeight = FontWeight.Bold)
+        Text(glyph, color = if (enabled) Color(0xFF42D7F5) else Muted, fontSize = 12.sp, fontWeight = FontWeight.Bold)
         Text(title, color = if (enabled) Color(0xFFE4F3FC) else Muted, fontSize = 8.sp, fontWeight = FontWeight.Bold, maxLines = 1)
         Text(subtitle, color = if (selected) Cyan else Muted, fontSize = 7.sp, maxLines = 1)
     }
