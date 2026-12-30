@@ -184,11 +184,7 @@ private fun VyroxAppShellContent(theme: String, onThemeChange: (String) -> Unit)
                         )
                         Text("OBITO UCHIHA", color = ShellBlue, fontSize = 9.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.5.sp, maxLines = 1)
                     }
-                    if (page == VyroxPage.HOME) {
-                        FloatingLauncherControls(Modifier.width(126.dp).wrapContentHeight())
-                    } else {
-                        Text("V", color = ShellBlue, fontSize = 19.sp, fontWeight = FontWeight.Black)
-                    }
+                    Text("V", color = ShellBlue, fontSize = 19.sp, fontWeight = FontWeight.Black)
                 }
             },
             bottomBar = {},
@@ -266,60 +262,12 @@ private fun VyroxHomePage(onOpen: (VyroxPage) -> Unit) {
 
 @Composable
 private fun VyroxSettingsPage(theme: String, onThemeChange: (String) -> Unit) {
-    val context = LocalContext.current
-    val floatingPrefs = remember { context.getSharedPreferences("vyrox_floating_position", android.content.Context.MODE_PRIVATE) }
-    val framePrefs = remember { context.getSharedPreferences(SmartDrawingFrameService.PREFS, android.content.Context.MODE_PRIVATE) }
-    val drawingPrefs = remember { context.getSharedPreferences("vyrox_drawing_settings", android.content.Context.MODE_PRIVATE) }
-    val density = context.resources.displayMetrics.density
-    val screenWidth = context.resources.displayMetrics.widthPixels
-    val screenHeight = context.resources.displayMetrics.heightPixels
-    var controllerAccent by remember { mutableIntStateOf(floatingPrefs.getInt("controller_accent", 0xFF168CFF.toInt())) }
-    var controllerOpacity by remember { mutableFloatStateOf(floatingPrefs.getFloat("controller_opacity", 0.94f)) }
-    var frameWidth by remember { mutableIntStateOf(framePrefs.getInt("width", (screenWidth * .72f).toInt())) }
-    var frameHeight by remember { mutableIntStateOf(framePrefs.getInt("height", (screenHeight * .48f).toInt())) }
-    var frameOpacity by remember { mutableFloatStateOf(framePrefs.getFloat("opacity", .88f)) }
-    var frameColor by remember { mutableIntStateOf(framePrefs.getInt("frame_color", 0xFF168CFF.toInt())) }
-    var defaultSpeed by remember { mutableFloatStateOf(drawingPrefs.getFloat("default_speed", 12.5f)) }
-    fun refreshFloating() { if (floatingPrefs.getBoolean("enabled", false)) context.startService(Intent(context, VyroxFloatingService::class.java).setAction(VyroxFloatingService.ACTION_REFRESH)) }
-    fun refreshFrame() { if (framePrefs.getBoolean("enabled", false)) context.startService(Intent(context, SmartDrawingFrameService::class.java).setAction(SmartDrawingFrameService.ACTION_REFRESH)) }
-    Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+    Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(16.dp),
+        verticalArrangement = Arrangement.spacedBy(12.dp)) {
         ShellCard("Appearance", "Interface appearance", "◐") {
-            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                listOf("Dark", "Light", "System").forEach { option -> FilterChip(selected = theme == option, onClick = { onThemeChange(option) }, label = { Text(option) }) }
-            }
-        }
-        ShellCard("App Updates", "Install new versions without uninstalling", "⇧") {
-            AppUpdaterCard()
-        }
-        ShellCard("Floating Controller", "Visibility and appearance", "◉") {
-            FloatingLauncherControls(Modifier.fillMaxWidth())
-            Text("Controller colour", color = ShellText, fontSize = 12.sp)
-            Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                listOf("Blue" to 0xFF168CFF.toInt(), "Cyan" to 0xFF00D9FF.toInt(), "Green" to 0xFF28C995.toInt(), "Amber" to 0xFFFFB547.toInt()).forEach { (name, value) ->
-                    FilterChip(selected = controllerAccent == value, onClick = { controllerAccent = value; floatingPrefs.edit().putInt("controller_accent", value).apply(); refreshFloating() }, label = { Text(name) })
-                }
-            }
-            Text("Controller opacity · ${(controllerOpacity * 100).toInt()}%", color = ShellText, fontSize = 12.sp)
-            Slider(value = controllerOpacity, onValueChange = { controllerOpacity = it; floatingPrefs.edit().putFloat("controller_opacity", it).apply() }, onValueChangeFinished = { refreshFloating() }, valueRange = .70f..1f, steps = 11)
-        }
-        ShellCard("Smart Drawing Frame", "Frame appearance and dimensions", "▣") {
-            SmartDrawingFrameControl(Modifier.fillMaxWidth())
-            Text("Frame width · ${(frameWidth / density).toInt()} dp", color = ShellText, fontSize = 12.sp)
-            Slider(value = frameWidth.toFloat(), onValueChange = { frameWidth = it.toInt(); framePrefs.edit().putInt("width", frameWidth).apply(); refreshFrame() }, valueRange = 140f * density..screenWidth.toFloat(), steps = 24)
-            Text("Frame height · ${(frameHeight / density).toInt()} dp", color = ShellText, fontSize = 12.sp)
-            Slider(value = frameHeight.toFloat(), onValueChange = { frameHeight = it.toInt(); framePrefs.edit().putInt("height", frameHeight).apply(); refreshFrame() }, valueRange = 140f * density..screenHeight.toFloat(), steps = 24)
-            Text("Frame opacity · ${(frameOpacity * 100).toInt()}%", color = ShellText, fontSize = 12.sp)
-            Slider(value = frameOpacity, onValueChange = { frameOpacity = it; framePrefs.edit().putFloat("opacity", it).apply(); refreshFrame() }, valueRange = .2f..1f, steps = 15)
-            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                listOf("Blue" to 0xFF168CFF.toInt(), "Green" to 0xFF28C995.toInt(), "Amber" to 0xFFFFB547.toInt()).forEach { (name, value) ->
-                    FilterChip(selected = frameColor == value, onClick = { frameColor = value; framePrefs.edit().putInt("frame_color", value).apply(); refreshFrame() }, label = { Text(name) })
-                }
-            }
-        }
-        ShellCard("Drawing Speed", "Execution speed", "◉") {
-            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                listOf(1f, 2.5f, 5f, 7.5f, 10f, 12.5f, 15f).forEach { speed ->
-                    FilterChip(selected = defaultSpeed == speed, onClick = { defaultSpeed = speed; drawingPrefs.edit().putFloat("default_speed", speed).apply(); VyroxDrawingSession.updateMasterSpeed(speed) }, label = { Text(if (speed % 1f == 0f) speed.toInt().toString() else speed.toString()) })
+            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                listOf("Dark", "Light", "System").forEach { option ->
+                    FilterChip(selected = theme == option, onClick = { onThemeChange(option) }, label = { Text(option) })
                 }
             }
         }
