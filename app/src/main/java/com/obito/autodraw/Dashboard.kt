@@ -1199,7 +1199,7 @@ fun VyroxDashboard(page: String = "DRAWING", modifier: Modifier = Modifier) {
                                     Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End) {
                                         TextButton(onClick = { VyroxProjectStore.duplicate(context, project); savedProjects = VyroxProjectStore.list(context) }) { Text("DUPLICATE") }
                                         TextButton(onClick = { exportTarget = project; projectExportLauncher.launch(project.name.replace(Regex("[^A-Za-z0-9._-]"), "_") + savedProjectImageExtension(project.imagePath)) }) { Text("EXPORT") }
-                                        TextButton(onClick = { VyroxProjectStore.delete(context, project); savedProjects = VyroxProjectStore.list(context) }) { Text("DELETE") }
+                                        TextButton(onClick = { deleteProjectTarget = project }) { Text("DELETE") }
                                     }
                                     HorizontalDivider()
                                 }
