@@ -114,7 +114,9 @@ internal object VyroxProjectStore {
     fun nextProjectName(context: Context): String {
         val prefs = context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
         val number = prefs.getInt(KEY_NEXT_PROJECT_NUMBER, list(context).size + 1).coerceAtLeast(1)
-        prefs.edit().putInt(KEY_NEXT_PROJECT_NUMBER, number + 1).apply()
+        check(prefs.edit().putInt(KEY_NEXT_PROJECT_NUMBER, number + 1).commit()) {
+            "Could not reserve the next project number"
+        }
         return "Project $number"
     }
 
