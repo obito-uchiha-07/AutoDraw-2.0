@@ -7,6 +7,7 @@ import android.provider.Settings
 import android.widget.Toast
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -289,7 +290,7 @@ private fun VyroxSettingsPage(theme: String, onThemeChange: (String) -> Unit) {
                     refreshFloating()
                 }, valueRange = (140f * density)..(420f * density), steps = 27)
             Text("Controller colour", color = ShellText, fontSize = 12.sp)
-            Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+            Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                 listOf(
                     "Violet" to 0xFF795CFF.toInt(),
                     "Blue" to 0xFF35A7FF.toInt(),
@@ -308,8 +309,7 @@ private fun VyroxSettingsPage(theme: String, onThemeChange: (String) -> Unit) {
             Slider(value = controllerOpacity, onValueChange = {
                 controllerOpacity = it
                 floatingPrefs.edit().putFloat("controller_opacity", it).apply()
-                refreshFloating()
-            }, valueRange = 0.70f..1f, steps = 11)
+            }, onValueChangeFinished = { refreshFloating() }, valueRange = 0.70f..1f, steps = 11)
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 OutlinedButton(onClick = {
                     panelHeight = 0
