@@ -6,6 +6,11 @@ import android.os.Build
 import android.provider.Settings
 import android.widget.Toast
 import androidx.compose.animation.animateColorAsState
+import androidx.compose.animation.core.animateFloat
+import androidx.compose.animation.core.infiniteRepeatable
+import androidx.compose.animation.core.rememberInfiniteTransition
+import androidx.compose.animation.core.RepeatMode
+import androidx.compose.animation.core.tween
 import androidx.compose.animation.core.animateDpAsState
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -43,6 +48,12 @@ fun FloatingLauncherControls(modifier: Modifier = Modifier) {
     }
 
     val neon = Color(0xFF43F3FF)
+    val pulseTransition = rememberInfiniteTransition(label = "controllerGlow")
+    val glowPulse by pulseTransition.animateFloat(
+        initialValue = 7f, targetValue = 14f,
+        animationSpec = infiniteRepeatable(tween(1100), RepeatMode.Reverse),
+        label = "controllerGlowPulse"
+    )
     val trackOn by animateColorAsState(
         targetValue = if (enabled) Color(0xFF103B55) else Color(0xFF14263B),
         label = "floatingTrack"
@@ -99,7 +110,7 @@ fun FloatingLauncherControls(modifier: Modifier = Modifier) {
                 .width(64.dp)
                 .height(32.dp)
                 .shadow(
-                    elevation = if (enabled) 12.dp else 0.dp,
+                    elevation = if (enabled) glowPulse.dp else 0.dp,
                     shape = RoundedCornerShape(50),
                     ambientColor = neon,
                     spotColor = neon
