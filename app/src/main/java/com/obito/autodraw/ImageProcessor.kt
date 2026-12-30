@@ -51,6 +51,37 @@ object ImageProcessor {
         }
     }
 
+    private fun sharpenRgb(source: Bitmap, amount: Float): Bitmap {
+        val width = source.width
+        val height = source.height
+        if (width < 3 || height < 3 || amount <= 0f) return source.copy(Bitmap.Config.ARGB_8888, false)
+        val input = IntArray(width * height)
+        source.getPixels(input, 0, width, 0, 0, width, height)
+        val output = input.copyOf()
+        val strength = amount.coerceIn(0f, 2f) * 0.5f
+        for (y in 1 until height - 1) {
+            for (x in 1 until width - 1) {
+                val i = y * width + x
+                val center = input[i]
+                val up = input[i - width]
+                val down = input[i + width]
+                val left = input[i - 1]
+                val right = input[i + 1]
+                fun channel(shift: Int): Int {
+                    val value = (center ushr shift) and 255
+                    val average = (((up ushr shift) and 255) + ((down ushr shift) and 255) +
+                        ((left ushr shift) and 255) + ((right ushr shift) and 255)) / 4f
+                    return (value + (value - average) * strength).toInt().coerceIn(0, 255)
+                }
+                output[i] = (center and -0x1000000) or
+                    (channel(16) shl 16) or (channel(8) shl 8) or channel(0)
+            }
+        }
+        return Bitmap.createBitmap(width, height, Bitmap.Config.ARGB_8888).apply {
+            setPixels(output, 0, width, 0, 0, width, height)
+        }
+    }
+
     fun enhanceLocally(source: Bitmap): Bitmap {
         val width = source.width
         val height = source.height
@@ -95,13 +126,18 @@ object ImageProcessor {
             require(ColorPalette.isLoaded) { "Load the original 120-colour palette before colour mode" }
             val adjustedSource = if (brightness == 0 && contrast == 1f && !invert) source
                 else adjustRgb(source, brightness, contrast, invert)
+            var sharpenedSource: Bitmap? = null
+            val paletteSource = if (sharpen > 0f) {
+                sharpenRgb(adjustedSource, sharpen).also { sharpenedSource = it }
+            } else adjustedSource
             return try {
                 if (mode == "COLOR-QUANTIZATION") {
-                    ColorPalette.applyQuantizedIfLoadedCancellable(adjustedSource)
+                    ColorPalette.applyQuantizedIfLoadedCancellable(paletteSource)
                 } else {
-                    ColorPalette.applyIfLoadedCancellable(adjustedSource)
+                    ColorPalette.applyIfLoadedCancellable(paletteSource)
                 }
             } finally {
+                sharpenedSource?.let { if (it !== source && !it.isRecycled) it.recycle() }
                 if (adjustedSource !== source && !adjustedSource.isRecycled) adjustedSource.recycle()
             }
         }
