@@ -27,6 +27,30 @@ object ImageProcessor {
      * sharpening and luminance contrast; no image is uploaded or sent online.
      * This is not a generative AI model.
      */
+    private fun adjustRgb(source: Bitmap, brightness: Int, contrast: Float, invert: Boolean = false): Bitmap {
+        val width = source.width
+        val height = source.height
+        val pixels = IntArray(width * height)
+        source.getPixels(pixels, 0, width, 0, 0, width, height)
+        val safeBrightness = brightness.coerceIn(-100, 100)
+        val safeContrast = contrast.coerceIn(0.5f, 2f)
+        for (i in pixels.indices) {
+            val color = pixels[i]
+            fun channel(shift: Int): Int {
+                val value = (color ushr shift) and 255
+                return (((value - 128f) * safeContrast) + 128f + safeBrightness).toInt().coerceIn(0, 255)
+            }
+            val red = channel(16); val green = channel(8); val blue = channel(0)
+            pixels[i] = (color and -0x1000000) or
+                ((if (invert) 255 - red else red) shl 16) or
+                ((if (invert) 255 - green else green) shl 8) or
+                (if (invert) 255 - blue else blue)
+        }
+        return Bitmap.createBitmap(width, height, Bitmap.Config.ARGB_8888).apply {
+            setPixels(pixels, 0, width, 0, 0, width, height)
+        }
+    }
+
     fun enhanceLocally(source: Bitmap): Bitmap {
         val width = source.width
         val height = source.height
@@ -58,7 +82,7 @@ object ImageProcessor {
             setPixels(output, 0, width, 0, 0, width, height)
         }
     }
-    suspend fun process(source: Bitmap, mode: String, detail: Float, subMode: String = "FULL"): Bitmap {
+    suspend fun process(source: Bitmap, mode: String, detail: Float, subMode: String = "FULL", brightness: Int = 0, contrast: Float = 1f, invert: Boolean = false, sharpen: Float = 0f): Bitmap {
         // Apply the same memory budget and cancellation contract to every mode,
         // including COLOR. Previously COLOR returned before reaching this guard.
         val width = source.width
@@ -69,10 +93,16 @@ object ImageProcessor {
         currentCoroutineContext().ensureActive()
         if (mode == "COLOR" || mode == "COLOR-QUANTIZATION") {
             require(ColorPalette.isLoaded) { "Load the original 120-colour palette before colour mode" }
-            return if (mode == "COLOR-QUANTIZATION") {
-                ColorPalette.applyQuantizedIfLoadedCancellable(source)
-            } else {
-                ColorPalette.applyIfLoadedCancellable(source)
+            val adjustedSource = if (brightness == 0 && contrast == 1f && !invert) source
+                else adjustRgb(source, brightness, contrast, invert)
+            return try {
+                if (mode == "COLOR-QUANTIZATION") {
+                    ColorPalette.applyQuantizedIfLoadedCancellable(adjustedSource)
+                } else {
+                    ColorPalette.applyIfLoadedCancellable(adjustedSource)
+                }
+            } finally {
+                if (adjustedSource !== source && !adjustedSource.isRecycled) adjustedSource.recycle()
             }
         }
         if (mode == "12-SHADE") {
@@ -87,7 +117,10 @@ object ImageProcessor {
             val r = (pixel ushr 16) and 255
             val g = (pixel ushr 8) and 255
             val b = pixel and 255
-            gray[i] = (0.299 * r + 0.587 * g + 0.114 * b).toInt()
+            val luminance = (0.299 * r + 0.587 * g + 0.114 * b).toInt()
+            val adjusted = if (invert) 255 - luminance else luminance
+            gray[i] = (((adjusted - 128f) * contrast.coerceIn(0.5f, 2f)) + 128f + brightness.coerceIn(-100, 100))
+                .toInt().coerceIn(0, 255)
         }
         currentCoroutineContext().ensureActive()
         val styleFactor = when (subMode) {
@@ -115,6 +148,9 @@ object ImageProcessor {
         // Edge-aware noise cleaning leaves high-contrast boundaries and detected face regions intact.
         if (mode in listOf("OUTLINE", "BLACK & WHITE", "SKETCH", "COMIC")) {
             working = edgeAwareDenoise(working, width, height, 14f + (1f - strength) * 24f, faceMask)
+        }
+        if (sharpen > 0f && mode !in setOf("COLOR", "COLOR-QUANTIZATION")) {
+            working = sharpenGray(working, width, height, sharpen.coerceIn(0f, 2f))
         }
         // Remove only a near-uniform light background connected to the image border.
         if (mode in listOf("OUTLINE", "SKETCH", "COMIC")) {
@@ -188,6 +224,35 @@ object ImageProcessor {
                     output[i] = opaqueGray(if (edges[i] > threshold) 12 else poster)
                 }
             }
+            "DITHER" -> {
+                val diffusion = working.copyOf()
+                val atkinson = subMode == "ATKINSON"
+                for (y in 0 until height) {
+                    currentCoroutineContext().ensureActive()
+                    for (x in 0 until width) {
+                        val i = y * width + x
+                        val old = diffusion[i].coerceIn(0, 255)
+                        val quantized = if (old < 128) 0 else 255
+                        output[i] = opaqueGray(quantized)
+                        val error = old - quantized
+                        fun spread(dx: Int, dy: Int, factor: Float) {
+                            val nx = x + dx; val ny = y + dy
+                            if (nx in 0 until width && ny in 0 until height) {
+                                val ni = ny * width + nx
+                                diffusion[ni] = (diffusion[ni] + error * factor).toInt().coerceIn(0, 255)
+                            }
+                        }
+                        if (atkinson) {
+                            spread(1, 0, 0.125f); spread(2, 0, 0.125f)
+                            spread(-1, 1, 0.125f); spread(0, 1, 0.125f); spread(1, 1, 0.125f)
+                            spread(0, 2, 0.125f)
+                        } else {
+                            spread(1, 0, 7f / 16f); spread(-1, 1, 3f / 16f)
+                            spread(0, 1, 5f / 16f); spread(1, 1, 1f / 16f)
+                        }
+                    }
+                }
+            }
             "PIXEL ART" -> {
                 val block = if (subMode == "8-BIT") 12 else (3 + ((1f - strength) * 9f).toInt()).coerceIn(3, 12)
                 val levels = 5
@@ -220,6 +285,20 @@ object ImageProcessor {
         return Bitmap.createBitmap(width, height, Bitmap.Config.ARGB_8888).apply {
             setPixels(output, 0, width, 0, 0, width, height)
         }
+    }
+
+    private suspend fun sharpenGray(gray: IntArray, width: Int, height: Int, amount: Float): IntArray {
+        if (width < 3 || height < 3 || amount <= 0f) return gray
+        val result = gray.copyOf()
+        for (y in 1 until height - 1) {
+            currentCoroutineContext().ensureActive()
+            for (x in 1 until width - 1) {
+                val i = y * width + x
+                val neighbors = gray[i - width] + gray[i + width] + gray[i - 1] + gray[i + 1]
+                result[i] = (gray[i] + (gray[i] * 4 - neighbors) * amount * 0.25f).toInt().coerceIn(0, 255)
+            }
+        }
+        return result
     }
 
     private suspend fun edgeAwareDenoise(gray: IntArray, width: Int, height: Int, tolerance: Float, faceMask: BooleanArray): IntArray {

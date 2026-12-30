@@ -11,6 +11,9 @@ on:
           - debug
           - release
         default: debug
+  push:
+    branches:
+      - vyrox-practical-features
 
 concurrency:
   group: vyrox-android-build-${{ github.ref }}
@@ -22,6 +25,8 @@ permissions:
 jobs:
   build:
     runs-on: ubuntu-latest
+    env:
+      BUILD_TYPE: ${{ inputs.build_type || 'debug' }}
     steps:
       - name: Configure Git SHA-256
         run: git config --global init.defaultObjectFormat sha256
@@ -56,14 +61,14 @@ jobs:
           gradle-version: '8.11.1'
 
       - name: Restore persistent debug signing key
-        if: inputs.build_type == 'debug'
+        if: env.BUILD_TYPE == 'debug'
         uses: actions/cache@v4
         with:
           path: ~/.android/debug.keystore
           key: autodraw-debug-signing-v1
 
       - name: Ensure persistent debug signing key exists
-        if: inputs.build_type == 'debug'
+        if: env.BUILD_TYPE == 'debug'
         shell: bash
         run: |
           set -euo pipefail
@@ -75,7 +80,7 @@ jobs:
           sha256sum "$HOME/.android/debug.keystore"
 
       - name: Verify release signing secrets
-        if: inputs.build_type == 'release'
+        if: env.BUILD_TYPE == 'release'
         shell: bash
         env:
           VYROX_KEYSTORE_BASE64: ${{ secrets.VYROX_KEYSTORE_BASE64 }}
@@ -98,7 +103,7 @@ jobs:
           VYROX_KEY_PASSWORD: ${{ secrets.VYROX_KEY_PASSWORD }}
         run: |
           set -euo pipefail
-          if [ "${{ inputs.build_type }}" = "release" ]; then
+          if [ "${{ env.BUILD_TYPE }}" = "release" ]; then
             gradle assembleRelease
             mkdir -p dist
             cp app/build/outputs/apk/release/app-release.apk dist/VYROX-DRAW-release.apk
@@ -116,7 +121,7 @@ jobs:
       - name: Upload APK artifact
         uses: actions/upload-artifact@v4
         with:
-          name: VYROX-DRAW-${{ inputs.build_type }}-${{ github.run_number }}
+          name: VYROX-DRAW-${{ env.BUILD_TYPE }}-${{ github.run_number }}
           path: |
             dist/*.apk
             dist/SHA256SUMS.txt
