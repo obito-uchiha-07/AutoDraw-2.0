@@ -251,6 +251,14 @@ class SmartDrawingFrameService : Service() {
 
         override fun onDraw(canvas: Canvas) {
             super.onDraw(canvas)
+            // Read the persisted colour on every redraw so the Settings picker
+            // updates the complete frame, not only its outer perimeter.
+            val selectedColor = getSharedPreferences(PREFS, MODE_PRIVATE)
+                .getInt("frame_color", 0xFF795CFF.toInt())
+            outerPaint.color = selectedColor
+            accentPaint.color = selectedColor
+            innerPaint.color = (selectedColor and 0x00FFFFFF) or (0x66000000)
+            tickPaint.color = (selectedColor and 0x00FFFFFF) or (0xCC000000.toInt() and 0xFF000000.toInt())
             val inset = 5f * density
             val right = width - inset
             val bottom = height - inset
