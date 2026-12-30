@@ -153,13 +153,9 @@ private fun VyroxAppShellContent(theme: String, onThemeChange: (String) -> Unit)
                     modifier = Modifier.fillMaxWidth()
                         .clickable {
                             scope.launch { drawer.close() }
-                            // Stop the active drawing generation and clear only transient session state.
+                            // Exit must never erase saved drawing plans, queued images, or project data.
+                            // Pause active automation and stop overlay services only.
                             VyroxDrawingSession.pause()
-                            VyroxDrawingSession.setPlan(null, VyroxDrawingSession.mode)
-                            VyroxDrawingSession.referenceBitmap = null
-                            VyroxDrawingSession.clearSavedPlan(context)
-                            context.getSharedPreferences("vyrox_image_queue", android.content.Context.MODE_PRIVATE)
-                                .edit().remove("items").remove("active_index").apply()
                             context.getSharedPreferences("vyrox_floating_position", android.content.Context.MODE_PRIVATE)
                                 .edit().putBoolean("enabled", false).apply()
                             context.getSharedPreferences(SmartDrawingFrameService.PREFS, android.content.Context.MODE_PRIVATE)
