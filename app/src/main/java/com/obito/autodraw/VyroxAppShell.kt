@@ -106,29 +106,14 @@ fun VyroxAppShell() {
             }
         ) { padding ->
             Box(Modifier.fillMaxSize().padding(padding)) {
+                val dashboardPage = page in setOf(VyroxPage.DRAWING, VyroxPage.TOOLS, VyroxPage.QUEUE, VyroxPage.PROJECTS)
+                VyroxDashboard(
+                    page = page.name,
+                    modifier = if (dashboardPage) Modifier.fillMaxSize() else Modifier.size(0.dp)
+                )
                 when (page) {
-                    VyroxPage.DRAWING -> VyroxDashboard()
-                    VyroxPage.HOME -> VyroxHomePage(
-                        onOpen = { page = it }
-                    )
-                    VyroxPage.TOOLS -> VyroxFeaturePage(
-                        "Image Tools",
-                        "Prepare your image before drawing.",
-                        listOf("Crop and rotate", "Flip horizontal or vertical", "Brightness and contrast", "Sharpen and invert", "Drawing styles and preview"),
-                        "Open Drawing Workspace"
-                    ) { page = VyroxPage.DRAWING }
-                    VyroxPage.QUEUE -> VyroxFeaturePage(
-                        "Image Queue",
-                        "Load multiple images and move through them from the Drawing Workspace.",
-                        listOf("Add multiple images", "Previous and next image", "Remove or clear queue", "Open selected image for drawing"),
-                        "Open Drawing Workspace"
-                    ) { page = VyroxPage.DRAWING }
-                    VyroxPage.PROJECTS -> VyroxFeaturePage(
-                        "Saved Projects",
-                        "Your saved drawing sessions stay on this device.",
-                        listOf("Save a project from Drawing", "Open a saved project", "Review project mode and saved date"),
-                        "Manage Projects"
-                    ) { page = VyroxPage.DRAWING }
+                    VyroxPage.DRAWING, VyroxPage.TOOLS, VyroxPage.QUEUE, VyroxPage.PROJECTS -> Unit
+                    VyroxPage.HOME -> VyroxHomePage(onOpen = { page = it })
                     VyroxPage.SETTINGS -> VyroxSettingsPage()
                     VyroxPage.PERMISSIONS -> VyroxPermissionsPage()
                     VyroxPage.HELP -> VyroxFeaturePage(
