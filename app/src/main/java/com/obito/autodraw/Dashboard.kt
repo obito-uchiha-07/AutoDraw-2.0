@@ -175,6 +175,24 @@ private fun isVyroxAccessibilityEnabled(context: android.content.Context): Boole
     return enabled.split(':').any { it.contains(context.packageName, ignoreCase = true) }
 }
 
+private fun applyDrawingImageTransform(
+    source: Bitmap,
+    rotationDegrees: Int,
+    flipHorizontal: Boolean,
+    flipVertical: Boolean
+): Bitmap {
+    if (rotationDegrees % 360 == 0 && !flipHorizontal && !flipVertical) return source
+    val matrix = Matrix().apply {
+        if (rotationDegrees % 360 != 0) postRotate(rotationDegrees.toFloat())
+        if (flipHorizontal || flipVertical) {
+            postScale(if (flipHorizontal) -1f else 1f, if (flipVertical) -1f else 1f)
+        }
+    }
+    val transformed = Bitmap.createBitmap(source, 0, 0, source.width, source.height, matrix, true)
+    if (transformed !== source && !source.isRecycled) source.recycle()
+    return transformed
+}
+
 @Composable
 fun VyroxDashboard() {
     val context = LocalContext.current
@@ -182,6 +200,12 @@ fun VyroxDashboard() {
     var mode by remember { mutableStateOf("OUTLINE") }
     var subMode by remember { mutableStateOf(defaultSubMode("OUTLINE")) }
     var performanceProfile by remember { mutableStateOf("BALANCED") }
+    var detailLevel by remember { mutableFloatStateOf(70f) }
+    var brightness by remember { mutableFloatStateOf(0f) }
+    var contrast by remember { mutableFloatStateOf(1f) }
+    var rotationDegrees by remember { mutableIntStateOf(0) }
+    var flipHorizontal by remember { mutableStateOf(false) }
+    var flipVertical by remember { mutableStateOf(false) }
     var accessibilityEnabled by remember { mutableStateOf(isVyroxAccessibilityEnabled(context)) }
     var paletteUri by remember { mutableStateOf<Uri?>(null) }
     var paletteMessage by remember { mutableStateOf("120-COLOUR PALETTE NOT LOADED") }
@@ -284,7 +308,7 @@ fun VyroxDashboard() {
         if (loaded) { currentColorIndex = 0; completedColors = 0 }
     }
 
-    LaunchedEffect(imageUri, mode, subMode, paletteMessage) {
+    LaunchedEffect(imageUri, mode, subMode, paletteMessage, detailLevel, brightness, contrast, rotationDegrees, flipHorizontal, flipVertical) {
         val uri = imageUri ?: return@LaunchedEffect
         if (mode in setOf("COLOR", "COLOR-QUANTIZATION") && !ColorPalette.isLoaded) {
             processing = false
@@ -332,11 +356,17 @@ fun VyroxDashboard() {
                             try {
                                 val targetWidth = (bounds.outWidth / sample).coerceAtLeast(1)
                                 val targetHeight = (bounds.outHeight / sample).coerceAtLeast(1)
-                                val workingBitmap = decodeWorkingBitmap(
+                                val decodedBitmap = decodeWorkingBitmap(
                                     context, uri, sample, targetWidth, targetHeight
                                 )
+                                val workingBitmap = applyDrawingImageTransform(
+                                    decodedBitmap, rotationDegrees, flipHorizontal, flipVertical
+                                )
                                 decoded = workingBitmap
-                                processed = ImageProcessor.process(workingBitmap, mode, tuning.detail, subMode)
+                                processed = ImageProcessor.process(
+                                    workingBitmap, mode, detailLevel.coerceIn(0f, 100f), subMode,
+                                    brightness.toInt().coerceIn(-100, 100), contrast.coerceIn(0.5f, 2f)
+                                )
                                 processingContext.ensureActive()
                             } catch (memory: OutOfMemoryError) {
                                 lastOutOfMemory = memory
@@ -537,6 +567,38 @@ fun VyroxDashboard() {
                                     }
                                     NeonButton(if (ColorPalette.isLoaded) "REPLACE / RELOAD ORIGINAL PALETTE" else "LOAD ORIGINAL PALETTE") {
                                         palettePicker.launch("image/*")
+                                    }
+                                }
+                            }
+                            PanelCard("IMAGE ADJUSTMENTS", "TUNE THE SOURCE BEFORE BUILDING THE DRAWING PLAN") {
+                                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+                                    Text("DETAIL", color = Muted, fontSize = 10.sp, fontWeight = FontWeight.Bold)
+                                    Text("${detailLevel.toInt()}%", color = Neon, fontSize = 10.sp, fontWeight = FontWeight.Bold)
+                                }
+                                Slider(value = detailLevel, onValueChange = { detailLevel = it }, valueRange = 0f..100f)
+                                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+                                    Text("BRIGHTNESS", color = Muted, fontSize = 10.sp, fontWeight = FontWeight.Bold)
+                                    Text("${brightness.toInt()}", color = Neon, fontSize = 10.sp, fontWeight = FontWeight.Bold)
+                                }
+                                Slider(value = brightness, onValueChange = { brightness = it }, valueRange = -100f..100f)
+                                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+                                    Text("CONTRAST", color = Muted, fontSize = 10.sp, fontWeight = FontWeight.Bold)
+                                    Text("%.2f".format(contrast), color = Neon, fontSize = 10.sp, fontWeight = FontWeight.Bold)
+                                }
+                                Slider(value = contrast, onValueChange = { contrast = it }, valueRange = 0.5f..2f)
+                                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                                    SmallButton("ROTATE 90°") { rotationDegrees = (rotationDegrees + 90) % 360 }
+                                    SmallButton(if (flipHorizontal) "FLIP H ✓" else "FLIP H") { flipHorizontal = !flipHorizontal }
+                                    SmallButton(if (flipVertical) "FLIP V ✓" else "FLIP V") { flipVertical = !flipVertical }
+                                }
+                                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End) {
+                                    SmallButton("RESET ADJUSTMENTS") {
+                                        detailLevel = 70f
+                                        brightness = 0f
+                                        contrast = 1f
+                                        rotationDegrees = 0
+                                        flipHorizontal = false
+                                        flipVertical = false
                                     }
                                 }
                             }
