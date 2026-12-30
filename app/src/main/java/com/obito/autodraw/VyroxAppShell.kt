@@ -212,26 +212,17 @@ private fun VyroxSettingsPage(theme: String, onThemeChange: (String) -> Unit) {
     val floatingPrefs = remember { context.getSharedPreferences("vyrox_floating_position", android.content.Context.MODE_PRIVATE) }
     val framePrefs = remember { context.getSharedPreferences(SmartDrawingFrameService.PREFS, android.content.Context.MODE_PRIVATE) }
     val drawingPrefs = remember { context.getSharedPreferences("vyrox_drawing_settings", android.content.Context.MODE_PRIVATE) }
-    val imagePrefs = remember { context.getSharedPreferences("vyrox_image_adjustments", android.content.Context.MODE_PRIVATE) }
-    val density = context.resources.displayMetrics.density
+image prefs    val density = context.resources.displayMetrics.density
     val screenWidth = context.resources.displayMetrics.widthPixels
     val screenHeight = context.resources.displayMetrics.heightPixels
-    var haptics by remember { mutableStateOf(uiPrefs.getBoolean("haptics", true)) }
-    var bubbleSize by remember { mutableIntStateOf(floatingPrefs.getInt("bubble_size_dp", 44)) }
-    var panelWidth by remember { mutableIntStateOf(floatingPrefs.getInt("panel_width", (screenWidth * .94f).toInt())) }
-    var panelHeight by remember { mutableIntStateOf(floatingPrefs.getInt("panel_height", 0)) }
-    var controllerAccent by remember { mutableIntStateOf(floatingPrefs.getInt("controller_accent", 0xFF795CFF.toInt())) }
+haptics    controller size state    var controllerAccent by remember { mutableIntStateOf(floatingPrefs.getInt("controller_accent", 0xFF795CFF.toInt())) }
     var controllerOpacity by remember { mutableFloatStateOf(floatingPrefs.getFloat("controller_opacity", 0.94f)) }
     var frameWidth by remember { mutableIntStateOf(framePrefs.getInt("width", (screenWidth * .72f).toInt())) }
     var frameHeight by remember { mutableIntStateOf(framePrefs.getInt("height", (screenHeight * .48f).toInt())) }
     var frameOpacity by remember { mutableFloatStateOf(framePrefs.getFloat("opacity", .88f)) }
     var frameColor by remember { mutableIntStateOf(framePrefs.getInt("frame_color", 0xFF795CFF.toInt())) }
     var defaultSpeed by remember { mutableFloatStateOf(drawingPrefs.getFloat("default_speed", 12.5f)) }
-    var defaultMode by remember { mutableStateOf(drawingPrefs.getString("default_mode", "OUTLINE") ?: "OUTLINE") }
-    var confirmStop by remember { mutableStateOf(drawingPrefs.getBoolean("confirm_stop", true)) }
-    var defaultDetail by remember { mutableFloatStateOf(imagePrefs.getFloat("detail", 70f)) }
-    var cacheBytes by remember { mutableLongStateOf(0L) }
-
+default modeconfirm stopdetail/cache
     fun refreshFloating() {
         if (floatingPrefs.getBoolean("enabled", false)) {
             context.startService(Intent(context, VyroxFloatingService::class.java).setAction(VyroxFloatingService.ACTION_REFRESH))
@@ -257,30 +248,10 @@ private fun VyroxSettingsPage(theme: String, onThemeChange: (String) -> Unit) {
 
         ShellCard("Floating Controller", "Controller visibility and compact launcher", "◉") {
             FloatingLauncherControls(Modifier.fillMaxWidth())
-            Text("Bubble size · ${bubbleSize} dp", color = ShellText, fontSize = 12.sp)
-            Slider(value = bubbleSize.toFloat(), onValueChange = {
-                bubbleSize = it.toInt()
-                floatingPrefs.edit().putInt("bubble_size_dp", bubbleSize).apply()
-                refreshFloating()
-            }, valueRange = 32f..72f, steps = 39)
-            Text("Expanded panel width · ${(panelWidth / density).toInt()} dp", color = ShellText, fontSize = 12.sp)
-            Slider(value = panelWidth.toFloat(), onValueChange = {
-                panelWidth = it.toInt()
-                floatingPrefs.edit().putInt("panel_width", panelWidth).apply()
-                refreshFloating()
-            }, valueRange = (190f * density)..(screenWidth * .94f), steps = 20)
-            Text("Panel height · ${if (panelHeight == 0) "Auto" else "${(panelHeight / density).toInt()} dp"}", color = ShellText, fontSize = 12.sp)
-            Slider(value = (if (panelHeight == 0) 220f * density else panelHeight.toFloat()),
-                onValueChange = {
-                    panelHeight = it.toInt()
-                    floatingPrefs.edit().putInt("panel_height", panelHeight).apply()
-                    refreshFloating()
-                }, valueRange = (140f * density)..(420f * density), steps = 27)
             Text("Controller colour", color = ShellText, fontSize = 12.sp)
             Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                 listOf(
-                    "Violet" to 0xFF795CFF.toInt(),
-                    "Blue" to 0xFF35A7FF.toInt(),
+                    "Blue" to 0xFF168CFF.toInt(),
                     "Cyan" to 0xFF00D9FF.toInt(),
                     "Green" to 0xFF28C995.toInt(),
                     "Amber" to 0xFFFFB547.toInt()
@@ -297,17 +268,6 @@ private fun VyroxSettingsPage(theme: String, onThemeChange: (String) -> Unit) {
                 controllerOpacity = it
                 floatingPrefs.edit().putFloat("controller_opacity", it).apply()
             }, onValueChangeFinished = { refreshFloating() }, valueRange = 0.70f..1f, steps = 11)
-            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                OutlinedButton(onClick = {
-                    panelHeight = 0
-                    floatingPrefs.edit().putInt("panel_height", 0).putInt("x", (screenWidth - panelWidth) / 2).putInt("y", (180f * density).toInt()).apply()
-                    refreshFloating()
-                }) { Text("Auto Height") }
-                OutlinedButton(onClick = {
-                    floatingPrefs.edit().putInt("x", (screenWidth - panelWidth) / 2).putInt("y", (180f * density).toInt()).apply()
-                    refreshFloating()
-                }) { Text("Reset Position") }
-            }
         }
 
         ShellCard("Smart Drawing Frame", "Frame size, visibility, border colour and opacity", "▣") {
@@ -357,82 +317,18 @@ private fun VyroxSettingsPage(theme: String, onThemeChange: (String) -> Unit) {
             }) { Text("Reset Frame") }
         }
 
-        ShellCard("Drawing Settings", "Default execution speed and drawing behaviour", "✎") {
-            Text("Default speed · ${"%.1f".format(defaultSpeed)} / 15", color = ShellText, fontSize = 12.sp)
-            Slider(value = defaultSpeed, onValueChange = {
-                defaultSpeed = it
-                drawingPrefs.edit().putFloat("default_speed", it).apply()
-                VyroxDrawingSession.updateMasterSpeed(defaultSpeed)
-            }, valueRange = 1f..15f, steps = 27)
-            Text("Default drawing style", color = ShellText, fontSize = 12.sp)
-            Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                listOf("OUTLINE", "COLOR", "SHADING", "DITHER").forEach { mode ->
-                    FilterChip(selected = defaultMode == mode, onClick = {
-                        defaultMode = mode
-                        drawingPrefs.edit().putString("default_mode", mode).apply()
-                    }, label = { Text(mode) })
+        ShellCard("Drawing Speed", "Select execution speed", "◉") {
+            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                listOf(1f, 2.5f, 5f, 7.5f, 10f, 12.5f, 15f).forEach { speed ->
+                    FilterChip(selected = defaultSpeed == speed, onClick = {
+                        defaultSpeed = speed
+                        drawingPrefs.edit().putFloat("default_speed", speed).apply()
+                        VyroxDrawingSession.updateMasterSpeed(speed)
+                    }, label = { Text(if (speed % 1f == 0f) speed.toInt().toString() else speed.toString()) })
                 }
             }
-            Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-                Text("Confirm before stopping", color = ShellText, modifier = Modifier.weight(1f))
-                Switch(checked = confirmStop, onCheckedChange = {
-                    confirmStop = it
-                    drawingPrefs.edit().putBoolean("confirm_stop", it).apply()
-                })
-            }
-            Text("Drawing progress recovery is handled by the existing session checkpoint.", color = ShellMuted, fontSize = 11.sp)
         }
 
-        ShellCard("Image Settings", "Default image preparation", "◈") {
-            Text("Default detail · ${defaultDetail.toInt()}%", color = ShellText, fontSize = 12.sp)
-            Slider(value = defaultDetail, onValueChange = {
-                defaultDetail = it
-                imagePrefs.edit().putFloat("detail", it).apply()
-            }, valueRange = 0f..100f)
-            Text("Preview is generated locally before drawing. Image adjustments are saved automatically.", color = ShellMuted, fontSize = 11.sp)
-        }
-
-        ShellCard("Device & Battery", "Android runtime and background operation", "▣") {
-            val power = context.getSystemService(android.content.Context.POWER_SERVICE) as android.os.PowerManager
-            val batteryAllowed = android.os.Build.VERSION.SDK_INT < 23 || power.isIgnoringBatteryOptimizations(context.packageName)
-            Text("Android ${android.os.Build.VERSION.RELEASE} · API ${android.os.Build.VERSION.SDK_INT}", color = ShellText, fontSize = 12.sp)
-            Text("Battery optimisation exemption · ${if (batteryAllowed) "Granted" else "Not granted"}", color = if (batteryAllowed) Color(0xFF28C995) else Color(0xFFFFB547), fontSize = 11.sp)
-            OutlinedButton(onClick = { context.startActivity(Intent(android.provider.Settings.ACTION_IGNORE_BATTERY_OPTIMIZATION_SETTINGS)) }) {
-                Text("Open Battery Settings")
-            }
-        }
-
-        ShellCard("Notifications", "Drawing and service notification access", "♢") {
-            val notificationGranted = android.os.Build.VERSION.SDK_INT < 33 ||
-                context.checkSelfPermission(android.Manifest.permission.POST_NOTIFICATIONS) == android.content.pm.PackageManager.PERMISSION_GRANTED
-            Text(if (notificationGranted) "Notifications enabled" else "Notification permission required", color = if (notificationGranted) Color(0xFF28C995) else Color(0xFFFFB547), fontSize = 11.sp)
-            OutlinedButton(onClick = {
-                context.startActivity(Intent(android.provider.Settings.ACTION_APP_NOTIFICATION_SETTINGS)
-                    .putExtra(android.provider.Settings.EXTRA_APP_PACKAGE, context.packageName))
-            }) { Text("Open Notification Settings") }
-        }
-
-        ShellCard("Storage", "Temporary files only · saved projects are kept", "▤") {
-            fun measureSize(file: java.io.File): Long =
-                if (file.isFile) file.length() else file.listFiles()?.sumOf { measureSize(it) } ?: 0L
-            cacheBytes = measureSize(context.cacheDir)
-            Text("Temporary cache · ${"%.1f".format(cacheBytes / (1024f * 1024f))} MB", color = ShellText, fontSize = 12.sp)
-            OutlinedButton(onClick = {
-                context.cacheDir.listFiles()?.forEach { it.deleteRecursively() }
-                cacheBytes = measureSize(context.cacheDir)
-                Toast.makeText(context, "Temporary files cleared. Saved projects were kept.", Toast.LENGTH_SHORT).show()
-            }) { Text("Clear Temporary Files") }
-        }
-
-        ShellCard("General", "Interface preferences", "⚙") {
-            Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-                Text("Haptic feedback preference", color = ShellText, modifier = Modifier.weight(1f))
-                Switch(checked = haptics, onCheckedChange = {
-                    haptics = it
-                    uiPrefs.edit().putBoolean("haptics", it).apply()
-                })
-            }
-        }
     }
 }
 
