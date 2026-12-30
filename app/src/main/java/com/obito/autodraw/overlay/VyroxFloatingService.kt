@@ -629,7 +629,7 @@ class VyroxFloatingService : Service() {
             stopSelf(startId)
             return START_NOT_STICKY
         }
-        return START_NOT_STICKY
+        return START_STICKY
     }
 
     override fun onTaskRemoved(rootIntent: Intent?) {
