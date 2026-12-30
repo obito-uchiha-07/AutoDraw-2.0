@@ -1190,7 +1190,16 @@ fun VyroxDashboard(page: String = "DRAWING", modifier: Modifier = Modifier) {
                                                     .onFailure {
                                                         Toast.makeText(context, it.message ?: "Could not duplicate project", Toast.LENGTH_LONG).show()
                                                     } }) { Text("DUPLICATE") }
-                                                TextButton(onClick = { exportTarget = project; projectExportLauncher.launch(project.name.replace(Regex("[^A-Za-z0-9._-]"), "_") + savedProjectImageExtension(project.imagePath)) }) { Text("EXPORT") }
+                                                TextButton(onClick = { runCatching {
+                                                    exportTarget = project
+                                                    projectExportLauncher.launch(
+                                                        project.name.replace(Regex("[^A-Za-z0-9._-]"), "_") +
+                                                            savedProjectImageExtension(project.imagePath)
+                                                    )
+                                                }.onFailure {
+                                                    exportTarget = null
+                                                    Toast.makeText(context, it.message ?: "Could not export project", Toast.LENGTH_LONG).show()
+                                                } }) { Text("EXPORT") }
                                                 TextButton(onClick = { deleteProjectTarget = project }) { Text("DELETE") }
                                             }
                                         }
@@ -1224,7 +1233,16 @@ fun VyroxDashboard(page: String = "DRAWING", modifier: Modifier = Modifier) {
                                                     .onFailure {
                                                         Toast.makeText(context, it.message ?: "Could not duplicate project", Toast.LENGTH_LONG).show()
                                                     } }) { Text("DUPLICATE") }
-                                        TextButton(onClick = { exportTarget = project; projectExportLauncher.launch(project.name.replace(Regex("[^A-Za-z0-9._-]"), "_") + savedProjectImageExtension(project.imagePath)) }) { Text("EXPORT") }
+                                        TextButton(onClick = { runCatching {
+                                                    exportTarget = project
+                                                    projectExportLauncher.launch(
+                                                        project.name.replace(Regex("[^A-Za-z0-9._-]"), "_") +
+                                                            savedProjectImageExtension(project.imagePath)
+                                                    )
+                                                }.onFailure {
+                                                    exportTarget = null
+                                                    Toast.makeText(context, it.message ?: "Could not export project", Toast.LENGTH_LONG).show()
+                                                } }) { Text("EXPORT") }
                                         TextButton(onClick = { deleteProjectTarget = project }) { Text("DELETE") }
                                     }
                                     HorizontalDivider()
@@ -1243,10 +1261,17 @@ fun VyroxDashboard(page: String = "DRAWING", modifier: Modifier = Modifier) {
                     text = { Text("This permanently removes $selectedCount selected project(s) and their saved images from this device.") },
                     confirmButton = {
                         TextButton(onClick = {
-                            savedProjects.filter { it.id in selectedProjectIds }.forEach { VyroxProjectStore.delete(context, it) }
-                            savedProjects = VyroxProjectStore.list(context)
-                            selectedProjectIds = emptySet()
-                            confirmDeleteSelectedProjects = false
+                            runCatching {
+                                savedProjects.filter { it.id in selectedProjectIds }
+                                    .forEach { VyroxProjectStore.delete(context, it) }
+                            }.onSuccess {
+                                savedProjects = VyroxProjectStore.list(context)
+                                selectedProjectIds = emptySet()
+                                confirmDeleteSelectedProjects = false
+                            }.onFailure {
+                                savedProjects = VyroxProjectStore.list(context)
+                                Toast.makeText(context, it.message ?: "Could not delete all selected projects", Toast.LENGTH_LONG).show()
+                            }
                         }) { Text("DELETE SELECTED", color = Color(0xFFFF4568)) }
                     },
                     dismissButton = {
@@ -1262,10 +1287,15 @@ fun VyroxDashboard(page: String = "DRAWING", modifier: Modifier = Modifier) {
                     text = { Text("“${target?.name.orEmpty()}” and its saved image will be permanently removed from this device.") },
                     confirmButton = {
                         TextButton(onClick = {
-                            target?.let { VyroxProjectStore.delete(context, it) }
-                            savedProjects = VyroxProjectStore.list(context)
-                            selectedProjectIds = selectedProjectIds - (target?.id ?: "")
-                            deleteProjectTarget = null
+                            runCatching {
+                                target?.let { VyroxProjectStore.delete(context, it) }
+                            }.onSuccess {
+                                savedProjects = VyroxProjectStore.list(context)
+                                selectedProjectIds = selectedProjectIds - (target?.id ?: "")
+                                deleteProjectTarget = null
+                            }.onFailure {
+                                Toast.makeText(context, it.message ?: "Could not delete project", Toast.LENGTH_LONG).show()
+                            }
                         }) { Text("DELETE", color = Color(0xFFFF4568)) }
                     },
                     dismissButton = { TextButton(onClick = { deleteProjectTarget = null }) { Text("CANCEL") } }
@@ -1278,10 +1308,15 @@ fun VyroxDashboard(page: String = "DRAWING", modifier: Modifier = Modifier) {
                     text = { Text("This permanently removes all saved project images from this device.") },
                     confirmButton = {
                         TextButton(onClick = {
-                            VyroxProjectStore.deleteAll(context)
-                            savedProjects = emptyList()
-                            selectedProjectIds = emptySet()
-                            confirmDeleteAllProjects = false
+                            runCatching { VyroxProjectStore.deleteAll(context) }
+                            .onSuccess {
+                                savedProjects = emptyList()
+                                selectedProjectIds = emptySet()
+                                confirmDeleteAllProjects = false
+                            }.onFailure {
+                                savedProjects = VyroxProjectStore.list(context)
+                                Toast.makeText(context, it.message ?: "Could not delete projects", Toast.LENGTH_LONG).show()
+                            }
                         }) { Text("DELETE ALL", color = Color(0xFFFF4568)) }
                     },
                     dismissButton = { TextButton(onClick = { confirmDeleteAllProjects = false }) { Text("CANCEL") } }
