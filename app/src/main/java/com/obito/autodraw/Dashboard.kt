@@ -64,7 +64,7 @@ private val Muted: Color @Composable get() = MaterialTheme.colorScheme.onSurface
 private val imagePipelineMutex = Mutex()
 
 private data class ModeTuning(val maxDimension: Int, val detail: Float, val description: String)
-private fun tuningFor(mode: String, profile: String = "BALANCED", context: android.content.Context): ModeTuning {
+private fun tuningFor(mode: String, context: android.content.Context): ModeTuning {
     // Adapt the decoded working size to the actual device memory class rather
     // than assuming every Android phone can afford a 1024px multi-buffer pass.
     val activityManager = context.getSystemService(android.content.Context.ACTIVITY_SERVICE) as ActivityManager
@@ -275,7 +275,6 @@ fun VyroxDashboard(page: String = "DRAWING", modifier: Modifier = Modifier) {
     var sharpenAmount by remember { mutableFloatStateOf(adjustmentPrefs.getFloat("sharpen", 0f)) }
     var showSaveProjectDialog by remember { mutableStateOf(false) }
     var showAdjustments by remember { mutableStateOf(false) }
-    var showWorkflow by remember { mutableStateOf(true) }
     var selectedAdjustment by remember { mutableStateOf<String?>(null) }
     var showProjectsDialog by remember { mutableStateOf(false) }
     var projectName by remember { mutableStateOf(VyroxProjectStore.suggestedName()) }
@@ -295,7 +294,6 @@ fun VyroxDashboard(page: String = "DRAWING", modifier: Modifier = Modifier) {
     val drawingPrefs = remember(context) { context.getSharedPreferences("vyrox_drawing_settings", android.content.Context.MODE_PRIVATE) }
     var mode by remember { mutableStateOf(drawingPrefs.getString("default_mode", "OUTLINE") ?: "OUTLINE") }
     var subMode by remember { mutableStateOf(defaultSubMode("OUTLINE")) }
-    var performanceProfile by remember { mutableStateOf("BALANCED") }
     var detailLevel by remember { mutableFloatStateOf(adjustmentPrefs.getFloat("detail", 70f)) }
     var brightness by remember { mutableFloatStateOf(adjustmentPrefs.getFloat("brightness", 0f)) }
     var contrast by remember { mutableFloatStateOf(adjustmentPrefs.getFloat("contrast", 1f)) }
@@ -515,11 +513,17 @@ fun VyroxDashboard(page: String = "DRAWING", modifier: Modifier = Modifier) {
             .apply()
     }
 
-    LaunchedEffect(Unit) {
-        while (true) {
-            accessibilityEnabled = isVyroxAccessibilityEnabled(context)
-            delay(1000)
+    fun refreshAccessibilityStatus() {
+        accessibilityEnabled = isVyroxAccessibilityEnabled(context)
+    }
+    val hostLifecycle = (context as? androidx.activity.ComponentActivity)?.lifecycle
+    LaunchedEffect(Unit) { refreshAccessibilityStatus() }
+    DisposableEffect(hostLifecycle) {
+        val observer = androidx.lifecycle.LifecycleEventObserver { _, event ->
+            if (event == androidx.lifecycle.Lifecycle.Event.ON_RESUME) refreshAccessibilityStatus()
         }
+        hostLifecycle?.addObserver(observer)
+        onDispose { hostLifecycle?.removeObserver(observer) }
     }
 
     LaunchedEffect(Unit) {
@@ -570,7 +574,7 @@ fun VyroxDashboard(page: String = "DRAWING", modifier: Modifier = Modifier) {
             sessionMessage = "LOAD ORIGINAL 120-SHADE PALETTE"
             return@LaunchedEffect
         }
-        val tuning = tuningFor(mode, performanceProfile, context)
+        val tuning = tuningFor(mode, context)
         delay(180)
         context.startService(Intent(context, VyroxReferenceOverlayService::class.java).setAction(VyroxReferenceOverlayService.ACTION_HIDE))
         VyroxDrawingSession.referenceBitmap = null
