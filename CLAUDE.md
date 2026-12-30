@@ -22,7 +22,7 @@ There is no Gradle wrapper checked into this repository. Install JDK 17, Android
 - **Dev/install:** `gradle installDebug`
 - **Build debug APK:** `gradle assembleDebug`
 - **Build release APK:** `gradle assembleRelease` (requires all four `VYROX_*` signing environment variables).
-- **Unit tests:** `gradle testDebugUnitTest` (no test source files or test dependencies were found in the current tree).
+- **Unit tests:** `gradle testDebugUnitTest` (Robolectric/JUnit tests cover stroke-planner validation and isolated-pixel preservation).
 - **Lint:** `gradle lintDebug`
 - **CI build:** GitHub Actions workflow `.github/workflows/android-build.yml`; it builds debug by default and uploads an APK artifact.
 
@@ -83,12 +83,12 @@ There is no Gradle wrapper checked into this repository. Install JDK 17, Android
 - The exact 120-colour palette is a user-provided/local contract; COLOR mode depends on it and manual brush selection in the target app.
 - Project metadata is JSON in SharedPreferences and images are copied into `filesDir/vyrox-projects`; hiding Projects UI does not remove that data.
 - Saved drawing plans/progress are persisted separately from project metadata.
-- No Gradle wrapper or automated test source/dependency is present. CI build success is compile/package evidence, not physical-device validation.
+- No Gradle wrapper is checked in. JVM tests use JUnit + Robolectric; expand coverage before relying on the suite as broad regression protection. CI build success is compile/package evidence, not physical-device validation.
 - The workflow triggers on pushes to `vyrox-practical-features` and `vyrox-full-ui-redesign`, and supports manual debug/release selection. It uses `cancel-in-progress: true`, so a newer push can cancel an older run.
 - `README.md`, `VYROX_PROGRESS.md` and `docs/RELEASE_SIGNING_SETUP.md` contain older branch/build-status wording; check the current Gradle and workflow files before relying on those claims.
 - Release builds fail unless all four signing secrets are present: `VYROX_KEYSTORE_BASE64`, `VYROX_STORE_PASSWORD`, `VYROX_KEY_ALIAS`, `VYROX_KEY_PASSWORD`.
 
-## Change workflow
+## Contributor instructions\n\nUse the repository-wide [AGENTS.md](AGENTS.md) as the authoritative workflow for ChatGPT/Codex-style changes. This file remains a compatibility/reference guide and does not require Claude tooling.\n\n## Change workflow
 
 - Read every file the task touches before editing it.
 - Write or update the relevant PRD/spec before implementation.
