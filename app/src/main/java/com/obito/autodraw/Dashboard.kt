@@ -6,9 +6,7 @@ import android.graphics.Bitmap
 import android.app.ActivityManager
 import android.graphics.BitmapFactory
 import android.graphics.Matrix
-import android.content.ContentValues
 import android.os.Build
-import android.provider.MediaStore
 import android.graphics.ImageDecoder
 import androidx.exifinterface.media.ExifInterface
 import android.content.Intent
@@ -225,29 +223,6 @@ private fun savedProjectImageExtension(path: String): String {
         header.size >= 12 && String(header, 4, 4, Charsets.US_ASCII) == "ftyp" -> ".heic"
         header.size >= 2 && header[0] == 0x42.toByte() && header[1] == 0x4D.toByte() -> ".bmp"
         else -> ".img"
-    }
-}
-
-private fun exportPreviewToGallery(context: android.content.Context, bitmap: Bitmap): Boolean {
-    val values = ContentValues().apply {
-        put(MediaStore.Images.Media.DISPLAY_NAME, "VYROX-DRAW-${System.currentTimeMillis()}.png")
-        put(MediaStore.Images.Media.MIME_TYPE, "image/png")
-        if (Build.VERSION.SDK_INT >= 29) {
-            put(MediaStore.Images.Media.RELATIVE_PATH, "Pictures/VYROX-DRAW")
-            put(MediaStore.Images.Media.IS_PENDING, 1)
-        }
-    }
-    val uri = context.contentResolver.insert(MediaStore.Images.Media.EXTERNAL_CONTENT_URI, values) ?: return false
-    return try {
-        context.contentResolver.openOutputStream(uri)?.use { check(bitmap.compress(Bitmap.CompressFormat.PNG, 100, it)) }
-            ?: error("Could not open gallery output")
-        if (Build.VERSION.SDK_INT >= 29) {
-            values.clear(); values.put(MediaStore.Images.Media.IS_PENDING, 0)
-            context.contentResolver.update(uri, values, null, null)
-        }
-        true
-    } catch (_: Exception) {
-        context.contentResolver.delete(uri, null, null); false
     }
 }
 
@@ -1348,55 +1323,6 @@ fun VyroxDashboard(page: String = "DRAWING", modifier: Modifier = Modifier) {
     }
 }
 
-@Composable
-private fun SpeedExecutionControls() {
-    val context = LocalContext.current
-    val prefs = remember { context.getSharedPreferences("vyrox_drawing_settings", android.content.Context.MODE_PRIVATE) }
-    val configuredSpeed = prefs.getFloat("default_speed", 12.5f).coerceIn(1f, 15f)
-    var sliderValue by remember { mutableFloatStateOf(configuredSpeed) }
-    LaunchedEffect(configuredSpeed) {
-        sliderValue = configuredSpeed
-        if (!VyroxDrawingSession.running) VyroxDrawingSession.updateMasterSpeed(configuredSpeed)
-    }
-    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-            Text("DRAWING SPEED", color = Muted, fontSize = 10.sp, fontWeight = FontWeight.Bold)
-            Text("${"%.1f".format(sliderValue)} / 15", color = Neon, fontSize = 15.sp, fontWeight = FontWeight.Bold)
-        }
-        Slider(value = sliderValue, onValueChange = {
-            val selected = (kotlin.math.round(it * 2f) / 2f).coerceIn(1f, 15f)
-            sliderValue = selected
-            prefs.edit().putFloat("default_speed", selected).apply()
-            VyroxDrawingSession.updateMasterSpeed(selected)
-        }, valueRange = 1f..15f, steps = 27)
-        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-            Text("1 · PRECISE", color = Muted, fontSize = 9.sp)
-            Text("15 · FAST", color = Muted, fontSize = 9.sp)
-        }
-    }
-}
-
-@Composable
-private fun ActionTile(
-    title: String, subtitle: String, glyph: String, selected: Boolean, enabled: Boolean,
-    modifier: Modifier = Modifier, onClick: () -> Unit
-) {
-    val borderColor = Neon
-    Column(
-        modifier.height(42.dp)
-            .shadow(if (selected) 5.dp else 2.dp, RoundedCornerShape(11.dp), ambientColor = borderColor.copy(alpha = .22f), spotColor = Color.Black.copy(alpha = .3f))
-            .background(if (selected) Neon.copy(alpha = .10f) else MaterialTheme.colorScheme.surfaceVariant, RoundedCornerShape(11.dp))
-            .border(1.dp, borderColor.copy(alpha = if (enabled) .95f else .35f), RoundedCornerShape(11.dp))
-            .clickable(enabled = enabled, onClick = onClick)
-            .padding(horizontal = 3.dp, vertical = 4.dp),
-        horizontalAlignment = Alignment.CenterHorizontally,
-        verticalArrangement = Arrangement.spacedBy(2.dp)
-    ) {
-        Text(glyph, color = if (enabled) Color(0xFF43F3FF) else Muted, fontSize = 12.sp, fontWeight = FontWeight.Bold)
-        Text(title, color = if (enabled) MaterialTheme.colorScheme.onSurface else Muted, fontSize = 8.sp, fontWeight = FontWeight.Bold, maxLines = 1)
-        Text(subtitle, color = if (selected) Cyan else Muted, fontSize = 7.sp, maxLines = 1)
-    }
-}
 @Composable
 private fun uiAccent(label: String): Color = MaterialTheme.colorScheme.primary
 private fun uiGlyph(label: String): String {
