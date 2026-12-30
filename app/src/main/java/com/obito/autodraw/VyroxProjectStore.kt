@@ -87,8 +87,13 @@ internal object VyroxProjectStore {
         val image = File(directory, "$id.img")
         val input = context.contentResolver.openInputStream(source)
             ?: error("Selected image could not be opened")
-        input.use { stream ->
-            image.outputStream().use { output -> stream.copyTo(output) }
+        try {
+            input.use { stream ->
+                image.outputStream().use { output -> stream.copyTo(output) }
+            }
+        } catch (error: Exception) {
+            image.delete()
+            throw error
         }
         val project = VyroxSavedProject(
             id, name.trim().ifBlank { "Untitled drawing" }, image.absolutePath,
@@ -97,8 +102,13 @@ internal object VyroxProjectStore {
         )
         val all = list(context).toMutableList()
         all.add(project)
-        write(context, all)
-        return project
+        try {
+            write(context, all)
+            return project
+        } catch (error: Exception) {
+            image.delete()
+            throw error
+        }
     }
 
     fun nextProjectName(context: Context): String {
@@ -109,8 +119,9 @@ internal object VyroxProjectStore {
     }
 
     fun deleteAll(context: Context) {
-        list(context).forEach { File(it.imagePath).delete() }
+        val existing = list(context)
         write(context, emptyList())
+        existing.forEach { File(it.imagePath).delete() }
     }
 
     fun rename(context: Context, project: VyroxSavedProject, newName: String) {
@@ -124,16 +135,22 @@ internal object VyroxProjectStore {
         val directory = File(context.filesDir, "vyrox-projects").apply { mkdirs() }
         val id = "project-" + UUID.randomUUID().toString() + "-copy"
         val image = File(directory, "$id.img")
-        source.copyTo(image, overwrite = false)
-        val copy = project.copy(id = id, name = (project.name + " copy").take(64),
-            imagePath = image.absolutePath, savedAt = System.currentTimeMillis())
-        write(context, list(context) + copy)
-        return copy
+        try {
+            source.copyTo(image, overwrite = false)
+            val copy = project.copy(id = id, name = (project.name + " copy").take(64),
+                imagePath = image.absolutePath, savedAt = System.currentTimeMillis())
+            write(context, list(context) + copy)
+            return copy
+        } catch (error: Exception) {
+            image.delete()
+            throw error
+        }
     }
 
     fun delete(context: Context, project: VyroxSavedProject) {
+        val remaining = list(context).filterNot { it.id == project.id }
+        write(context, remaining)
         File(project.imagePath).delete()
-        write(context, list(context).filterNot { it.id == project.id })
     }
 
     private fun write(context: Context, projects: List<VyroxSavedProject>) {
@@ -157,8 +174,10 @@ internal object VyroxProjectStore {
                 put("savedAt", p.savedAt)
             })
         }
-        context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
-            .edit().putString(KEY_PROJECTS, array.toString()).apply()
+        check(
+            context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
+                .edit().putString(KEY_PROJECTS, array.toString()).commit()
+        ) { "Could not save project metadata" }
     }
 
     fun suggestedName(): String =
