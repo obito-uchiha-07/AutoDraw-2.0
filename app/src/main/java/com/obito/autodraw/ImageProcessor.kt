@@ -127,10 +127,10 @@ object ImageProcessor {
             val adjustedSource = if (brightness == 0 && contrast == 1f && !invert) source
                 else adjustRgb(source, brightness, contrast, invert)
             var sharpenedSource: Bitmap? = null
-            val paletteSource = if (sharpen > 0f) {
-                sharpenRgb(adjustedSource, sharpen).also { sharpenedSource = it }
-            } else adjustedSource
             return try {
+                val paletteSource = if (sharpen > 0f) {
+                    sharpenRgb(adjustedSource, sharpen).also { sharpenedSource = it }
+                } else adjustedSource
                 if (mode == "COLOR-QUANTIZATION") {
                     ColorPalette.applyQuantizedIfLoadedCancellable(paletteSource)
                 } else {
