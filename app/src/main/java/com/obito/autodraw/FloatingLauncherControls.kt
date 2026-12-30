@@ -32,7 +32,7 @@ import com.obito.autodraw.overlay.VyroxFloatingService
 import kotlinx.coroutines.delay
 
 @Composable
-fun FloatingLauncherControls(modifier: Modifier = Modifier) {
+fun FloatingLauncherControls(modifier: Modifier = Modifier, compact: Boolean = false) {
     val context = LocalContext.current
     var enabled by remember { mutableStateOf(false) }
     val hasPermission = Build.VERSION.SDK_INT < Build.VERSION_CODES.M || Settings.canDrawOverlays(context)
@@ -63,7 +63,7 @@ fun FloatingLauncherControls(modifier: Modifier = Modifier) {
         label = "floatingBorder"
     )
     val knobOffset by animateDpAsState(
-        targetValue = if (enabled) 31.dp else 0.dp,
+        targetValue = if (enabled) (if (compact) 21.dp else 31.dp) else 0.dp,
         label = "floatingKnob"
     )
 
@@ -98,17 +98,17 @@ fun FloatingLauncherControls(modifier: Modifier = Modifier) {
         verticalArrangement = Arrangement.spacedBy(3.dp)
     ) {
         Text(
-            text = if (enabled) "DRAW OVERLAY ON" else "ENABLE DRAW OVERLAY",
+            text = if (compact) "FLOATING" else if (enabled) "DRAW OVERLAY ON" else "ENABLE DRAW OVERLAY",
             color = if (enabled) neon else Color(0xFF9AA9BA),
-            fontSize = 8.sp,
+            fontSize = if (compact) 8.sp else 8.sp,
             fontWeight = FontWeight.ExtraBold,
             letterSpacing = 1.1.sp,
             maxLines = 1
         )
         Box(
             modifier = Modifier
-                .width(64.dp)
-                .height(32.dp)
+                .width(if (compact) 48.dp else 64.dp)
+                .height(if (compact) 26.dp else 32.dp)
                 .shadow(
                     elevation = if (enabled) glowPulse.dp else 0.dp,
                     shape = RoundedCornerShape(50),
@@ -123,7 +123,7 @@ fun FloatingLauncherControls(modifier: Modifier = Modifier) {
             Box(
                 modifier = Modifier
                     .offset(x = knobOffset)
-                    .size(24.dp)
+                    .size(if (compact) 18.dp else 24.dp)
                     .shadow(
                         elevation = if (enabled) 8.dp else 1.dp,
                         shape = CircleShape,
@@ -135,7 +135,7 @@ fun FloatingLauncherControls(modifier: Modifier = Modifier) {
             ) {
                 Box(
                     Modifier
-                        .size(7.dp)
+                        .size(if (compact) 6.dp else 7.dp)
                         .background(if (enabled) Color(0xFF08AFCB) else Color(0xFF657486), CircleShape)
                 )
             }
