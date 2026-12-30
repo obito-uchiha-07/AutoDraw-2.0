@@ -65,14 +65,14 @@ fun MatrixRain(enabled: Boolean = true) {
     // Lightweight fixed glyph layout: avoid allocating Random instances and
     // rebuilding character strings on every animation frame.
     val columns = 6
-    val japanese = remember { "アイウエオカキクケコサシスセソタチツテトナニヌネノうちはオビト" }
+    val japanese = remember { "アイウエオカキクケコサシスセソタチツテトナニヌネノ宇智波オビトうちはオビト" }
     val streams = remember { List(columns) { column ->
         List(6) { index -> japanese[(column * 13 + index * 7) % japanese.length].toString() }
     } }
     val progress = remember { List(columns) { Animatable(-it * 0.12f) } }
     val paint = remember {
         android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG).apply {
-            color = android.graphics.Color.rgb(0, 217, 255)
+            color = android.graphics.Color.rgb(0, 255, 92)
             textSize = 19f
             alpha = 92
             typeface = android.graphics.Typeface.MONOSPACE
@@ -95,9 +95,9 @@ fun MatrixRain(enabled: Boolean = true) {
                     native.drawText(streams[index][i], x, startY - i * 23f, paint)
                 }
                 if (index % 4 == 0) {
-                    paint.alpha = 105
+                    paint.alpha = 155
                     paint.textSize = 8f
-                    native.drawText("OBITO UCHIHA", x, startY + 14f, paint)
+                    native.drawText("うちはオビト", x, startY + 14f, paint)
                     paint.textSize = 19f
                 }
             }

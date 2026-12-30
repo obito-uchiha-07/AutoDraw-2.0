@@ -58,7 +58,7 @@ fun FloatingLauncherControls(modifier: Modifier = Modifier) {
 
     Column(
         modifier = modifier
-            .width(88.dp)
+            .widthIn(min = 88.dp)
             .wrapContentHeight()
             .clickable {
                 if (enabled) {
