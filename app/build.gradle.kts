@@ -4,6 +4,8 @@ plugins {
     id("org.jetbrains.kotlin.plugin.compose")
 }
 
+import java.util.Base64
+
 android {
     namespace = "com.obito.autodraw"
     compileSdk = 35
@@ -12,10 +14,48 @@ android {
         applicationId = "com.obito.autodraw"
         minSdk = 30
         targetSdk = 35
-        // GitHub Actions run numbers increase monotonically so Android accepts each build as an update.
+        // GitHub Actions run numbers advance only when the manually-triggered workflow runs.
         val buildNumber = System.getenv("GITHUB_RUN_NUMBER")?.toIntOrNull() ?: 1
         versionCode = buildNumber
         versionName = "1.0.$buildNumber"
+    }
+
+    signingConfigs {
+        create("release") {
+            val encodedKeystore = System.getenv("VYROX_KEYSTORE_BASE64")
+            val storePass = System.getenv("VYROX_STORE_PASSWORD")
+            val aliasName = System.getenv("VYROX_KEY_ALIAS")
+            val keyPass = System.getenv("VYROX_KEY_PASSWORD")
+            if (!encodedKeystore.isNullOrBlank() &&
+                !storePass.isNullOrBlank() &&
+                !aliasName.isNullOrBlank() &&
+                !keyPass.isNullOrBlank()
+            ) {
+                val keystoreFile = layout.buildDirectory.file("vyrox-release.jks").get().asFile
+                keystoreFile.parentFile.mkdirs()
+                keystoreFile.writeBytes(Base64.getDecoder().decode(encodedKeystore))
+                storeFile = keystoreFile
+                storePassword = storePass
+                keyAlias = aliasName
+                keyPassword = keyPass
+            }
+        }
+    }
+
+    buildTypes {
+        getByName("release") {
+            val hasReleaseKey = listOf(
+                "VYROX_KEYSTORE_BASE64",
+                "VYROX_STORE_PASSWORD",
+                "VYROX_KEY_ALIAS",
+                "VYROX_KEY_PASSWORD"
+            ).all { !System.getenv(it).isNullOrBlank() }
+            if (!hasReleaseKey) {
+                throw GradleException("Release signing secrets are missing. Configure all four VYROX_* GitHub Actions secrets.")
+            }
+            signingConfig = signingConfigs.getByName("release")
+            isMinifyEnabled = false
+        }
     }
 
     buildFeatures {
