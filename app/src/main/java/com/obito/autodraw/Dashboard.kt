@@ -51,9 +51,9 @@ import kotlinx.coroutines.sync.withLock
 
 private val Neon = Color(0xFF795CFF)
 private val Cyan = Color(0xFF35A7FF)
-private val Background = Color(0xFF0B0E14)
-private val Panel = Color(0xFF171F2D)
-private val Muted = Color(0xFF9AA6BA)
+private val Background: Color @Composable get() = MaterialTheme.colorScheme.background
+private val Panel: Color @Composable get() = MaterialTheme.colorScheme.surface
+private val Muted: Color @Composable get() = MaterialTheme.colorScheme.onSurfaceVariant
 
 // Prevent overlapping decode/process/plan jobs when the user changes image or style quickly.
 private val imagePipelineMutex = Mutex()
@@ -572,7 +572,8 @@ fun VyroxDashboard(page: String = "DRAWING", modifier: Modifier = Modifier) {
 
     // Cache the Compose bitmap wrapper so progress updates do not recreate it.
     val previewImage = remember(processedPreview) { processedPreview?.asImageBitmap() }
-    MaterialTheme(colorScheme = darkColorScheme(primary = Neon, secondary = Cyan, background = Background, surface = Panel)) {
+    val dashboardColorScheme = MaterialTheme.colorScheme.copy(primary = Neon, secondary = Cyan)
+    MaterialTheme(colorScheme = dashboardColorScheme) {
         Box(modifier.fillMaxSize().background(Background)) {
             MatrixRain(enabled = !processing && !drawingActive)
             Column(
@@ -582,7 +583,7 @@ fun VyroxDashboard(page: String = "DRAWING", modifier: Modifier = Modifier) {
             ) {
                 Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
                     Column(Modifier.weight(1f)) {
-                        Text("VYROX", color = Color.White, fontSize = 26.sp, fontWeight = FontWeight.Black, letterSpacing = 3.sp)
+                        Text("VYROX", color = MaterialTheme.colorScheme.onSurface, fontSize = 26.sp, fontWeight = FontWeight.Black, letterSpacing = 3.sp)
                         Text("OBITO UCHIHA  ·  DRAWING SYSTEM", color = Cyan, fontSize = 9.sp, letterSpacing = 1.2.sp)
                     }
                     Text(if (processing) "PREPARING" else if (strokePlan != null) "READY" else "STANDBY",
@@ -613,7 +614,7 @@ fun VyroxDashboard(page: String = "DRAWING", modifier: Modifier = Modifier) {
                                         Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(5.dp)) {
                                             Text("◈", color = Cyan, fontSize = 30.sp)
                                             Text(if (imageUri == null) "NO IMAGE SELECTED" else if (processing) "PREPARING DRAWING…" else sessionMessage,
-                                                color = Color.White, fontSize = 10.sp, fontWeight = FontWeight.Bold)
+                                                color = MaterialTheme.colorScheme.onSurface, fontSize = 10.sp, fontWeight = FontWeight.Bold)
                                         }
                                     }
                                 }

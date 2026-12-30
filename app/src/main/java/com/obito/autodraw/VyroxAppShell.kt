@@ -24,11 +24,12 @@ import com.obito.autodraw.overlay.SmartDrawingFrameService
 import com.obito.autodraw.overlay.VyroxFloatingService
 import kotlinx.coroutines.launch
 
-private val ShellBg = Color(0xFF0B0E14)
-private val ShellCard = Color(0xFF171F2D)
-private val ShellViolet = Color(0xFF795CFF)
-private val ShellBlue = Color(0xFF35A7FF)
-private val ShellMuted = Color(0xFF9AA6BA)
+private val ShellBg: Color @Composable get() = MaterialTheme.colorScheme.background
+private val ShellCard: Color @Composable get() = MaterialTheme.colorScheme.surface
+private val ShellViolet: Color @Composable get() = MaterialTheme.colorScheme.primary
+private val ShellBlue: Color @Composable get() = MaterialTheme.colorScheme.secondary
+private val ShellMuted: Color @Composable get() = MaterialTheme.colorScheme.onSurfaceVariant
+private val ShellText: Color @Composable get() = MaterialTheme.colorScheme.onSurface
 
 private enum class VyroxPage(val label: String, val icon: String) {
     HOME("Home", "⌂"), DRAWING("Drawing", "✎"), TOOLS("Image Tools", "◈"),
@@ -40,6 +41,43 @@ private enum class VyroxPage(val label: String, val icon: String) {
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun VyroxAppShell() {
+    val context = LocalContext.current
+    val uiPrefs = remember(context) { context.getSharedPreferences("vyrox_ui_settings", android.content.Context.MODE_PRIVATE) }
+    val darkTheme = when (theme) {
+        "Light" -> false
+        "System" -> androidx.compose.foundation.isSystemInDarkTheme()
+        else -> true
+    }
+    val scheme = if (darkTheme) darkColorScheme(
+        primary = Color(0xFF9B87FF), secondary = Color(0xFF65C7FF),
+        background = Color(0xFF0B0E14), surface = Color(0xFF171F2D),
+        onBackground = Color(0xFFF4F6FB), onSurface = Color(0xFFF4F6FB),
+        onSurfaceVariant = Color(0xFF9AA6BA)
+    ) else lightColorScheme(
+        primary = Color(0xFF5941C8), secondary = Color(0xFF087DBA),
+        background = Color(0xFFF4F6FB), surface = Color(0xFFFFFFFF),
+        onBackground = Color(0xFF172033), onSurface = Color(0xFF172033),
+        onSurfaceVariant = Color(0xFF5D687A)
+    )
+    androidx.compose.runtime.SideEffect {
+        (context as? android.app.Activity)?.window?.let { window ->
+            window.statusBarColor = if (darkTheme) android.graphics.Color.rgb(11, 14, 20) else android.graphics.Color.rgb(244, 246, 251)
+            window.navigationBarColor = if (darkTheme) android.graphics.Color.rgb(11, 14, 20) else android.graphics.Color.rgb(244, 246, 251)
+            window.decorView.systemUiVisibility = if (darkTheme) 0 else
+                android.view.View.SYSTEM_UI_FLAG_LIGHT_STATUS_BAR or android.view.View.SYSTEM_UI_FLAG_LIGHT_NAVIGATION_BAR
+        }
+    }
+    MaterialTheme(colorScheme = scheme) {
+        VyroxAppShellContent(theme, onThemeChange = { selected ->
+            theme = selected
+            uiPrefs.edit().putString("theme", selected).apply()
+        })
+    }
+}
+
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+private fun VyroxAppShellContent(theme: String, onThemeChange: (String) -> Unit) {
     val context = LocalContext.current
     val overlayGranted = Build.VERSION.SDK_INT < 23 || Settings.canDrawOverlays(context)
     val accessibilityGranted = Settings.Secure.getString(context.contentResolver, Settings.Secure.ENABLED_ACCESSIBILITY_SERVICES)
@@ -55,7 +93,7 @@ fun VyroxAppShell() {
                 modifier = Modifier.width(300.dp)
             ) {
                 Column(Modifier.padding(18.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                    Text("VYROX", color = Color.White, fontSize = 25.sp, fontWeight = FontWeight.Black, letterSpacing = 3.sp)
+                    Text("VYROX", color = ShellText, fontSize = 25.sp, fontWeight = FontWeight.Black, letterSpacing = 3.sp)
                     Text("DRAWING WORKSPACE", color = ShellBlue, fontSize = 10.sp)
                 }
                 HorizontalDivider(color = ShellViolet.copy(alpha = .35f))
@@ -67,7 +105,7 @@ fun VyroxAppShell() {
                         modifier = Modifier.padding(horizontal = 10.dp, vertical = 2.dp),
                         colors = NavigationDrawerItemDefaults.colors(
                             selectedContainerColor = ShellViolet.copy(alpha = .22f),
-                            selectedTextColor = Color.White,
+                            selectedTextColor = ShellText,
                             unselectedTextColor = ShellMuted
                         )
                     )
@@ -120,7 +158,7 @@ fun VyroxAppShell() {
                 when (page) {
                     VyroxPage.DRAWING, VyroxPage.TOOLS, VyroxPage.QUEUE, VyroxPage.PROJECTS -> Unit
                     VyroxPage.HOME -> VyroxHomePage(onOpen = { page = it })
-                    VyroxPage.SETTINGS -> VyroxSettingsPage()
+                    VyroxPage.SETTINGS -> VyroxSettingsPage(theme, onThemeChange)
                     VyroxPage.PERMISSIONS -> VyroxPermissionsPage()
                     VyroxPage.HELP -> VyroxFeaturePage(
                         "Help & Support", "Guides and troubleshooting for the VYROX drawing workflow.",
@@ -179,7 +217,7 @@ private fun VyroxHomePage(onOpen: (VyroxPage) -> Unit) {
 }
 
 @Composable
-private fun VyroxSettingsPage() {
+private fun VyroxSettingsPage(theme: String, onThemeChange: (String) -> Unit) {
     val context = LocalContext.current
     val uiPrefs = remember { context.getSharedPreferences("vyrox_ui_settings", android.content.Context.MODE_PRIVATE) }
     val floatingPrefs = remember { context.getSharedPreferences("vyrox_floating_position", android.content.Context.MODE_PRIVATE) }
@@ -220,12 +258,11 @@ private fun VyroxSettingsPage() {
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 listOf("Dark", "Light", "System").forEach { option ->
                     FilterChip(selected = theme == option, onClick = {
-                        theme = option
-                        uiPrefs.edit().putString("theme", option).apply()
+                        onThemeChange(option)
                     }, label = { Text(option) })
                 }
             }
-            Text("Your appearance choice is saved for the next theme pass. Dark is the current fully styled workspace.", color = ShellMuted, fontSize = 11.sp)
+            Text("Theme applies immediately and is saved on this device. System follows your Android appearance setting.", color = ShellMuted, fontSize = 11.sp)
         }
 
         ShellCard("Floating Controller", "Controller visibility and compact launcher", "◉") {
