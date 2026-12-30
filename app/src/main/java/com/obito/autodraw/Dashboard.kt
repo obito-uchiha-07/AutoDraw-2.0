@@ -740,12 +740,15 @@ fun VyroxDashboard(page: String = "DRAWING", modifier: Modifier = Modifier) {
                                                 .clickable(enabled = !drawingActive) { picker.launch("image/*") },
                                             contentScale = ContentScale.Fit)
                                     } else {
-                                        Box(Modifier.fillMaxWidth().height(104.dp).background(Panel, RoundedCornerShape(14.dp))
-                                            .border(1.dp, Cyan.copy(alpha = .35f), RoundedCornerShape(14.dp))
+                                        Box(Modifier.fillMaxWidth().height(76.dp).background(Panel, RoundedCornerShape(12.dp))
+                                            .border(1.dp, Cyan.copy(alpha = .24f), RoundedCornerShape(12.dp))
                                             .clickable(enabled = !drawingActive) { picker.launch("image/*") }, contentAlignment = Alignment.Center) {
-                                            Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                                                Text("◈", color = Cyan, fontSize = 30.sp)
-                                                Text("NO IMAGE SELECTED", color = MaterialTheme.colorScheme.onSurface, fontSize = 10.sp, fontWeight = FontWeight.Bold)
+                                            Row(horizontalArrangement = Arrangement.spacedBy(10.dp), verticalAlignment = Alignment.CenterVertically) {
+                                                Text("＋", color = Cyan, fontSize = 24.sp, fontWeight = FontWeight.Light)
+                                                Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                                                    Text("SELECT DRAWING IMAGE", color = MaterialTheme.colorScheme.onSurface, fontSize = 10.sp, fontWeight = FontWeight.Bold)
+                                                    Text("Tap to choose an image", color = Muted, fontSize = 9.sp)
+                                                }
                                             }
                                         }
                                     }
@@ -914,8 +917,8 @@ fun VyroxDashboard(page: String = "DRAWING", modifier: Modifier = Modifier) {
                                 }
                                 Text("DRAWING STYLE", color = Neon, fontSize = 10.sp, fontWeight = FontWeight.Bold)
                                 val modes = listOf("OUTLINE", "COLOR", "COLOR-QUANTIZATION", "SHADING", "BLACK & WHITE", "12-SHADE", "SKETCH", "COMIC", "PIXEL ART", "DITHER")
-                                modes.chunked(3).forEach { rowModes ->
-                                    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                                modes.chunked(2).forEach { rowModes ->
+                                    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                                         rowModes.forEach { item ->
                                             ModeChip(if (item == "COLOR-QUANTIZATION") "COLOR QUANT." else item, mode == item, Modifier.weight(1f)) {
                                                 if (mode != item) {
@@ -932,25 +935,28 @@ fun VyroxDashboard(page: String = "DRAWING", modifier: Modifier = Modifier) {
                                                 }
                                             }
                                         }
-                                        repeat(3 - rowModes.size) { Spacer(Modifier.weight(1f)) }
+                                        repeat(2 - rowModes.size) { Spacer(Modifier.weight(1f)) }
                                     }
                                 }
                                 // Expose the mode-specific processing styles. These options
                                 // were defined previously but were not rendered in the dashboard.
                                 Text("STYLE PRESET", color = Muted, fontSize = 9.sp, fontWeight = FontWeight.Bold)
-                                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                                    subModesFor(mode).forEach { style ->
-                                        ModeChip(style, subMode == style, Modifier.weight(1f)) {
-                                            if (subMode != style) {
-                                                subMode = style
-                                                strokePlan = null
-                                                VyroxDrawingSession.setPlan(null, mode)
-                                                VyroxDrawingSession.clearSavedPlan(context)
-                                                completedStrokes = 0
-                                                drawingActive = false
-                                                drawingPaused = false
+                                subModesFor(mode).chunked(2).forEach { styleRow ->
+                                    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                                        styleRow.forEach { style ->
+                                            ModeChip(style, subMode == style, Modifier.weight(1f)) {
+                                                if (subMode != style) {
+                                                    subMode = style
+                                                    strokePlan = null
+                                                    VyroxDrawingSession.setPlan(null, mode)
+                                                    VyroxDrawingSession.clearSavedPlan(context)
+                                                    completedStrokes = 0
+                                                    drawingActive = false
+                                                    drawingPaused = false
+                                                }
                                             }
                                         }
+                                        repeat(2 - styleRow.size) { Spacer(Modifier.weight(1f)) }
                                     }
                                 }
                                 if (mode in setOf("COLOR", "COLOR-QUANTIZATION", "12-SHADE")) {
