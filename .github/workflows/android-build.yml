@@ -91,6 +91,11 @@ jobs:
 
       - name: Build selected APK
         shell: bash
+        env:
+          VYROX_KEYSTORE_BASE64: ${{ secrets.VYROX_KEYSTORE_BASE64 }}
+          VYROX_STORE_PASSWORD: ${{ secrets.VYROX_STORE_PASSWORD }}
+          VYROX_KEY_ALIAS: ${{ secrets.VYROX_KEY_ALIAS }}
+          VYROX_KEY_PASSWORD: ${{ secrets.VYROX_KEY_PASSWORD }}
         run: |
           set -euo pipefail
           if [ "${{ inputs.build_type }}" = "release" ]; then
