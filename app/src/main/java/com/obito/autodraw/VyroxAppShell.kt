@@ -55,9 +55,9 @@ private val ShellMuted: Color @Composable get() = MaterialTheme.colorScheme.onSu
 private val ShellText: Color @Composable get() = MaterialTheme.colorScheme.onSurface
 
 private enum class VyroxPage(val label: String, val icon: String) {
-    HOME("Home", "⌂"), PROJECTS("Projects", "▣"), SETTINGS("Settings", "⚙"),
+    HOME("Home", "⌂"), SETTINGS("Settings", "⚙"),
     DRAWING_VIEW("Drawing View", "◉"), PERMISSIONS("Permissions Center", "✓"),
-    HELP("Help & Support", "?"), ABOUT("About VYROX", "V"),
+    HELP("Help & Support", "?"),
     DRAWING("Drawing", "✎"), TOOLS("Image Tools", "◈"), QUEUE("Image Queue", "▤")
 }
 @Composable
@@ -123,7 +123,7 @@ private fun VyroxAppShellContent(theme: String, onThemeChange: (String) -> Unit)
                     Text("DRAWING WORKSPACE", color = ShellBlue, fontSize = 10.sp)
                 }
                 HorizontalDivider(color = ShellViolet.copy(alpha = .48f))
-                listOf(VyroxPage.HOME, VyroxPage.DRAWING_VIEW, VyroxPage.PROJECTS, VyroxPage.SETTINGS, VyroxPage.PERMISSIONS, VyroxPage.HELP, VyroxPage.ABOUT).forEach { item ->
+                listOf(VyroxPage.HOME, VyroxPage.DRAWING_VIEW, VyroxPage.SETTINGS, VyroxPage.PERMISSIONS, VyroxPage.HELP).forEach { item ->
                     NavigationDrawerItem(
                         label = { Text(item.label, fontWeight = if (page == item) FontWeight.Bold else FontWeight.Medium) },
                         icon = { Text(item.icon, color = shellAccent(item), fontSize = 19.sp, fontWeight = FontWeight.Bold) },
@@ -187,6 +187,7 @@ private fun VyroxAppShellContent(theme: String, onThemeChange: (String) -> Unit)
                         Box(Modifier.width(19.dp).height(2.dp).background(ShellBlue, RoundedCornerShape(2.dp)))
                         Box(Modifier.width(19.dp).height(2.dp).background(ShellBlue, RoundedCornerShape(2.dp)))
                     }
+                    FloatingLauncherControls(compact = true)
                     Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(1.dp)) {
                         Text(
                             if (page == VyroxPage.HOME) "VYROX-DRAW" else page.label.uppercase(),
@@ -201,7 +202,7 @@ private fun VyroxAppShellContent(theme: String, onThemeChange: (String) -> Unit)
             bottomBar = {},
         ) { padding ->
             Box(Modifier.fillMaxSize().padding(padding)) {
-                val dashboardPage = page in setOf(VyroxPage.HOME, VyroxPage.PROJECTS, VyroxPage.DRAWING_VIEW, VyroxPage.QUEUE)
+                val dashboardPage = page in setOf(VyroxPage.HOME, VyroxPage.DRAWING_VIEW, VyroxPage.QUEUE)
                 VyroxDashboard(
                     page = when (page) {
                         VyroxPage.HOME -> "DRAWING"
@@ -211,7 +212,7 @@ private fun VyroxAppShellContent(theme: String, onThemeChange: (String) -> Unit)
                     modifier = if (dashboardPage) Modifier.fillMaxSize() else Modifier.size(0.dp)
                 )
                 when (page) {
-                    VyroxPage.HOME, VyroxPage.PROJECTS, VyroxPage.DRAWING_VIEW, VyroxPage.QUEUE -> Unit
+                    VyroxPage.HOME, VyroxPage.DRAWING_VIEW, VyroxPage.QUEUE -> Unit
                     VyroxPage.DRAWING, VyroxPage.TOOLS, VyroxPage.QUEUE -> Unit
                     VyroxPage.SETTINGS -> VyroxSettingsPage(theme, onThemeChange)
                     VyroxPage.PERMISSIONS -> VyroxPermissionsPage()
@@ -231,11 +232,6 @@ private fun VyroxAppShellContent(theme: String, onThemeChange: (String) -> Unit)
                         ),
                         "Open Permissions Center"
                     ) { page = VyroxPage.PERMISSIONS }
-                    VyroxPage.ABOUT -> VyroxFeaturePage(
-                        "About VYROX", "VYROX-DRAW · Android drawing automation",
-                        listOf("Premium dark workspace", "Local image processing", "Accessibility-based drawing controls", "Drawing engine and stroke planning are kept separate from the interface"),
-                        "Back to Home"
-                    ) { page = VyroxPage.HOME }
                 }
             }
         }
