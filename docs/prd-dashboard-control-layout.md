@@ -1,6 +1,6 @@
 # PRD: Dashboard Control Layout Refresh
 
-**Status:** Draft — awaiting owner approval  
+**Status:** Approved baseline — implementation decisions confirmed  
 **Feature slug:** `dashboard-control-layout`  
 **Target:** Native Android app, portrait-first Compose UI
 
@@ -82,7 +82,9 @@ The current dashboard spreads floating controls, image selection, drawing modes 
 
 ## Open questions for owner
 
-1. **Projects:** Remove only the Projects screen/entry points, while keeping saved projects and automatic save data intact, or remove project management/auto-save functionality too? Existing files must not be deleted without explicit approval.
-2. **Edit Tools placement:** Should its switch sit directly where the Floating switch currently appears in the Home workflow, with the adjustment panel expanding below it? This is the assumed layout.
-3. **Theme:** Should Light mode also be fully supported with equivalent semantic surfaces, or should V1 lock the app to Dark Navy?
-4. **Header order:** Confirm menu → Floating toggle → VYROX-DRAW title as the intended top-left order.
+1. **Projects — confirmed:** Hide Projects navigation and entry points only. Preserve saved project metadata, image files and automatic/local save behavior. Do not delete existing data.
+2. **Edit Tools — confirmed:** Place one ON/OFF switch in the Home workflow control area; when ON, expand the existing adjustment panel directly below it.
+3. **Theme — confirmed:** Preserve both Dark Navy + Cyber Neon and Light mode with equivalent semantic surfaces.
+4. **Header order — confirmed:** Menu → compact Floating ON/OFF control → VYROX-DRAW title. Hide the header control on Drawing View.
+
+These decisions do not authorize changes to drawing execution, palette ordering, storage formats or Android permission enforcement.
