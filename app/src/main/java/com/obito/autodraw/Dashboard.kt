@@ -721,7 +721,7 @@ fun VyroxDashboard(page: String = "DRAWING", modifier: Modifier = Modifier) {
     MaterialTheme(colorScheme = dashboardColorScheme) {
         Box(modifier.fillMaxSize().background(Background)) {
             Column(
-                Modifier.fillMaxSize().navigationBarsPadding()
+                Modifier.fillMaxSize()
                     .padding(horizontal = 10.dp, vertical = 8.dp),
                 verticalArrangement = Arrangement.spacedBy(8.dp)
             ) {
@@ -735,12 +735,12 @@ fun VyroxDashboard(page: String = "DRAWING", modifier: Modifier = Modifier) {
                                 if (page == "DRAWING") {
                                     if (previewImage != null) {
                                         Image(previewImage!!, contentDescription = "Selected drawing preview",
-                                            modifier = Modifier.fillMaxWidth().heightIn(min = 118.dp, max = 190.dp)
+                                            modifier = Modifier.fillMaxWidth().heightIn(min = 220.dp, max = 300.dp)
                                                 .border(1.dp, Cyan.copy(alpha = .55f), RoundedCornerShape(14.dp))
                                                 .clickable(enabled = !drawingActive) { picker.launch("image/*") },
                                             contentScale = ContentScale.Fit)
                                     } else {
-                                        Box(Modifier.fillMaxWidth().height(76.dp).background(Panel, RoundedCornerShape(12.dp))
+                                        Box(Modifier.fillMaxWidth().height(210.dp).background(Panel, RoundedCornerShape(12.dp))
                                             .border(1.dp, Cyan.copy(alpha = .24f), RoundedCornerShape(12.dp))
                                             .clickable(enabled = !drawingActive) { picker.launch("image/*") }, contentAlignment = Alignment.Center) {
                                             Row(horizontalArrangement = Arrangement.spacedBy(10.dp), verticalAlignment = Alignment.CenterVertically) {
@@ -901,20 +901,20 @@ fun VyroxDashboard(page: String = "DRAWING", modifier: Modifier = Modifier) {
                                 if (processing) LinearProgressIndicator(Modifier.fillMaxWidth(), color = Cyan, trackColor = Muted.copy(alpha = .2f))
                             }
                             }
-                            if (page == "DRAWING" && imageUri != null) {
-                                NeonButton(if (showAdjustments) "◈  DRAWING STYLES" else "✎  EDIT TOOLS") {
-                                    showAdjustments = !showAdjustments
-                                    selectedAdjustment = null
+                            if (page == "DRAWING") {
+                                Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically,
+                                    horizontalArrangement = Arrangement.SpaceBetween) {
+                                    Text("EDIT TOOLS", color = Neon, fontSize = 10.sp, fontWeight = FontWeight.Bold)
+                                    SmallButton(if (showAdjustments) "ON · SWITCH OFF" else "OFF · SWITCH ON",
+                                        enabled = imageUri != null && !drawingActive && !processing) {
+                                        showAdjustments = !showAdjustments
+                                        selectedAdjustment = null
+                                    }
                                 }
                             }
                             if (page == "DRAWING" && !showAdjustments) {
 
                             PanelCard("DRAWING WORKFLOW", "") {
-                                Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically,
-                                    horizontalArrangement = Arrangement.SpaceBetween) {
-                                    Text("DRAW OVERLAY", color = Muted, fontSize = 10.sp, fontWeight = FontWeight.Bold)
-                                    FloatingLauncherControls(compact = true)
-                                }
                                 Text("DRAWING STYLE", color = Neon, fontSize = 10.sp, fontWeight = FontWeight.Bold)
                                 val modes = listOf("OUTLINE", "COLOR", "COLOR-QUANTIZATION", "SHADING", "BLACK & WHITE", "12-SHADE", "SKETCH", "COMIC", "PIXEL ART", "DITHER")
                                 modes.chunked(2).forEach { rowModes ->
@@ -936,27 +936,6 @@ fun VyroxDashboard(page: String = "DRAWING", modifier: Modifier = Modifier) {
                                             }
                                         }
                                         repeat(2 - rowModes.size) { Spacer(Modifier.weight(1f)) }
-                                    }
-                                }
-                                // Expose the mode-specific processing styles. These options
-                                // were defined previously but were not rendered in the dashboard.
-                                Text("STYLE PRESET", color = Muted, fontSize = 9.sp, fontWeight = FontWeight.Bold)
-                                subModesFor(mode).chunked(2).forEach { styleRow ->
-                                    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                                        styleRow.forEach { style ->
-                                            ModeChip(style, subMode == style, Modifier.weight(1f)) {
-                                                if (subMode != style) {
-                                                    subMode = style
-                                                    strokePlan = null
-                                                    VyroxDrawingSession.setPlan(null, mode)
-                                                    VyroxDrawingSession.clearSavedPlan(context)
-                                                    completedStrokes = 0
-                                                    drawingActive = false
-                                                    drawingPaused = false
-                                                }
-                                            }
-                                        }
-                                        repeat(2 - styleRow.size) { Spacer(Modifier.weight(1f)) }
                                     }
                                 }
                                 if (mode in setOf("COLOR", "COLOR-QUANTIZATION", "12-SHADE")) {
@@ -981,6 +960,28 @@ fun VyroxDashboard(page: String = "DRAWING", modifier: Modifier = Modifier) {
                                     }
                                 }
                             }
+                            }
+                            if (page == "DRAWING" && !showAdjustments) {
+                                PanelCard("STYLE PRESET", "") {
+                                    subModesFor(mode).chunked(2).forEach { styleRow ->
+                                        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                                            styleRow.forEach { style ->
+                                                ModeChip(style, subMode == style, Modifier.weight(1f)) {
+                                                    if (subMode != style) {
+                                                        subMode = style
+                                                        strokePlan = null
+                                                        VyroxDrawingSession.setPlan(null, mode)
+                                                        VyroxDrawingSession.clearSavedPlan(context)
+                                                        completedStrokes = 0
+                                                        drawingActive = false
+                                                        drawingPaused = false
+                                                    }
+                                                }
+                                            }
+                                            repeat(2 - styleRow.size) { Spacer(Modifier.weight(1f)) }
+                                        }
+                                    }
+                                }
                             }
                             if (page == "DRAWING" && showAdjustments && imageUri != null) {
                                 PanelCard("IMAGE EDITING", "SELECT A TOOL · CONTROL OPENS BELOW") {
