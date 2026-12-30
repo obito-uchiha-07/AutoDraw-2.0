@@ -34,10 +34,10 @@ private val ShellMuted: Color @Composable get() = MaterialTheme.colorScheme.onSu
 private val ShellText: Color @Composable get() = MaterialTheme.colorScheme.onSurface
 
 private enum class VyroxPage(val label: String, val icon: String) {
-    HOME("Home", "⌂"), DRAWING("Drawing", "✎"), TOOLS("Image Tools", "◈"),
-    QUEUE("Image Queue", "▤"), PROJECTS("Saved Projects", "▣"),
-    PERMISSIONS("Permissions Center", "✓"), SETTINGS("Settings", "⚙"),
-    HELP("Help & Support", "?"), ABOUT("About VYROX", "V")
+    HOME("Home", "⌂"), PROJECTS("Projects", "▣"), SETTINGS("Settings", "⚙"),
+    DRAWING_VIEW("Drawing View", "◉"), PERMISSIONS("Permissions Center", "✓"),
+    HELP("Help & Support", "?"), ABOUT("About VYROX", "V"),
+    DRAWING("Drawing", "✎"), TOOLS("Image Tools", "◈"), QUEUE("Image Queue", "▤")
 }
 
 @OptIn(ExperimentalMaterial3Api::class)
@@ -52,12 +52,12 @@ fun VyroxAppShell() {
         else -> true
     }
     val scheme = if (darkTheme) darkColorScheme(
-        primary = Color(0xFF9B87FF), secondary = Color(0xFF65C7FF),
+        primary = Color(0xFF168CFF), secondary = Color(0xFF00D9FF),
         background = Color(0xFF0B0E14), surface = Color(0xFF171F2D),
         onBackground = Color(0xFFF4F6FB), onSurface = Color(0xFFF4F6FB),
         onSurfaceVariant = Color(0xFF9AA6BA)
     ) else lightColorScheme(
-        primary = Color(0xFF5941C8), secondary = Color(0xFF087DBA),
+        primary = Color(0xFF087BDF), secondary = Color(0xFF009FC7),
         background = Color(0xFFF4F6FB), surface = Color(0xFFFFFFFF),
         onBackground = Color(0xFF172033), onSurface = Color(0xFF172033),
         onSurfaceVariant = Color(0xFF5D687A)
@@ -100,7 +100,7 @@ private fun VyroxAppShellContent(theme: String, onThemeChange: (String) -> Unit)
                     Text("DRAWING WORKSPACE", color = ShellBlue, fontSize = 10.sp)
                 }
                 HorizontalDivider(color = ShellViolet.copy(alpha = .35f))
-                VyroxPage.values().forEach { item ->
+                listOf(VyroxPage.HOME, VyroxPage.PROJECTS, VyroxPage.SETTINGS, VyroxPage.DRAWING_VIEW, VyroxPage.PERMISSIONS, VyroxPage.HELP, VyroxPage.ABOUT).forEach { item ->
                     NavigationDrawerItem(
                         label = { Text(item.label) },
                         selected = page == item,
@@ -132,35 +132,20 @@ private fun VyroxAppShellContent(theme: String, onThemeChange: (String) -> Unit)
                     Text("V", color = ShellViolet, fontSize = 20.sp, fontWeight = FontWeight.Black)
                 }
             },
-            bottomBar = {
-                NavigationBar(containerColor = ShellCard, contentColor = ShellText) {
-                    listOf(VyroxPage.HOME, VyroxPage.DRAWING, VyroxPage.PROJECTS, VyroxPage.TOOLS).forEach { item ->
-                        NavigationBarItem(
-                            selected = page == item,
-                            onClick = { page = item },
-                            icon = { Text(item.icon, fontSize = 18.sp) },
-                            label = { Text(item.label, fontSize = 9.sp) },
-                            colors = NavigationBarItemDefaults.colors(
-                                selectedIconColor = ShellBlue,
-                                selectedTextColor = ShellBlue,
-                                indicatorColor = ShellViolet.copy(alpha = .22f),
-                                unselectedIconColor = ShellMuted,
-                                unselectedTextColor = ShellMuted
-                            )
-                        )
-                    }
-                }
-            }
+            bottomBar = {},
         ) { padding ->
             Box(Modifier.fillMaxSize().padding(padding)) {
-                val dashboardPage = page in setOf(VyroxPage.DRAWING, VyroxPage.TOOLS, VyroxPage.QUEUE, VyroxPage.PROJECTS)
+                val dashboardPage = page in setOf(VyroxPage.HOME, VyroxPage.PROJECTS, VyroxPage.DRAWING_VIEW, VyroxPage.QUEUE)
                 VyroxDashboard(
-                    page = page.name,
+                    page = when (page) {
+                        VyroxPage.HOME -> "DRAWING"
+                        VyroxPage.DRAWING_VIEW -> "DRAWING_VIEW"
+                        else -> page.name
+                    },
                     modifier = if (dashboardPage) Modifier.fillMaxSize() else Modifier.size(0.dp)
                 )
                 when (page) {
-                    VyroxPage.DRAWING, VyroxPage.TOOLS, VyroxPage.QUEUE, VyroxPage.PROJECTS -> Unit
-                    VyroxPage.HOME -> VyroxHomePage(onOpen = { page = it })
+                    VyroxPage.HOME, VyroxPage.PROJECTS, VyroxPage.DRAWING_VIEW, VyroxPage.QUEUE -> Unit
                     VyroxPage.SETTINGS -> VyroxSettingsPage(theme, onThemeChange)
                     VyroxPage.PERMISSIONS -> VyroxPermissionsPage()
                     VyroxPage.HELP -> VyroxFeaturePage(
