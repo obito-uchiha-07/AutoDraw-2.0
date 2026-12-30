@@ -278,6 +278,8 @@ fun VyroxDashboard(page: String = "DRAWING", modifier: Modifier = Modifier) {
     var selectedAdjustment by remember { mutableStateOf<String?>(null) }
     var showProjectsDialog by remember { mutableStateOf(false) }
     var projectName by remember { mutableStateOf(VyroxProjectStore.suggestedName()) }
+    var selectedProjectIds by remember { mutableStateOf(setOf<String>()) }
+    var confirmDeleteAllProjects by remember { mutableStateOf(false) }
     var savedProjects by remember { mutableStateOf(VyroxProjectStore.list(context)) }
     var projectSearch by remember { mutableStateOf("") }
     var projectSort by remember { mutableStateOf("Newest") }
@@ -661,6 +663,15 @@ fun VyroxDashboard(page: String = "DRAWING", modifier: Modifier = Modifier) {
             completedStrokes = 0
             processing = false
             if (result != null && strokePlan != null) {
+                val autoProjectKey = listOf(uri.toString(), mode, subMode, detailLevel, brightness, contrast, rotationDegrees, flipHorizontal, flipVertical, cropInsetPercent, invertImage, sharpenAmount).joinToString("|")
+                if (autoSavedProjectKey != autoProjectKey) {
+                    runCatching {
+                        VyroxProjectStore.save(context, uri, VyroxProjectStore.nextProjectName(context), mode, subMode,
+                            detailLevel, brightness.toInt(), contrast, rotationDegrees, flipHorizontal, flipVertical,
+                            cropInsetPercent, invertImage, sharpenAmount)
+                    }.onSuccess { autoSavedProjectKey = autoProjectKey; savedProjects = VyroxProjectStore.list(context) }
+                     .onFailure { addEvent("Project auto-save failed") }
+                }
                 addEvent("Preview ready · ${result.width}×${result.height}")
                 addEvent("Shared stroke plan generated · ${strokePlan?.strokes?.size ?: 0} local strokes")
                 sessionMessage = "PREVIEW READY · LOCAL PREVIEW ONLY"
@@ -713,7 +724,7 @@ fun VyroxDashboard(page: String = "DRAWING", modifier: Modifier = Modifier) {
                     verticalArrangement = Arrangement.spacedBy(8.dp)
                 ) {
                     run {
-                            if (page in setOf("DRAWING", "TOOLS", "QUEUE", "PROJECTS", "DRAWING_VIEW")) {
+                            if (page in setOf("DRAWING", "TOOLS", "QUEUE", "PROJECTS")) {
                             PanelCard("IMAGE WORKSPACE", "") {
                                 if (page == "DRAWING") {
                                     if (previewImage != null) {
@@ -1042,7 +1053,7 @@ fun VyroxDashboard(page: String = "DRAWING", modifier: Modifier = Modifier) {
                             PanelCard("DRAWING VIEW", "") {
                                 VyroxLiveCenter(
                                     plan = strokePlan, completedStrokes = completedStrokes, drawingActive = drawingActive,
-                                    paused = drawingPaused, events = emptyList(), sessionActive = imageUri != null || strokePlan != null,
+                                    paused = drawingPaused, events = events, sessionActive = imageUri != null || strokePlan != null,
                                     currentMode = mode, currentSubMode = subMode, processing = processing, sessionMessage = sessionMessage,
                                     // Drawing execution is controlled by the floating overlay
                                     // while a target drawing app is foregrounded. Never fake
@@ -1058,6 +1069,14 @@ fun VyroxDashboard(page: String = "DRAWING", modifier: Modifier = Modifier) {
                                     },
                                     onStop = {
                                         VyroxDrawingSession.stop()
+                                        sessionMessage = VyroxDrawingSession.status
+                                    },
+                                    onPreviousColor = {
+                                        VyroxDrawingSession.backToPreviousColor()
+                                        sessionMessage = VyroxDrawingSession.status
+                                    },
+                                    onNextColor = {
+                                        VyroxDrawingSession.skipCurrentColor()
                                         sessionMessage = VyroxDrawingSession.status
                                     }
                                 )
