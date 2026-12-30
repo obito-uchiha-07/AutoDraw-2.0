@@ -269,6 +269,7 @@ fun VyroxDashboard(page: String = "DRAWING", modifier: Modifier = Modifier) {
     var invertImage by remember { mutableStateOf(adjustmentPrefs.getBoolean("invert", false)) }
     var sharpenAmount by remember { mutableFloatStateOf(adjustmentPrefs.getFloat("sharpen", 0f)) }
     var showSaveProjectDialog by remember { mutableStateOf(false) }
+    var showAdjustments by remember { mutableStateOf(false) }
     var showProjectsDialog by remember { mutableStateOf(false) }
     var projectName by remember { mutableStateOf(VyroxProjectStore.suggestedName()) }
     var savedProjects by remember { mutableStateOf(VyroxProjectStore.list(context)) }
@@ -714,9 +715,21 @@ fun VyroxDashboard(page: String = "DRAWING", modifier: Modifier = Modifier) {
                     verticalArrangement = Arrangement.spacedBy(10.dp)
                 ) {
                     run {
-                            if (page in setOf("DRAWING", "TOOLS", "QUEUE", "PROJECTS")) {
-                            PanelCard("DRAWING WORKSPACE", "EXACT STROKE-PLAN PREVIEW · SAME ROUTE USED ON THE TARGET CANVAS") {
-                                if (strokePlan != null) {
+                            if (page in setOf("DRAWING", "TOOLS", "QUEUE", "PROJECTS", "DRAWING_VIEW")) {
+                            PanelCard("DRAWING WORKSPACE", "") {
+                                if (page == "DRAWING" && previewImage != null) {
+                                    Image(previewImage!!, contentDescription = "Selected drawing image",
+                                        modifier = Modifier.fillMaxWidth().height(250.dp)
+                                            .border(1.dp, Cyan.copy(alpha = .55f), RoundedCornerShape(14.dp)),
+                                        contentScale = ContentScale.Fit)
+                                }
+                                if (page == "DRAWING" && imageUri == null) {
+                                    Box(Modifier.fillMaxWidth().height(180.dp).background(Panel, RoundedCornerShape(14.dp))
+                                        .border(1.dp, Cyan.copy(alpha = .35f), RoundedCornerShape(14.dp)), contentAlignment = Alignment.Center) {
+                                        Text("SELECT IMAGE", color = Cyan, fontSize = 12.sp, fontWeight = FontWeight.Bold)
+                                    }
+                                }
+                                if (page == "DRAWING_VIEW" && strokePlan != null) {
                                     // Render the actual generated strokes, not merely the source
                                     // bitmap. This is the same plan used by the live Drawing View
                                     // and Android gesture executor.
@@ -739,6 +752,12 @@ fun VyroxDashboard(page: String = "DRAWING", modifier: Modifier = Modifier) {
                                 }
                                 when (page) {
                                     "DRAWING" -> {
+                                        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End) {
+                                            SmallButton("SAVE PROJECT") {
+                                                if (imageUri == null) Toast.makeText(context, "Select an image first", Toast.LENGTH_SHORT).show()
+                                                else { projectName = VyroxProjectStore.suggestedName(); showSaveProjectDialog = true }
+                                            }
+                                        }
                                         NeonButton(if (imageUri == null) "＋  SELECT IMAGE" else "CHANGE IMAGE") { picker.launch("image/*") }
                                         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                                             SmallButton("IMAGE QUEUE", enabled = !drawingActive) { multiImagePicker.launch(arrayOf("image/*")) }
@@ -872,7 +891,11 @@ fun VyroxDashboard(page: String = "DRAWING", modifier: Modifier = Modifier) {
                             }
                             }
                             if (page == "DRAWING") {
-                            PanelCard("DRAWING STYLE", "CHOOSE THE RESULT · VYROX HANDLES THE PREPARATION") {
+                            PanelCard("DRAWING WORKFLOW", "") {
+                                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End) {
+                                    SmallButton(if (showAdjustments) "DONE EDITING" else "EDIT") { showAdjustments = !showAdjustments }
+                                }
+                                Text("DRAWING STYLE", color = Neon, fontSize = 10.sp, fontWeight = FontWeight.Bold)
                                 val modes = listOf("OUTLINE", "COLOR", "COLOR-QUANTIZATION", "SHADING", "BLACK & WHITE", "12-SHADE", "SKETCH", "COMIC", "PIXEL ART", "DITHER")
                                 modes.chunked(3).forEach { rowModes ->
                                     Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
@@ -936,8 +959,8 @@ fun VyroxDashboard(page: String = "DRAWING", modifier: Modifier = Modifier) {
                                 }
                             }
                             }
-                            if (page == "TOOLS") {
-                            PanelCard("IMAGE ADJUSTMENTS", "TUNE THE SOURCE BEFORE BUILDING THE DRAWING PLAN") {
+                            if (page == "DRAWING" && showAdjustments) {
+                            PanelCard("IMAGE ADJUSTMENTS", "") {
                                 if (imageUri == null) {
                                     Text("No image selected. Select an image above to start editing.", color = Muted, fontSize = 11.sp)
                                 }
@@ -996,8 +1019,8 @@ fun VyroxDashboard(page: String = "DRAWING", modifier: Modifier = Modifier) {
                                 }
                             }
                             }
-                            if (page == "DRAWING") {
-                            PanelCard("DRAWING VIEW", "SEE YOUR DRAWING AS IT IS DRAWN") {
+                            if (page == "DRAWING_VIEW") {
+                            PanelCard("DRAWING VIEW", "") {
                                 VyroxLiveCenter(
                                     plan = strokePlan, completedStrokes = completedStrokes, drawingActive = drawingActive,
                                     paused = drawingPaused, events = emptyList(), sessionActive = imageUri != null || strokePlan != null,
@@ -1019,9 +1042,6 @@ fun VyroxDashboard(page: String = "DRAWING", modifier: Modifier = Modifier) {
                                         sessionMessage = VyroxDrawingSession.status
                                     }
                                 )
-                            }
-                            PanelCard("DRAWING SPEED", "CONTROL DRAWING PACE") {
-                                SpeedExecutionControls()
                             }
                             }
                             if (page == "PERMISSIONS") {
