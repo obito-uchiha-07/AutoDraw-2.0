@@ -270,7 +270,7 @@ fun VyroxDashboard(page: String = "DRAWING", modifier: Modifier = Modifier) {
     var sharpenAmount by remember { mutableFloatStateOf(adjustmentPrefs.getFloat("sharpen", 0f)) }
     var showSaveProjectDialog by remember { mutableStateOf(false) }
     var showAdjustments by remember { mutableStateOf(false) }
-    var showWorkflow by remember { mutableStateOf(false) }
+    var showWorkflow by remember { mutableStateOf(true) }
     var selectedAdjustment by remember { mutableStateOf<String?>(null) }
     var showProjectsDialog by remember { mutableStateOf(false) }
     var projectName by remember { mutableStateOf(VyroxProjectStore.suggestedName()) }
@@ -700,7 +700,7 @@ fun VyroxDashboard(page: String = "DRAWING", modifier: Modifier = Modifier) {
         Box(modifier.fillMaxSize().background(Background)) {
             Column(
                 Modifier.fillMaxSize().navigationBarsPadding()
-                    .background(Background.copy(alpha = .78f)).padding(horizontal = 10.dp, vertical = 8.dp),
+                    .background(Background).padding(horizontal = 10.dp, vertical = 8.dp),
                 verticalArrangement = Arrangement.spacedBy(8.dp)
             ) {
                 Column(
@@ -751,7 +751,13 @@ fun VyroxDashboard(page: String = "DRAWING", modifier: Modifier = Modifier) {
                                 }
                                 when (page) {
                                     "DRAWING" -> {
-
+                                        if (imageUri != null) {
+                                            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End) {
+                                                SmallButton("REMOVE IMAGE", enabled = !drawingActive && !processing) {
+                                                    resetSession("READY · SELECT AN IMAGE")
+                                                }
+                                            }
+                                        }
                                     }
                                     "QUEUE" -> {
                                         NeonButton("＋  ADD MORE IMAGES") {
@@ -871,20 +877,7 @@ fun VyroxDashboard(page: String = "DRAWING", modifier: Modifier = Modifier) {
                             }
                             }
                             if (page == "DRAWING") {
-                                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(7.dp)) {
-                                    ActionTile("EDIT", if (showAdjustments) "ENABLED" else "DISABLED", "⚙", showAdjustments, !drawingActive, Modifier.weight(1f)) {
-                                        showAdjustments = !showAdjustments
-                                        if (showAdjustments) showWorkflow = false
-                                        Toast.makeText(context, if (showAdjustments) "EDITING ENABLED" else "EDITING DISABLED", Toast.LENGTH_SHORT).show()
-                                    }
-                                    ActionTile("WORKFLOW", if (showWorkflow) "ENABLED" else "DISABLED", "▣", showWorkflow, !drawingActive, Modifier.weight(1f)) {
-                                        showWorkflow = !showWorkflow
-                                        if (showWorkflow) showAdjustments = false
-                                        Toast.makeText(context, if (showWorkflow) "DRAWING WORKFLOW OPENED" else "DRAWING WORKFLOW CLOSED", Toast.LENGTH_SHORT).show()
-                                    }
-                                }
-                            }
-                            if (page == "DRAWING" && showWorkflow) {
+
                             PanelCard("DRAWING WORKFLOW", "") {
                                 Text("DRAWING STYLE", color = Neon, fontSize = 10.sp, fontWeight = FontWeight.Bold)
                                 val modes = listOf("OUTLINE", "COLOR", "COLOR-QUANTIZATION", "SHADING", "BLACK & WHITE", "12-SHADE", "SKETCH", "COMIC", "PIXEL ART", "DITHER")
@@ -950,7 +943,7 @@ fun VyroxDashboard(page: String = "DRAWING", modifier: Modifier = Modifier) {
                                 }
                             }
                             }
-                            if (page == "DRAWING" && showAdjustments) {
+                            if (page == "DRAWING" && imageUri != null) {
                                 PanelCard("IMAGE EDITING", "SELECT A TOOL · CONTROL OPENS BELOW") {
                                     val tools = listOf("DETAIL", "BRIGHTNESS", "CONTRAST", "ROTATE 90°", "FLIP H", "FLIP V", "SHARPEN", "INVERT", "CENTER CROP")
                                     tools.chunked(3).forEach { toolRow ->
@@ -1187,12 +1180,6 @@ fun VyroxDashboard(page: String = "DRAWING", modifier: Modifier = Modifier) {
                     confirmButton = { TextButton(onClick = { showProjectsDialog = false }) { Text("CLOSE") } }
                 )
             }
-            Text(
-                "OBITO UCHIHA",
-                Modifier.align(Alignment.BottomEnd).padding(end = 8.dp, bottom = 5.dp),
-                color = Cyan.copy(alpha = .72f), fontSize = 8.sp, fontWeight = FontWeight.Bold,
-                letterSpacing = 1.2.sp
-            )
         }
     }
 }
