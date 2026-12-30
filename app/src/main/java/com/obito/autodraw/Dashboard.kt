@@ -1017,6 +1017,32 @@ fun VyroxDashboard(page: String = "DRAWING", modifier: Modifier = Modifier) {
                                 }
                             }
                             }
+                            if (page == "DRAWING") {
+                                PanelCard("SYSTEM STATUS", "LIVE DEVICE AND ENGINE STATE") {
+                                    val overlayAllowed = Build.VERSION.SDK_INT < 23 || Settings.canDrawOverlays(context)
+                                    val engineState = when {
+                                        processing -> "PROCESSING"
+                                        strokePlan != null -> "STROKE PLAN READY"
+                                        imageUri != null -> "IMAGE LOADED · PREVIEW PENDING"
+                                        else -> "WAITING FOR IMAGE"
+                                    }
+                                    val connectionState = if (accessibilityEnabled && overlayAllowed) "ACCESSIBILITY + OVERLAY AVAILABLE"
+                                        else if (!accessibilityEnabled) "ACCESSIBILITY NOT ENABLED" else "OVERLAY NOT ALLOWED"
+                                    listOf(
+                                        "ENGINE STATUS" to engineState,
+                                        "CONNECTION STATUS" to connectionState,
+                                        "LAST OPERATION" to (events.lastOrNull() ?: "No operation yet"),
+                                        "PROCESSING STATUS" to if (processing) "RUNNING" else "IDLE"
+                                    ).forEach { (label, value) ->
+                                        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween,
+                                            verticalAlignment = Alignment.CenterVertically) {
+                                            Text(label, color = Muted, fontSize = 9.sp, fontWeight = FontWeight.Bold)
+                                            Text(value, color = if (value.contains("NOT ENABLED") || value.contains("NOT ALLOWED")) Color(0xFFFFB45B) else Cyan,
+                                                fontSize = 9.sp, fontWeight = FontWeight.SemiBold, maxLines = 2)
+                                        }
+                                    }
+                                }
+                            }
                             if (page == "DRAWING_VIEW") {
                             PanelCard("DRAWING VIEW", "") {
                                 VyroxLiveCenter(
