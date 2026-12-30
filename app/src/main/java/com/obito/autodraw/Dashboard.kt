@@ -719,7 +719,6 @@ fun VyroxDashboard(page: String = "DRAWING", modifier: Modifier = Modifier) {
     val dashboardColorScheme = MaterialTheme.colorScheme.copy(primary = Neon, secondary = Cyan)
     MaterialTheme(colorScheme = dashboardColorScheme) {
         Box(modifier.fillMaxSize().background(Background)) {
-            CyberParticles(enabled = !processing && !drawingActive)
             Column(
                 Modifier.fillMaxSize().navigationBarsPadding()
                     .padding(horizontal = 10.dp, vertical = 8.dp),
