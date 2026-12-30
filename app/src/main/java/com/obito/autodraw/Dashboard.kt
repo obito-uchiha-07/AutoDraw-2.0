@@ -819,12 +819,11 @@ fun VyroxDashboard() {
 private fun SpeedExecutionControls() {
     val level = VyroxDrawingSession.masterSpeedLevel
     val measuredRate = VyroxDrawingSession.actualBatchesPerSecond
+    var sliderValue by remember { mutableFloatStateOf(12.5f) }
     LaunchedEffect(Unit) {
-        if (VyroxDrawingSession.masterSpeedLevel == 0) {
-            VyroxDrawingSession.updateMasterSpeed(13)
-        }
+        if (level == 0) VyroxDrawingSession.updateMasterSpeed(13)
+        else sliderValue = level.toFloat()
     }
-    val sliderValue = if (level == 0) 12.5f else level.toFloat()
     Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
             Text("DRAWING SPEED", color = Muted, fontSize = 10.sp, fontWeight = FontWeight.Bold)
@@ -832,7 +831,10 @@ private fun SpeedExecutionControls() {
         }
         Slider(
             value = sliderValue,
-            onValueChange = { VyroxDrawingSession.updateMasterSpeed(it.toInt().coerceIn(1, 15)) },
+            onValueChange = {
+                sliderValue = it
+                VyroxDrawingSession.updateMasterSpeed(it.toInt().coerceIn(1, 15))
+            },
             valueRange = 1f..15f,
             steps = 13
         )
