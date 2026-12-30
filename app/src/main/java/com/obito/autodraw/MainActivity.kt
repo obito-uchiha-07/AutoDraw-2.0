@@ -61,60 +61,37 @@ class MainActivity : ComponentActivity() {
 }
 
 @Composable
-fun MatrixRain(enabled: Boolean = true) {
-    // Lightweight fixed glyph layout: avoid allocating Random instances and
-    // rebuilding character strings on every animation frame.
-    val columns = 6
-    val japanese = remember { "アイウエオカキクケコサシスセソタチツテトナニヌネノ宇智波オビトうちはオビト" }
-    val streams = remember { List(columns) { column ->
-        List(6) { index -> japanese[(column * 13 + index * 7) % japanese.length].toString() }
-    } }
-    val progress = remember { List(columns) { Animatable(-it * 0.12f) } }
-    val paint = remember {
-        android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG).apply {
-            color = android.graphics.Color.rgb(0, 255, 92)
-            textSize = 19f
-            alpha = 92
-            typeface = android.graphics.Typeface.MONOSPACE
+fun CyberParticles(enabled: Boolean = true) {
+    val transition = rememberInfiniteTransition(label = "cyberParticles")
+    val drift by transition.animateFloat(
+        initialValue = 0f, targetValue = 1f,
+        animationSpec = infiniteRepeatable(tween(18000, easing = LinearEasing)),
+        label = "particleDrift"
+    )
+    val pulse by transition.animateFloat(
+        initialValue = .35f, targetValue = 1f,
+        animationSpec = infiniteRepeatable(tween(2400, easing = FastOutSlowInEasing), RepeatMode.Reverse),
+        label = "particlePulse"
+    )
+    val visibility by animateFloatAsState(
+        targetValue = if (enabled) 1f else .12f,
+        animationSpec = tween(500), label = "particleVisibility"
+    )
+    val particles = remember {
+        List(42) { index ->
+            Triple(((index * 37) % 101) / 100f, ((index * 61 + 17) % 103) / 103f, 1.2f + (index % 4) * .55f)
         }
     }
-    LaunchedEffect(enabled) {
-        if (enabled) {
-            progress.forEachIndexed { index, anim -> launch { launchRain(anim, index) } }
+    Canvas(Modifier.fillMaxSize()) {
+        particles.forEachIndexed { index, particle ->
+            val phase = (drift + index * .071f) % 1f
+            val x = (particle.first * size.width + kotlin.math.sin(phase * 6.283f + index) * 12f).coerceIn(0f, size.width)
+            val y = ((particle.second + phase * .22f) % 1f) * size.height
+            val color = if (index % 5 == 0) Color(0xFFA855F7) else Color(0xFF00CFFF)
+            val glow = if (index % 6 == 0) 1.8f else 1f
+            drawCircle(color.copy(alpha = (.13f + .15f * pulse) * visibility), particle.third * 3.2f * glow, Offset(x, y))
+            drawCircle(color.copy(alpha = (.35f + .32f * pulse) * visibility), particle.third * glow, Offset(x, y))
         }
-    }
-    Canvas(modifier = Modifier.fillMaxSize()) {
-        drawIntoCanvas { canvas ->
-            val native = canvas.nativeCanvas
-            val spacing = size.width / columns
-            progress.forEachIndexed { index, anim ->
-                val x = index * spacing + 3f
-                val startY = anim.value * size.height
-                for (i in 0 until 6) {
-                    paint.alpha = if (i == 0) 145 else (88 - i * 7).coerceAtLeast(25)
-                    native.drawText(streams[index][i], x, startY - i * 23f, paint)
-                }
-                if (index % 4 == 0) {
-                    paint.alpha = 155
-                    paint.textSize = 8f
-                    native.drawText("うちはオビト", x, startY + 14f, paint)
-                    paint.textSize = 19f
-                }
-            }
-        }
-    }
-}
-private suspend fun launchRain(anim: Animatable<Float, AnimationVector1D>, index: Int) {
-    while (true) {
-        anim.snapTo(-Random.nextFloat())
-        anim.animateTo(
-            1.3f,
-            animationSpec = tween(
-                durationMillis = Random.nextInt(8000, 16000),
-                easing = LinearEasing
-            )
-        )
-        delay(index * 35L)
     }
 }
 
