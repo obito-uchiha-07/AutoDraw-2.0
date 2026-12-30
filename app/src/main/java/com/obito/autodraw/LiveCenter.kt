@@ -23,7 +23,7 @@ private val LiveMuted = Color(0xFF9AA6BA)
 fun VyroxLiveCenter(
     plan: VyroxStrokePlan?, completedStrokes: Int, drawingActive: Boolean, paused: Boolean,
     events: List<String>, sessionActive: Boolean, currentMode: String, currentSubMode: String,
-    processing: Boolean, sessionMessage: String, onStart: () -> Unit, onPauseResume: () -> Unit, onStop: () -> Unit,
+    processing: Boolean, sessionMessage: String,
     onPreviousColor: () -> Unit, onNextColor: () -> Unit
 ) {
     val context = LocalContext.current
@@ -90,11 +90,7 @@ fun VyroxLiveCenter(
             Slider(value = speed, onValueChange = { speed = kotlin.math.round(it * 2f) / 2f; prefs.edit().putFloat("default_speed", speed).apply(); VyroxDrawingSession.updateMasterSpeed(speed) }, valueRange = 1f..15f, steps = 27)
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) { Text("1 · PRECISE", color = LiveMuted, fontSize = 8.sp); Text("15 · FAST", color = LiveMuted, fontSize = 8.sp) }
         }
-        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-            Button(onClick = onStart, modifier = Modifier.weight(1f), enabled = plan != null && !drawingActive) { Text("START") }
-            Button(onClick = onPauseResume, modifier = Modifier.weight(1f), enabled = drawingActive) { Text(if (paused) "RESUME" else "PAUSE") }
-            OutlinedButton(onClick = onStop, modifier = Modifier.weight(1f), enabled = drawingActive) { Text("STOP") }
-        }
+        FloatingLauncherControls(Modifier.fillMaxWidth())
         Text("PRECISION FRAME", color = Color(0xFF287BFF), fontSize = 10.sp, fontWeight = FontWeight.Bold)
         SmartDrawingFrameControl(Modifier.fillMaxWidth())
         if (sessionMessage.isNotBlank()) Text(sessionMessage, color = LiveMuted, fontSize = 9.sp)
