@@ -128,8 +128,8 @@ class SmartDrawingFrameService : Service() {
             text = if (isMove) "✥" else "↘"
             textSize = 16f
             gravity = Gravity.CENTER
-            setTextColor(0xFFB8A8FF.toInt())
-            setBackgroundColor(0xEE171F2D.toInt())
+            setTextColor(0xFF62DDF5.toInt())
+            setBackgroundColor(0xEE12212B.toInt())
             contentDescription = if (isMove) "Move Smart Drawing Frame" else "Resize Smart Drawing Frame"
         }
         val type = if (android.os.Build.VERSION.SDK_INT >= 26) WindowManager.LayoutParams.TYPE_APPLICATION_OVERLAY else WindowManager.LayoutParams.TYPE_PHONE
@@ -208,31 +208,31 @@ class SmartDrawingFrameService : Service() {
     private inner class FrameView : View(this@SmartDrawingFrameService) {
         private val density = resources.displayMetrics.density
         private val outerPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-            color = getSharedPreferences(PREFS, MODE_PRIVATE).getInt("frame_color", 0xFF795CFF.toInt())
+            color = getSharedPreferences(PREFS, MODE_PRIVATE).getInt("frame_color", 0xFF12D6C5.toInt())
             style = Paint.Style.STROKE
             strokeWidth = 4.5f * density
         }
         private val accentPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-            color = getSharedPreferences(PREFS, MODE_PRIVATE).getInt("accent_color", 0xFF35A7FF.toInt())
+            color = getSharedPreferences(PREFS, MODE_PRIVATE).getInt("accent_color", 0xFF62DDF5.toInt())
             style = Paint.Style.STROKE
             strokeWidth = 3.2f * density
         }
         private val innerPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-            color = 0xAA795CFF.toInt()
+            color = 0xAA12D6C5.toInt()
             style = Paint.Style.STROKE
             strokeWidth = 2.2f * density
         }
         private val tickPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-            color = 0xCC35A7FF.toInt()
+            color = 0xCC62DDF5.toInt()
             style = Paint.Style.STROKE
             strokeWidth = 1.5f * density
         }
         private val handlePaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-            color = 0xEEB8A8FF.toInt()
+            color = 0xEE62DDF5.toInt()
             style = Paint.Style.FILL
         }
         private val namePaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-            color = 0xE6B8A8FF.toInt()
+            color = 0xE662DDF5.toInt()
             textSize = 10f * density
             typeface = Typeface.create(Typeface.MONOSPACE, Typeface.BOLD)
         }
@@ -254,7 +254,7 @@ class SmartDrawingFrameService : Service() {
             // Read the persisted colour on every redraw so the Settings picker
             // updates the complete frame, not only its outer perimeter.
             val selectedColor = getSharedPreferences(PREFS, MODE_PRIVATE)
-                .getInt("frame_color", 0xFF795CFF.toInt())
+                .getInt("frame_color", 0xFF12D6C5.toInt())
             outerPaint.color = selectedColor
             accentPaint.color = selectedColor
             innerPaint.color = (selectedColor and 0x00FFFFFF) or (0x66000000)
