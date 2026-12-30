@@ -877,24 +877,10 @@ fun VyroxDashboard(page: String = "DRAWING", modifier: Modifier = Modifier) {
                                 if (processing) LinearProgressIndicator(Modifier.fillMaxWidth(), color = Cyan, trackColor = Muted.copy(alpha = .2f))
                             }
                             }
-                            if (page == "DRAWING") {
-                                PanelCard("WORKSPACE MODE", "SELECT EDITING OR DRAWING WORKFLOW") {
-                                    Row(
-                                        Modifier.fillMaxWidth()
-                                            .background(Color(0xFF071522), RoundedCornerShape(12.dp))
-                                            .border(1.dp, Cyan.copy(alpha = .65f), RoundedCornerShape(12.dp))
-                                            .padding(3.dp),
-                                        horizontalArrangement = Arrangement.spacedBy(4.dp)
-                                    ) {
-                                        ModeChip("EDIT", showAdjustments, Modifier.weight(1f)) {
-                                            showAdjustments = true
-                                            selectedAdjustment = null
-                                        }
-                                        ModeChip("WORKFLOW", !showAdjustments, Modifier.weight(1f)) {
-                                            showAdjustments = false
-                                            selectedAdjustment = null
-                                        }
-                                    }
+                            if (page == "DRAWING" && imageUri != null) {
+                                NeonButton(if (showAdjustments) "◈  DRAWING STYLES" else "✎  EDIT TOOLS") {
+                                    showAdjustments = !showAdjustments
+                                    selectedAdjustment = null
                                 }
                             }
                             if (page == "DRAWING" && !showAdjustments) {
