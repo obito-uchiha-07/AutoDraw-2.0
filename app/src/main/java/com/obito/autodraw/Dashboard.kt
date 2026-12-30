@@ -35,6 +35,8 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.unit.Density
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -226,6 +228,10 @@ private fun exportPreviewToGallery(context: android.content.Context, bitmap: Bit
 @Composable
 fun VyroxDashboard() {
     val context = LocalContext.current
+    val uiPrefs = remember(context) { context.getSharedPreferences("vyrox_ui_settings", android.content.Context.MODE_PRIVATE) }
+    var appUiScale by remember(context) { mutableFloatStateOf(uiPrefs.getFloat("app_ui_scale", 1f).coerceIn(0.85f, 1.2f)) }
+    val baseDensity = LocalDensity.current
+    CompositionLocalProvider(LocalDensity provides Density(baseDensity.density * appUiScale, baseDensity.fontScale)) {
     val adjustmentPrefs = remember(context) {
         context.getSharedPreferences("vyrox_image_adjustments", android.content.Context.MODE_PRIVATE)
     }
@@ -736,6 +742,17 @@ fun VyroxDashboard() {
                                 SpeedExecutionControls()
                             }
                             PanelCard("SETTINGS", "") {
+                                Text("APP BUTTON / UI SIZE", color = Muted, fontSize = 10.sp, fontWeight = FontWeight.Bold)
+                                Text("${(appUiScale * 100).toInt()}%", color = Neon, fontSize = 11.sp)
+                                Slider(
+                                    value = appUiScale,
+                                    onValueChange = {
+                                        appUiScale = it
+                                        uiPrefs.edit().putFloat("app_ui_scale", it).apply()
+                                    },
+                                    valueRange = 0.85f..1.2f,
+                                    steps = 6
+                                )
                                 Text("FLOATING CONTROL SIZE", color = Muted, fontSize = 10.sp, fontWeight = FontWeight.Bold)
                                 Text("${(floatingScale * 100).toInt()}%", color = Neon, fontSize = 11.sp)
                                 Slider(
@@ -837,6 +854,7 @@ fun VyroxDashboard() {
                 letterSpacing = 1.2.sp
             )
         }
+    }
     }
 }
 
