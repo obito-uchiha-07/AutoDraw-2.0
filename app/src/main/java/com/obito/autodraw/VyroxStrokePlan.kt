@@ -383,6 +383,9 @@ object VyroxStrokePlanner {
 private class StrokePreviewCache(val plan: VyroxStrokePlan) {
     val bitmap: Bitmap = Bitmap.createBitmap(plan.width, plan.height, Bitmap.Config.ARGB_8888)
     private val canvas = AndroidCanvas(bitmap)
+    // Reuse one path while painting preview strokes instead of allocating a
+    // fresh native Path object for every multi-point stroke.
+    private val reusablePath = AndroidPath()
     private val paint = Paint().apply {
         isAntiAlias = false
         style = Paint.Style.STROKE
@@ -409,14 +412,14 @@ private class StrokePreviewCache(val plan: VyroxStrokePlan) {
             val stroke = plan.strokes[index]
             paint.color = stroke.color
             if (stroke.pathPoints.size >= 4) {
-                val path = AndroidPath()
-                path.moveTo(stroke.pathPoints[0] * plan.width, stroke.pathPoints[1] * plan.height)
+                reusablePath.reset()
+                reusablePath.moveTo(stroke.pathPoints[0] * plan.width, stroke.pathPoints[1] * plan.height)
                 var point = 2
                 while (point + 1 < stroke.pathPoints.size) {
-                    path.lineTo(stroke.pathPoints[point] * plan.width, stroke.pathPoints[point + 1] * plan.height)
+                    reusablePath.lineTo(stroke.pathPoints[point] * plan.width, stroke.pathPoints[point + 1] * plan.height)
                     point += 2
                 }
-                canvas.drawPath(path, paint)
+                canvas.drawPath(reusablePath, paint)
             } else {
                 val x1 = stroke.x1 * plan.width
                 val y1 = stroke.y * plan.height
