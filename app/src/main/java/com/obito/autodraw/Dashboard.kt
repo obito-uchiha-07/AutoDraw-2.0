@@ -769,28 +769,32 @@ fun VyroxDashboard(page: String = "DRAWING", modifier: Modifier = Modifier) {
                                             if (!drawingActive) multiImagePicker.launch(arrayOf("image/*"))
                                             else Toast.makeText(context, "Stop drawing before adding images", Toast.LENGTH_SHORT).show()
                                         }
-                                        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                                            SmallButton("PREVIOUS", enabled = queuedImages.isNotEmpty() && queueIndex > 0 && !drawingActive) {
-                                                activateQueuedImage(queueIndex - 1)
+                                        Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(7.dp)) {
+                                            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(7.dp)) {
+                                                SmallButton("‹  PREVIOUS", enabled = queuedImages.isNotEmpty() && queueIndex > 0 && !drawingActive, modifier = Modifier.weight(1f)) {
+                                                    activateQueuedImage(queueIndex - 1)
+                                                }
+                                                SmallButton("NEXT  ›", enabled = queuedImages.isNotEmpty() && queueIndex < queuedImages.lastIndex && !drawingActive, modifier = Modifier.weight(1f)) {
+                                                    activateQueuedImage(queueIndex + 1)
+                                                }
                                             }
-                                            SmallButton("NEXT", enabled = queuedImages.isNotEmpty() && queueIndex < queuedImages.lastIndex && !drawingActive) {
-                                                activateQueuedImage(queueIndex + 1)
-                                            }
-                                            SmallButton("REMOVE CURRENT", enabled = queuedImages.isNotEmpty() && !drawingActive) {
-                                                removeQueuedImage(queueIndex)
-                                            }
-                                            SmallButton("CLEAR ALL", enabled = queuedImages.isNotEmpty() && !drawingActive) {
-                                                queuedImages = emptyList()
-                                                queueIndex = 0
-                                                imageUri = null
-                                                processedPreview = null
-                                                strokePlan = null
-                                                VyroxDrawingSession.referenceBitmap = null
-                                                VyroxDrawingSession.setPlan(null, mode)
-                                                VyroxDrawingSession.clearSavedPlan(context)
-                                                completedStrokes = 0
-                                                sessionMessage = "READY · QUEUE EMPTY"
-                                                addEvent("Image queue cleared")
+                                            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(7.dp)) {
+                                                SmallButton("REMOVE CURRENT", enabled = queuedImages.isNotEmpty() && !drawingActive, modifier = Modifier.weight(1f)) {
+                                                    removeQueuedImage(queueIndex)
+                                                }
+                                                SmallButton("CLEAR ALL", enabled = queuedImages.isNotEmpty() && !drawingActive, modifier = Modifier.weight(1f)) {
+                                                    queuedImages = emptyList()
+                                                    queueIndex = 0
+                                                    imageUri = null
+                                                    processedPreview = null
+                                                    strokePlan = null
+                                                    VyroxDrawingSession.referenceBitmap = null
+                                                    VyroxDrawingSession.setPlan(null, mode)
+                                                    VyroxDrawingSession.clearSavedPlan(context)
+                                                    completedStrokes = 0
+                                                    sessionMessage = "READY · QUEUE EMPTY"
+                                                    addEvent("Image queue cleared")
+                                                }
                                             }
                                         }
                                         if (queuedImages.isNotEmpty()) {
@@ -892,8 +896,8 @@ fun VyroxDashboard(page: String = "DRAWING", modifier: Modifier = Modifier) {
                             PanelCard("DRAWING WORKFLOW", "") {
                                 Text("DRAWING STYLE", color = Neon, fontSize = 10.sp, fontWeight = FontWeight.Bold)
                                 val modes = listOf("OUTLINE", "COLOR", "COLOR-QUANTIZATION", "SHADING", "BLACK & WHITE", "12-SHADE", "SKETCH", "COMIC", "PIXEL ART", "DITHER")
-                                modes.chunked(3).forEach { rowModes ->
-                                    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                                modes.chunked(2).forEach { rowModes ->
+                                    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                                         rowModes.forEach { item ->
                                             ModeChip(if (item == "COLOR-QUANTIZATION") "COLOR QUANT." else item, mode == item, Modifier.weight(1f)) {
                                                 if (mode != item) {
@@ -910,7 +914,7 @@ fun VyroxDashboard(page: String = "DRAWING", modifier: Modifier = Modifier) {
                                                 }
                                             }
                                         }
-                                        repeat(3 - rowModes.size) { Spacer(Modifier.weight(1f)) }
+                                        repeat(2 - rowModes.size) { Spacer(Modifier.weight(1f)) }
                                     }
                                 }
                                 // Expose the mode-specific processing styles. These options
@@ -958,7 +962,7 @@ fun VyroxDashboard(page: String = "DRAWING", modifier: Modifier = Modifier) {
                                 PanelCard("IMAGE EDITING", "SELECT A TOOL · CONTROL OPENS BELOW") {
                                     val tools = listOf("DETAIL", "BRIGHTNESS", "CONTRAST", "ROTATE 90°", "FLIP H", "FLIP V", "SHARPEN", "INVERT", "CENTER CROP")
                                     tools.chunked(3).forEach { toolRow ->
-                                        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(5.dp)) {
+                                        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(7.dp)) {
                                             toolRow.forEach { tool ->
                                                 ModeChip(tool, selectedAdjustment == tool, Modifier.weight(1f)) {
                                                     if (tool == "ROTATE 90°" || tool == "FLIP H" || tool == "FLIP V" || tool == "INVERT") {
@@ -1230,7 +1234,7 @@ private fun ActionTile(
 ) {
     val borderColor = if (selected) Cyan else Color(0xFF287BFF)
     Column(
-        modifier.height(38.dp)
+        modifier.height(42.dp)
             .background(if (selected) Color(0xFF123B59) else Color(0xFF14263B), RoundedCornerShape(11.dp))
             .border(1.dp, borderColor.copy(alpha = if (enabled) .95f else .35f), RoundedCornerShape(11.dp))
             .clickable(enabled = enabled, onClick = onClick)
@@ -1256,7 +1260,7 @@ private fun NeonButton(text: String, onClick: () -> Unit) {
     val interaction = remember { MutableInteractionSource() }
     val pressed by interaction.collectIsPressedAsState()
     val pressScale by animateFloatAsState(if (pressed) .97f else 1f, tween(140), label = "buttonPressScale")
-    val buttonFill by animateColorAsState(if (pressed) Neon.copy(alpha = .20f) else Color(0xFF14263B), tween(160), label = "buttonFill")
+    val buttonFill by animateColorAsState(if (pressed) Color(0xFF43F3FF) else Color(0xFF00BFEA), tween(160), label = "buttonFill")
     val buttonBorder by animateColorAsState(if (pressed) Neon else Neon.copy(alpha = .78f), tween(160), label = "buttonBorder")
     Box(
         Modifier.fillMaxWidth().height(42.dp).graphicsLayer { scaleX = pressScale; scaleY = pressScale }
@@ -1266,7 +1270,7 @@ private fun NeonButton(text: String, onClick: () -> Unit) {
             .clickable(interactionSource = interaction, indication = null, onClick = onClick),
         contentAlignment = Alignment.Center
     ) {
-        Text(text, color = Neon, fontSize = 10.sp, fontWeight = FontWeight.Bold, letterSpacing = .7.sp)
+        Text(text, color = Color(0xFF06111D), fontSize = 10.sp, fontWeight = FontWeight.ExtraBold, letterSpacing = .65.sp, maxLines = 1)
     }
 }
 @Composable
@@ -1281,25 +1285,27 @@ private fun ModeChip(text: String, selected: Boolean, modifier: Modifier = Modif
             .border(if (selected || pressed) 1.5.dp else 1.dp, if (selected || pressed) Neon else MaterialTheme.colorScheme.outlineVariant, RoundedCornerShape(12.dp))
             .background(chipFill, RoundedCornerShape(12.dp))
             .clickable(interactionSource = interaction, indication = null, onClick = onClick)
-            .padding(vertical = 6.dp),
+            .padding(horizontal = 3.dp, vertical = 6.dp),
         contentAlignment = Alignment.Center
     ) {
-        Text(text, color = if (selected || pressed) Neon else Muted, fontSize = 9.sp, fontWeight = FontWeight.Bold)
+        Text(text, color = if (selected || pressed) Neon else Muted, fontSize = 8.sp, fontWeight = FontWeight.Bold, maxLines = 2, lineHeight = 10.sp, textAlign = androidx.compose.ui.text.style.TextAlign.Center)
     }
 }
 @Composable
 private fun SmallButton(text: String, enabled: Boolean = true, modifier: Modifier = Modifier, onClick: () -> Unit) {
     val interaction = remember { MutableInteractionSource() }
     val pressed by interaction.collectIsPressedAsState()
+    val danger = text.contains("REMOVE", true) || text.contains("CLEAR", true) || text.contains("DELETE", true)
+    val accent = if (danger) Color(0xFFFF4568) else Cyan
     Box(
-        modifier.height(30.dp)
-            .shadow(if (pressed && enabled) 5.dp else 0.dp, RoundedCornerShape(11.dp), ambientColor = Neon, spotColor = Neon)
-            .border(if (pressed && enabled) 1.5.dp else 1.dp, Cyan.copy(alpha = if (enabled) .82f else .24f), RoundedCornerShape(11.dp))
-            .background(if (pressed && enabled) Neon.copy(alpha = .14f) else Color(0xFF14263B), RoundedCornerShape(11.dp))
+        modifier.height(36.dp)
+            .shadow(if (pressed && enabled) 4.dp else 0.dp, RoundedCornerShape(10.dp), ambientColor = accent, spotColor = accent)
+            .border(if (pressed && enabled) 1.5.dp else 1.dp, accent.copy(alpha = if (enabled) .78f else .24f), RoundedCornerShape(10.dp))
+            .background(if (pressed && enabled) accent.copy(alpha = .16f) else Color(0xFF14263B), RoundedCornerShape(10.dp))
             .clickable(interactionSource = interaction, indication = null, enabled = enabled, onClick = onClick)
-            .padding(horizontal = 5.dp, vertical = 4.dp),
+            .padding(horizontal = 8.dp, vertical = 5.dp),
         contentAlignment = Alignment.Center
     ) {
-        Text(text, color = if (enabled) Color(0xFFF5FAFF) else Muted, fontSize = 9.sp, fontWeight = FontWeight.Bold, letterSpacing = .2.sp)
+        Text(text, color = if (!enabled) Muted else if (danger) Color(0xFFFF8297) else Color(0xFFF5FAFF), fontSize = 8.sp, fontWeight = FontWeight.Bold, letterSpacing = .15.sp, maxLines = 1)
     }
 }
