@@ -120,16 +120,25 @@ private fun VyroxAppShellContent(theme: String, onThemeChange: (String) -> Unit)
             containerColor = ShellBg,
             topBar = {
                 Row(
-                    Modifier.fillMaxWidth().background(ShellBg).padding(horizontal = 16.dp, vertical = 13.dp),
-                    verticalAlignment = Alignment.CenterVertically
+                    Modifier.fillMaxWidth().background(ShellBg).padding(horizontal = 9.dp, vertical = 6.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(7.dp)
                 ) {
-                    Text("☰", color = ShellBlue, fontSize = 24.sp,
-                        modifier = Modifier.clickable { scope.launch { drawer.open() } }.padding(end = 16.dp))
-                    Column(Modifier.weight(1f)) {
-                        Text(page.label, color = ShellText, fontSize = 20.sp, fontWeight = FontWeight.Bold)
-                        Text("VYROX DRAWING SYSTEM", color = ShellMuted, fontSize = 9.sp, letterSpacing = 1.sp)
+                    Text("☰", color = ShellBlue, fontSize = 22.sp,
+                        modifier = Modifier.clickable { scope.launch { drawer.open() } }.padding(horizontal = 5.dp, vertical = 5.dp))
+                    Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(1.dp)) {
+                        Text(
+                            if (page == VyroxPage.HOME) "VYROX-DRAW" else page.label.uppercase(),
+                            color = ShellText, fontSize = 17.sp, fontWeight = FontWeight.ExtraBold,
+                            letterSpacing = .7.sp, maxLines = 1, softWrap = false
+                        )
+                        Text("OBITO UCHIHA", color = ShellBlue, fontSize = 8.sp, letterSpacing = 1.4.sp, maxLines = 1)
                     }
-                    Text("V", color = ShellViolet, fontSize = 20.sp, fontWeight = FontWeight.Black)
+                    if (page == VyroxPage.HOME) {
+                        FloatingLauncherControls(Modifier.width(112.dp).height(34.dp))
+                    } else {
+                        Text("V", color = ShellBlue, fontSize = 19.sp, fontWeight = FontWeight.Black)
+                    }
                 }
             },
             bottomBar = {},
