@@ -224,7 +224,7 @@ private fun exportPreviewToGallery(context: android.content.Context, bitmap: Bit
 }
 
 @Composable
-fun VyroxDashboard() {
+fun VyroxDashboard(page: String = "DRAWING", modifier: Modifier = Modifier) {
     val context = LocalContext.current
     val adjustmentPrefs = remember(context) {
         context.getSharedPreferences("vyrox_image_adjustments", android.content.Context.MODE_PRIVATE)
@@ -239,7 +239,6 @@ fun VyroxDashboard() {
     var showProjectsDialog by remember { mutableStateOf(false) }
     var projectName by remember { mutableStateOf(VyroxProjectStore.suggestedName()) }
     var savedProjects by remember { mutableStateOf(VyroxProjectStore.list(context)) }
-    var rateHistory by remember { mutableStateOf(listOf<Float>()) }
     var mode by remember { mutableStateOf("OUTLINE") }
     var subMode by remember { mutableStateOf(defaultSubMode("OUTLINE")) }
     var performanceProfile by remember { mutableStateOf("BALANCED") }
@@ -333,7 +332,6 @@ fun VyroxDashboard() {
     LaunchedEffect(Unit) {
         while (true) {
             accessibilityEnabled = isVyroxAccessibilityEnabled(context)
-            rateHistory = (rateHistory + VyroxDrawingSession.actualBatchesPerSecond.coerceAtLeast(0f)).takeLast(36)
             delay(1000)
         }
     }
@@ -525,7 +523,7 @@ fun VyroxDashboard() {
     // Cache the Compose bitmap wrapper so progress updates do not recreate it.
     val previewImage = remember(processedPreview) { processedPreview?.asImageBitmap() }
     MaterialTheme(colorScheme = darkColorScheme(primary = Neon, secondary = Cyan, background = Background, surface = Panel)) {
-        Box(Modifier.fillMaxSize().background(Background)) {
+        Box(modifier.fillMaxSize().background(Background)) {
             MatrixRain(enabled = !processing && !drawingActive)
             Column(
                 Modifier.fillMaxSize().windowInsetsPadding(WindowInsets.safeDrawing)
@@ -546,6 +544,7 @@ fun VyroxDashboard() {
                     verticalArrangement = Arrangement.spacedBy(10.dp)
                 ) {
                     run {
+                            if (page in setOf("DRAWING", "QUEUE", "PROJECTS")) {
                             PanelCard("DRAWING WORKSPACE", "EXACT STROKE-PLAN PREVIEW · SAME ROUTE USED ON THE TARGET CANVAS") {
                                 if (strokePlan != null) {
                                     // Render the actual generated strokes, not merely the source
@@ -568,16 +567,36 @@ fun VyroxDashboard() {
                                         }
                                     }
                                 }
-                                NeonButton(if (imageUri == null) "＋  SELECT IMAGE" else "CHANGE IMAGE") { picker.launch("image/*") }
-                                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                                    SmallButton("IMAGE QUEUE") { multiImagePicker.launch("image/*") }
-                                    SmallButton("SAVE PROJECT") {
-                                        if (imageUri == null) Toast.makeText(context, "Select an image first", Toast.LENGTH_SHORT).show()
-                                        else { projectName = VyroxProjectStore.suggestedName(); showSaveProjectDialog = true }
+                                when (page) {
+                                    "DRAWING" -> {
+                                        NeonButton(if (imageUri == null) "＋  SELECT IMAGE" else "CHANGE IMAGE") { picker.launch("image/*") }
+                                        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                                            SmallButton("IMAGE QUEUE") { multiImagePicker.launch("image/*") }
+                                            SmallButton("SAVE PROJECT") {
+                                                if (imageUri == null) Toast.makeText(context, "Select an image first", Toast.LENGTH_SHORT).show()
+                                                else { projectName = VyroxProjectStore.suggestedName(); showSaveProjectDialog = true }
+                                            }
+                                            SmallButton("PROJECTS") { savedProjects = VyroxProjectStore.list(context); showProjectsDialog = true }
+                                        }
                                     }
-                                    SmallButton("PROJECTS") { savedProjects = VyroxProjectStore.list(context); showProjectsDialog = true }
+                                    "QUEUE" -> {
+                                        NeonButton("＋  ADD IMAGES TO QUEUE") { multiImagePicker.launch("image/*") }
+                                        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                                            SmallButton("PREVIOUS") { if (queuedImages.isNotEmpty()) { queueIndex = (queueIndex - 1).coerceAtLeast(0); imageUri = queuedImages[queueIndex] } }
+                                            SmallButton("NEXT") { if (queuedImages.isNotEmpty()) { queueIndex = (queueIndex + 1).coerceAtMost(queuedImages.lastIndex); imageUri = queuedImages[queueIndex] } }
+                                            SmallButton("CLEAR QUEUE") { queuedImages = emptyList(); queueIndex = 0 }
+                                        }
+                                    }
+                                    "PROJECTS" -> {
+                                        NeonButton("＋  SAVE CURRENT PROJECT") {
+                                            if (imageUri == null) Toast.makeText(context, "Select an image in Drawing first", Toast.LENGTH_SHORT).show()
+                                            else { projectName = VyroxProjectStore.suggestedName(); showSaveProjectDialog = true }
+                                        }
+                                        NeonButton("MANAGE SAVED PROJECTS") { savedProjects = VyroxProjectStore.list(context); showProjectsDialog = true }
+                                        Text("${savedProjects.size} SAVED PROJECTS", color = Cyan, fontSize = 10.sp, fontWeight = FontWeight.Bold)
+                                    }
                                 }
-                                if (queuedImages.isNotEmpty()) {
+                                if (page == "QUEUE" && queuedImages.isNotEmpty()) {
                                     Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
                                         Text("QUEUE ${queueIndex + 1}/${queuedImages.size}", color = Neon, fontSize = 9.sp, fontWeight = FontWeight.Bold)
                                         Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
@@ -587,13 +606,15 @@ fun VyroxDashboard() {
                                         }
                                     }
                                 }
-                                if (imageUri != null || strokePlan != null) {
+                                if (page == "DRAWING" && (imageUri != null || strokePlan != null)) {
                                     Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End) {
                                         SmallButton("REMOVE IMAGE") { resetSession("READY · SELECT AN IMAGE") }
                                     }
                                 }
                                 if (processing) LinearProgressIndicator(Modifier.fillMaxWidth(), color = Cyan, trackColor = Muted.copy(alpha = .2f))
                             }
+                            }
+                            if (page == "DRAWING") {
                             PanelCard("DRAWING STYLE", "CHOOSE THE RESULT · VYROX HANDLES THE PREPARATION") {
                                 val modes = listOf("OUTLINE", "COLOR", "COLOR-QUANTIZATION", "SHADING", "BLACK & WHITE", "12-SHADE", "SKETCH", "COMIC", "PIXEL ART", "DITHER")
                                 modes.chunked(3).forEach { rowModes ->
@@ -657,6 +678,8 @@ fun VyroxDashboard() {
                                     }
                                 }
                             }
+                            }
+                            if (page == "TOOLS") {
                             PanelCard("IMAGE ADJUSTMENTS", "TUNE THE SOURCE BEFORE BUILDING THE DRAWING PLAN") {
                                 Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
                                     Text("DETAIL", color = Muted, fontSize = 10.sp, fontWeight = FontWeight.Bold)
@@ -704,6 +727,8 @@ fun VyroxDashboard() {
                                     }
                                 }
                             }
+                            }
+                            if (page == "DRAWING") {
                             PanelCard("DRAWING VIEW", "SEE YOUR DRAWING AS IT IS DRAWN") {
                                 VyroxLiveCenter(
                                     plan = strokePlan, completedStrokes = completedStrokes, drawingActive = drawingActive,
@@ -730,19 +755,8 @@ fun VyroxDashboard() {
                             PanelCard("EXECUTION SPEED", "ALTERNATING H/V LINES · ULTRA OVERDRIVE SPEED CONTROL") {
                                 SpeedExecutionControls()
                             }
-                            PanelCard("LIVE PERFORMANCE", "MEASURED BATCH THROUGHPUT · LAST 36 SECONDS") {
-                                val peak = (rateHistory.maxOrNull() ?: 0f).coerceAtLeast(1f)
-                                Row(Modifier.fillMaxWidth().height(64.dp), horizontalArrangement = Arrangement.spacedBy(3.dp), verticalAlignment = Alignment.Bottom) {
-                                    rateHistory.forEach { sample ->
-                                        Box(Modifier.weight(1f).height((sample / peak * 58f).coerceAtLeast(2f).dp)
-                                            .background(Neon.copy(alpha = 0.35f + 0.65f * (sample / peak).coerceIn(0f, 1f)),
-                                                RoundedCornerShape(topStart = 2.dp, topEnd = 2.dp)))
-                                    }
-                                }
-                                Text("CURRENT ${"%.2f".format(VyroxDrawingSession.actualBatchesPerSecond)} BATCH/SEC · PEAK ${"%.2f".format(rateHistory.maxOrNull() ?: 0f)}", color = Neon, fontSize = 10.sp)
-                                Text("STROKES ${VyroxDrawingSession.completed} · BATCHES ${VyroxDrawingSession.completedBatches} · FAILED ${VyroxDrawingSession.failedBatches}", color = Muted, fontSize = 9.sp)
-                                Text("LAST BATCH ${VyroxDrawingSession.lastBatchDurationMs} MS · REMAINING ${VyroxDrawingSession.estimatedRemainingSeconds} SEC", color = Muted, fontSize = 9.sp)
                             }
+                            if (page == "PERMISSIONS") {
                             PanelCard("DEVICE READINESS", "LOCAL CHECKS BEFORE DRAWING") {
                                 val am = context.getSystemService(android.content.Context.ACTIVITY_SERVICE) as ActivityManager
                                 val overlayAllowed = if (Build.VERSION.SDK_INT >= 23) Settings.canDrawOverlays(context) else true
@@ -754,6 +768,8 @@ fun VyroxDashboard() {
                                     context.startActivity(Intent(Settings.ACTION_MANAGE_OVERLAY_PERMISSION, Uri.parse("package:${context.packageName}")))
                                 }, modifier = Modifier.fillMaxWidth()) { Text("ENABLE FLOATING OVERLAY") }
                             }
+                            }
+                            if (page == "SETTINGS") {
                             PanelCard("QUICK CONTROLS", "FLOATING CONTROLLER · SMART FRAME · ACCESSIBILITY") {
                                 FloatingLauncherControls(Modifier.fillMaxWidth())
                                 SmartDrawingFrameControl(Modifier.fillMaxWidth())
@@ -761,6 +777,8 @@ fun VyroxDashboard() {
                                     context.startActivity(Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS))
                                 }
                             }
+                            }
+
                         }
                 }
             }
@@ -832,46 +850,32 @@ fun VyroxDashboard() {
 
 @Composable
 private fun SpeedExecutionControls() {
-    val context = LocalContext.current
     val level = VyroxDrawingSession.masterSpeedLevel
-    val targetRate = VyroxDrawingSession.batchesPerSecond
     val measuredRate = VyroxDrawingSession.actualBatchesPerSecond
-    val completedBatches = VyroxDrawingSession.completedBatches
-    val failedBatches = VyroxDrawingSession.failedBatches
-    val lastBatchDuration = VyroxDrawingSession.lastBatchDurationMs
-    val lastFailure = VyroxDrawingSession.lastSpeedFailure
-    Column(verticalArrangement = Arrangement.spacedBy(7.dp)) {
-        Text("BATCH TARGET · 0–1000 BATCHES/SEC", color = Neon, fontSize = 10.sp, fontWeight = FontWeight.Bold)
+    var sliderValue by remember { mutableFloatStateOf(12.5f) }
+    LaunchedEffect(Unit) {
+        if (level == 0) VyroxDrawingSession.updateMasterSpeed(13)
+        else sliderValue = level.toFloat()
+    }
+    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-            Text("MASTER SPEED / OVERDRIVE", color = Muted, fontSize = 9.sp, fontWeight = FontWeight.Bold)
-            Text("$targetRate BATCHES/SEC", color = Neon, fontSize = 10.sp, fontWeight = FontWeight.Bold)
+            Text("DRAWING SPEED", color = Muted, fontSize = 10.sp, fontWeight = FontWeight.Bold)
+            Text("${"%.1f".format(sliderValue)} / 15", color = Neon, fontSize = 15.sp, fontWeight = FontWeight.Bold)
         }
         Slider(
-            value = level.toFloat(),
-            onValueChange = { VyroxDrawingSession.updateMasterSpeed(it.toInt().coerceIn(0, 1000)) },
-            valueRange = 0f..1000f,
-            steps = 999
+            value = sliderValue,
+            onValueChange = {
+                sliderValue = it
+                VyroxDrawingSession.updateMasterSpeed(it.toInt().coerceIn(1, 15))
+            },
+            valueRange = 1f..15f,
+            steps = 13
         )
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-            Text("0 BATCH/SEC", color = Muted, fontSize = 8.sp)
-            Text("1000 BATCH/SEC", color = Neon, fontSize = 8.sp)
+            Text("1 · PRECISE", color = Muted, fontSize = 9.sp)
+            Text("15 · FAST", color = Muted, fontSize = 9.sp)
         }
-        Text("TARGET $targetRate BATCHES/SEC · ${VyroxDrawingSession.overdriveScaleLabel()}", color = Neon, fontSize = 10.sp, fontWeight = FontWeight.Bold)
-        Divider(color = Muted.copy(alpha = .25f))
-        Text("LIVE TEST DIAGNOSTICS", color = Muted, fontSize = 9.sp, fontWeight = FontWeight.Bold)
-        Text("MEASURED RATE: ${if (measuredRate > 0f) "%.1f".format(measuredRate) else "WAITING"} BATCHES/SEC", color = Neon, fontSize = 10.sp)
-        Text("CONFIRMED BATCHES: $completedBatches · FAILED/CANCELLED: $failedBatches", color = Muted, fontSize = 9.sp)
-        Text("LAST BATCH TIME: $lastBatchDuration MS · COMPLETED STROKES: ${VyroxDrawingSession.completed}", color = Muted, fontSize = 9.sp)
-        if (lastFailure.isNotBlank()) Text("LAST ENGINE ERROR: $lastFailure", color = Color(0xFFFFB45B), fontSize = 9.sp)
-        OutlinedButton(
-            onClick = {
-                val clipboard = context.getSystemService(android.content.Context.CLIPBOARD_SERVICE) as android.content.ClipboardManager
-                clipboard.setPrimaryClip(android.content.ClipData.newPlainText("VYROX speed test report", VyroxDrawingSession.speedTestReport()))
-                Toast.makeText(context, "Speed test report copied", Toast.LENGTH_SHORT).show()
-            },
-            modifier = Modifier.fillMaxWidth()
-        ) { Text("COPY SPEED TEST REPORT") }
-        Text("ANDROID COMPLETION GATES EVERY BATCH. APP-SIDE VISUAL STROKE SKIPS CANNOT BE CONFIRMED BY ACCESSIBILITY CALLBACKS ALONE.", color = Muted, fontSize = 8.sp)
+        Text("Measured rate: ${if (measuredRate > 0f) "%.2f".format(measuredRate) else "Waiting"} batches/sec", color = Cyan, fontSize = 11.sp)
     }
 }
 
