@@ -23,6 +23,7 @@ import android.widget.Toast
 import android.view.accessibility.AccessibilityEvent
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
@@ -56,15 +57,19 @@ object VyroxDrawingSession {
         private set
     var speedPercent by mutableIntStateOf(100)
         private set
-    var batchesPerSecond by mutableIntStateOf(10)
+    var batchesPerSecond by mutableIntStateOf(13)
         private set
-    var masterSpeedLevel by mutableIntStateOf(0)
+    var speedSetting by mutableFloatStateOf(12.5f)
+        private set
+    var masterSpeedLevel by mutableIntStateOf(821)
         private set
     var completedBatches by mutableIntStateOf(0)
         private set
     var failedBatches by mutableIntStateOf(0)
         private set
     var actualBatchesPerSecond by mutableStateOf(0f)
+        private set
+    var peakActualBatchesPerSecond by mutableStateOf(0f)
         private set
     var actualStrokesPerSecond by mutableStateOf(0f)
         private set
@@ -76,13 +81,12 @@ object VyroxDrawingSession {
         private set
     private var lastBatchStartAtMs = 0L
 
-    fun updateMasterSpeed(value: Int) {
-        masterSpeedLevel = value.coerceIn(0, 1000)
+    fun updateMasterSpeed(value: Float) {
+        speedSetting = value.coerceIn(1f, 15f)
+        batchesPerSecond = (speedSetting + 0.5f).toInt().coerceIn(1, 15)
+        masterSpeedLevel = (((speedSetting - 1f) / 14f) * 1000f).toInt().coerceIn(0, 1000)
         speedMode = "ULTRA"
         speedPercent = 100
-        // Slider selects a requested batch-start ceiling from 1 to 1000/sec.
-        // Android gesture completion still gates every next batch; this is not a guaranteed throughput.
-        batchesPerSecond = masterSpeedLevel.coerceAtLeast(1)
     }
 
     internal fun overdriveScale(): Float =
@@ -99,6 +103,7 @@ object VyroxDrawingSession {
             val interval = (startedAtMs - lastBatchStartAtMs).coerceAtLeast(1L)
             actualBatchesPerSecond = 1000f / interval.toFloat()
         }
+        peakActualBatchesPerSecond = maxOf(peakActualBatchesPerSecond, actualBatchesPerSecond)
         lastBatchStartAtMs = startedAtMs
     }
 
@@ -128,12 +133,12 @@ object VyroxDrawingSession {
     fun updateSpeedMode(value: String) {
         if (value in setOf("SAFE", "FAST", "TURBO", "ULTRA")) {
             speedMode = value
-            if (value != "ULTRA") updateMasterSpeed(0)
+            if (value != "ULTRA") updateMasterSpeed(1f)
         }
     }
 
     fun updateSpeedPercent(value: Int) { speedPercent = value.coerceIn(1, 100) }
-    fun updateBatchesPerSecond(value: Int) { batchesPerSecond = value.coerceIn(1, 1000) }
+    fun updateBatchesPerSecond(value: Int) { updateMasterSpeed(value.toFloat()) }
 
     /**
      * Execution-only timing: preserves the existing plan, coordinates, stroke order
@@ -156,8 +161,8 @@ object VyroxDrawingSession {
 
     /** Back off the master slider after an Android cancellation/rejection. */
     internal fun applyQualityFallback(): String {
-        updateMasterSpeed((masterSpeedLevel - 10).coerceAtLeast(0))
-        return "AUTO FALLBACK · ULTRA 100% · MASTER $masterSpeedLevel · $batchesPerSecond BATCHES/SEC"
+        updateMasterSpeed((speedSetting - 0.5f).coerceAtLeast(1f))
+        return "AUTO FALLBACK · ULTRA · SPEED ${"%.1f".format(speedSetting)}"
     }
 
     // Keep older UI/service entry points source-compatible.
@@ -563,12 +568,16 @@ class VyroxAccessibilityService : AccessibilityService() {
                     window.isFocused
             }?.root?.packageName?.toString()
         }.getOrNull()
-        // Event package names are not reliable focus evidence (overlays emit them).
-        val candidate = focusedApp ?: return
-        if (candidate.isBlank() || candidate == packageName ||
-            candidate.startsWith("com.android.systemui") ||
-            candidate.startsWith("com.android.") ||
-            candidate.startsWith("com.google.android.")) return
+        // Prefer the genuinely focused application window, but fall back to the
+        // non-system package from the accessibility event when OEM window APIs
+        // temporarily return no focused root. Our own app/overlay events are filtered.
+        val candidate = focusedApp?.takeIf {
+            it.isNotBlank() && it != packageName &&
+                !it.startsWith("com.android.") && !it.startsWith("com.google.android.")
+        } ?: fallbackPackage?.takeIf {
+            it.isNotBlank() && it != packageName &&
+                !it.startsWith("com.android.") && !it.startsWith("com.google.android.")
+        } ?: return
 
         val target = targetPackage
         if (target == null || !VyroxDrawingSession.running || candidate == target) {

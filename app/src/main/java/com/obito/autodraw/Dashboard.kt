@@ -35,6 +35,8 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.unit.Density
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -226,20 +228,28 @@ private fun exportPreviewToGallery(context: android.content.Context, bitmap: Bit
 @Composable
 fun VyroxDashboard() {
     val context = LocalContext.current
+    val uiPrefs = remember(context) { context.getSharedPreferences("vyrox_ui_settings", android.content.Context.MODE_PRIVATE) }
+    var appUiScale by remember(context) { mutableFloatStateOf(uiPrefs.getFloat("app_ui_scale", 1f).coerceIn(0.85f, 1.2f)) }
+    val baseDensity = LocalDensity.current
+    CompositionLocalProvider(LocalDensity provides Density(baseDensity.density * appUiScale, baseDensity.fontScale)) {
     val adjustmentPrefs = remember(context) {
         context.getSharedPreferences("vyrox_image_adjustments", android.content.Context.MODE_PRIVATE)
     }
+    val floatingPrefs = remember(context) {
+        context.getSharedPreferences("vyrox_floating_position", android.content.Context.MODE_PRIVATE)
+    }
+    var floatingScale by remember(context) { mutableFloatStateOf(floatingPrefs.getFloat("scale", 1f)) }
     var imageUri by remember { mutableStateOf<Uri?>(null) }
     var queuedImages by remember { mutableStateOf<List<Uri>>(emptyList()) }
     var queueIndex by remember { mutableIntStateOf(0) }
     var cropInsetPercent by remember { mutableIntStateOf(adjustmentPrefs.getInt("crop_inset", 0)) }
     var invertImage by remember { mutableStateOf(adjustmentPrefs.getBoolean("invert", false)) }
     var sharpenAmount by remember { mutableFloatStateOf(adjustmentPrefs.getFloat("sharpen", 0f)) }
+    var clearBackground by remember { mutableStateOf(adjustmentPrefs.getBoolean("clear_background", true)) }
     var showSaveProjectDialog by remember { mutableStateOf(false) }
     var showProjectsDialog by remember { mutableStateOf(false) }
     var projectName by remember { mutableStateOf(VyroxProjectStore.suggestedName()) }
     var savedProjects by remember { mutableStateOf(VyroxProjectStore.list(context)) }
-    var rateHistory by remember { mutableStateOf(listOf<Float>()) }
     var mode by remember { mutableStateOf("OUTLINE") }
     var subMode by remember { mutableStateOf(defaultSubMode("OUTLINE")) }
     var performanceProfile by remember { mutableStateOf("BALANCED") }
@@ -316,7 +326,7 @@ fun VyroxDashboard() {
         if (uris.isNotEmpty()) { queuedImages = uris; queueIndex = 0; imageUri = uris.first(); addEvent("Image queue loaded · ${uris.size} images") }
     }
 
-    LaunchedEffect(detailLevel, brightness, contrast, rotationDegrees, flipHorizontal, flipVertical, cropInsetPercent, invertImage, sharpenAmount) {
+    LaunchedEffect(detailLevel, brightness, contrast, rotationDegrees, flipHorizontal, flipVertical, cropInsetPercent, invertImage, sharpenAmount, clearBackground) {
         adjustmentPrefs.edit()
             .putFloat("detail", detailLevel)
             .putFloat("brightness", brightness)
@@ -327,13 +337,13 @@ fun VyroxDashboard() {
             .putInt("crop_inset", cropInsetPercent)
             .putBoolean("invert", invertImage)
             .putFloat("sharpen", sharpenAmount)
+            .putBoolean("clear_background", clearBackground)
             .apply()
     }
 
     LaunchedEffect(Unit) {
         while (true) {
             accessibilityEnabled = isVyroxAccessibilityEnabled(context)
-            rateHistory = (rateHistory + VyroxDrawingSession.actualBatchesPerSecond.coerceAtLeast(0f)).takeLast(36)
             delay(1000)
         }
     }
@@ -434,7 +444,7 @@ fun VyroxDashboard() {
                                 processed = ImageProcessor.process(
                                     workingBitmap, mode, detailLevel.coerceIn(0f, 100f), subMode,
                                     brightness.toInt().coerceIn(-100, 100), contrast.coerceIn(0.5f, 2f),
-                                    invertImage, sharpenAmount
+                                    invertImage, sharpenAmount, clearBackground
                                 )
                                 processingContext.ensureActive()
                             } catch (memory: OutOfMemoryError) {
@@ -683,8 +693,9 @@ fun VyroxDashboard() {
                                     Text("%.1f".format(sharpenAmount), color = Neon, fontSize = 10.sp, fontWeight = FontWeight.Bold)
                                 }
                                 Slider(value = sharpenAmount, onValueChange = { sharpenAmount = it }, valueRange = 0f..2f)
-                                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End) {
+                                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
                                     SmallButton(if (invertImage) "INVERT ON" else "INVERT OFF") { invertImage = !invertImage }
+                                    SmallButton(if (clearBackground) "BACKGROUND CLEAR ON" else "BACKGROUND CLEAR OFF") { clearBackground = !clearBackground }
                                 }
                                 Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
                                     Text("CENTER CROP INSET", color = Muted, fontSize = 10.sp, fontWeight = FontWeight.Bold)
@@ -695,7 +706,7 @@ fun VyroxDashboard() {
                                     SmallButton("RESET ADJUSTMENTS") {
                                         detailLevel = 70f; brightness = 0f; contrast = 1f
                                         rotationDegrees = 0; flipHorizontal = false; flipVertical = false
-                                        cropInsetPercent = 0; invertImage = false; sharpenAmount = 0f
+                                        cropInsetPercent = 0; invertImage = false; sharpenAmount = 0f; clearBackground = true
                                     }
                                     SmallButton("EXPORT PREVIEW") {
                                         val bitmap = processedPreview
@@ -727,39 +738,55 @@ fun VyroxDashboard() {
                                     }
                                 )
                             }
-                            PanelCard("EXECUTION SPEED", "ALTERNATING H/V LINES · ULTRA OVERDRIVE SPEED CONTROL") {
+                            PanelCard("EXECUTION SPEED", "") {
                                 SpeedExecutionControls()
                             }
-                            PanelCard("LIVE PERFORMANCE", "MEASURED BATCH THROUGHPUT · LAST 36 SECONDS") {
-                                val peak = (rateHistory.maxOrNull() ?: 0f).coerceAtLeast(1f)
-                                Row(Modifier.fillMaxWidth().height(64.dp), horizontalArrangement = Arrangement.spacedBy(3.dp), verticalAlignment = Alignment.Bottom) {
-                                    rateHistory.forEach { sample ->
-                                        Box(Modifier.weight(1f).height((sample / peak * 58f).coerceAtLeast(2f).dp)
-                                            .background(Neon.copy(alpha = 0.35f + 0.65f * (sample / peak).coerceIn(0f, 1f)),
-                                                RoundedCornerShape(topStart = 2.dp, topEnd = 2.dp)))
-                                    }
-                                }
-                                Text("CURRENT ${"%.2f".format(VyroxDrawingSession.actualBatchesPerSecond)} BATCH/SEC · PEAK ${"%.2f".format(rateHistory.maxOrNull() ?: 0f)}", color = Neon, fontSize = 10.sp)
-                                Text("STROKES ${VyroxDrawingSession.completed} · BATCHES ${VyroxDrawingSession.completedBatches} · FAILED ${VyroxDrawingSession.failedBatches}", color = Muted, fontSize = 9.sp)
-                                Text("LAST BATCH ${VyroxDrawingSession.lastBatchDurationMs} MS · REMAINING ${VyroxDrawingSession.estimatedRemainingSeconds} SEC", color = Muted, fontSize = 9.sp)
-                            }
-                            PanelCard("DEVICE READINESS", "LOCAL CHECKS BEFORE DRAWING") {
+                            PanelCard("SETTINGS", "") {
+                                Text("APP BUTTON / UI SIZE", color = Muted, fontSize = 10.sp, fontWeight = FontWeight.Bold)
+                                Text("${(appUiScale * 100).toInt()}%", color = Neon, fontSize = 11.sp)
+                                Slider(
+                                    value = appUiScale,
+                                    onValueChange = {
+                                        appUiScale = it
+                                        uiPrefs.edit().putFloat("app_ui_scale", it).apply()
+                                    },
+                                    valueRange = 0.85f..1.2f,
+                                    steps = 6
+                                )
+                                Text("FLOATING CONTROL SIZE", color = Muted, fontSize = 10.sp, fontWeight = FontWeight.Bold)
+                                Text("${(floatingScale * 100).toInt()}%", color = Neon, fontSize = 11.sp)
+                                Slider(
+                                    value = floatingScale,
+                                    onValueChange = {
+                                        floatingScale = it
+                                        floatingPrefs.edit().putFloat("scale", it).apply()
+                                        if (floatingPrefs.getBoolean("enabled", false)) {
+                                            context.startService(
+                                                Intent(context, com.obito.autodraw.overlay.VyroxFloatingService::class.java)
+                                                    .setAction(com.obito.autodraw.overlay.VyroxFloatingService.ACTION_REFRESH_SIZE)
+                                            )
+                                        }
+                                    },
+                                    valueRange = 0.75f..1.5f,
+                                    steps = 14
+                                )
+                                OutlinedButton(
+                                    onClick = {
+                                        runCatching {
+                                            context.startActivity(Intent(Settings.ACTION_IGNORE_BATTERY_OPTIMIZATION_SETTINGS))
+                                        }
+                                    },
+                                    modifier = Modifier.fillMaxWidth()
+                                ) { Text("BACKGROUND / BATTERY SETTINGS") }
+                                HorizontalDivider(color = Muted.copy(alpha = .25f))
                                 val am = context.getSystemService(android.content.Context.ACTIVITY_SERVICE) as ActivityManager
                                 val overlayAllowed = if (Build.VERSION.SDK_INT >= 23) Settings.canDrawOverlays(context) else true
                                 Text("ANDROID ${Build.VERSION.RELEASE} · API ${Build.VERSION.SDK_INT}", color = Color.White, fontSize = 10.sp)
-                                Text("MEMORY CLASS ${am.memoryClass} MB · LOW RAM ${am.isLowRamDevice}", color = Muted, fontSize = 9.sp)
-                                Text("ACCESSIBILITY · ${if (accessibilityEnabled) "ENABLED" else "NOT ENABLED"}", color = if (accessibilityEnabled) Neon else Color(0xFFFFB45B), fontSize = 10.sp)
-                                Text("FLOATING OVERLAY · ${if (overlayAllowed) "ALLOWED" else "NOT ALLOWED"}", color = if (overlayAllowed) Neon else Color(0xFFFFB45B), fontSize = 10.sp)
-                                if (!overlayAllowed) OutlinedButton(onClick = {
-                                    context.startActivity(Intent(Settings.ACTION_MANAGE_OVERLAY_PERMISSION, Uri.parse("package:${context.packageName}")))
-                                }, modifier = Modifier.fillMaxWidth()) { Text("ENABLE FLOATING OVERLAY") }
-                            }
-                            PanelCard("QUICK CONTROLS", "FLOATING CONTROLLER · SMART FRAME · ACCESSIBILITY") {
+                                Text("MEMORY ${am.memoryClass} MB · LOW RAM ${am.isLowRamDevice}", color = Muted, fontSize = 9.sp)
+                                Text("ACCESSIBILITY · ${if (accessibilityEnabled) "ON" else "OFF"}", color = if (accessibilityEnabled) Neon else Color(0xFFFFB45B), fontSize = 10.sp)
+                                Text("OVERLAY · ${if (overlayAllowed) "ON" else "OFF"}", color = if (overlayAllowed) Neon else Color(0xFFFFB45B), fontSize = 10.sp)
                                 FloatingLauncherControls(Modifier.fillMaxWidth())
                                 SmartDrawingFrameControl(Modifier.fillMaxWidth())
-                                if (!accessibilityEnabled) NeonButton("ENABLE DRAWING ACCESSIBILITY") {
-                                    context.startActivity(Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS))
-                                }
                             }
                         }
                 }
@@ -774,7 +801,7 @@ fun VyroxDashboard() {
                             val source = imageUri
                             if (source != null) {
                                 val result = runCatching { VyroxProjectStore.save(context, source, projectName, mode, subMode,
-                                    detailLevel, brightness.toInt(), contrast, rotationDegrees, flipHorizontal, flipVertical, cropInsetPercent, invertImage, sharpenAmount) }
+                                    detailLevel, brightness.toInt(), contrast, rotationDegrees, flipHorizontal, flipVertical, cropInsetPercent, invertImage, sharpenAmount, clearBackground) }
                                 if (result.isSuccess) {
                                     savedProjects = VyroxProjectStore.list(context)
                                     Toast.makeText(context, "Project saved on this device", Toast.LENGTH_SHORT).show()
@@ -804,7 +831,7 @@ fun VyroxDashboard() {
                                         detailLevel = project.detail; brightness = project.brightness.toFloat()
                                         contrast = project.contrast; rotationDegrees = project.rotation
                                         flipHorizontal = project.flipHorizontal; flipVertical = project.flipVertical
-                                        cropInsetPercent = project.cropInsetPercent; invertImage = project.invert; sharpenAmount = project.sharpen
+                                        cropInsetPercent = project.cropInsetPercent; invertImage = project.invert; sharpenAmount = project.sharpen; clearBackground = project.backgroundClear
                                         queuedImages = emptyList(); queueIndex = 0
                                         showProjectsDialog = false
                                     }) { Text("OPEN") }
@@ -828,50 +855,34 @@ fun VyroxDashboard() {
             )
         }
     }
+    }
 }
 
 @Composable
 private fun SpeedExecutionControls() {
-    val context = LocalContext.current
-    val level = VyroxDrawingSession.masterSpeedLevel
-    val targetRate = VyroxDrawingSession.batchesPerSecond
-    val measuredRate = VyroxDrawingSession.actualBatchesPerSecond
-    val completedBatches = VyroxDrawingSession.completedBatches
-    val failedBatches = VyroxDrawingSession.failedBatches
-    val lastBatchDuration = VyroxDrawingSession.lastBatchDurationMs
-    val lastFailure = VyroxDrawingSession.lastSpeedFailure
+    val speed = VyroxDrawingSession.speedSetting
+    val maxMeasured = VyroxDrawingSession.peakActualBatchesPerSecond
     Column(verticalArrangement = Arrangement.spacedBy(7.dp)) {
-        Text("BATCH TARGET · 0–1000 BATCHES/SEC", color = Neon, fontSize = 10.sp, fontWeight = FontWeight.Bold)
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-            Text("MASTER SPEED / OVERDRIVE", color = Muted, fontSize = 9.sp, fontWeight = FontWeight.Bold)
-            Text("$targetRate BATCHES/SEC", color = Neon, fontSize = 10.sp, fontWeight = FontWeight.Bold)
+            Text("SPEED", color = Muted, fontSize = 10.sp, fontWeight = FontWeight.Bold)
+            Text("%.1f".format(speed), color = Neon, fontSize = 13.sp, fontWeight = FontWeight.Bold)
         }
         Slider(
-            value = level.toFloat(),
-            onValueChange = { VyroxDrawingSession.updateMasterSpeed(it.toInt().coerceIn(0, 1000)) },
-            valueRange = 0f..1000f,
-            steps = 999
+            value = speed,
+            onValueChange = { VyroxDrawingSession.updateMasterSpeed(it) },
+            valueRange = 1f..15f,
+            steps = 27
         )
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-            Text("0 BATCH/SEC", color = Muted, fontSize = 8.sp)
-            Text("1000 BATCH/SEC", color = Neon, fontSize = 8.sp)
+            Text("1", color = Muted, fontSize = 9.sp)
+            Text("15", color = Neon, fontSize = 9.sp)
         }
-        Text("TARGET $targetRate BATCHES/SEC · ${VyroxDrawingSession.overdriveScaleLabel()}", color = Neon, fontSize = 10.sp, fontWeight = FontWeight.Bold)
-        Divider(color = Muted.copy(alpha = .25f))
-        Text("LIVE TEST DIAGNOSTICS", color = Muted, fontSize = 9.sp, fontWeight = FontWeight.Bold)
-        Text("MEASURED RATE: ${if (measuredRate > 0f) "%.1f".format(measuredRate) else "WAITING"} BATCHES/SEC", color = Neon, fontSize = 10.sp)
-        Text("CONFIRMED BATCHES: $completedBatches · FAILED/CANCELLED: $failedBatches", color = Muted, fontSize = 9.sp)
-        Text("LAST BATCH TIME: $lastBatchDuration MS · COMPLETED STROKES: ${VyroxDrawingSession.completed}", color = Muted, fontSize = 9.sp)
-        if (lastFailure.isNotBlank()) Text("LAST ENGINE ERROR: $lastFailure", color = Color(0xFFFFB45B), fontSize = 9.sp)
-        OutlinedButton(
-            onClick = {
-                val clipboard = context.getSystemService(android.content.Context.CLIPBOARD_SERVICE) as android.content.ClipboardManager
-                clipboard.setPrimaryClip(android.content.ClipData.newPlainText("VYROX speed test report", VyroxDrawingSession.speedTestReport()))
-                Toast.makeText(context, "Speed test report copied", Toast.LENGTH_SHORT).show()
-            },
-            modifier = Modifier.fillMaxWidth()
-        ) { Text("COPY SPEED TEST REPORT") }
-        Text("ANDROID COMPLETION GATES EVERY BATCH. APP-SIDE VISUAL STROKE SKIPS CANNOT BE CONFIRMED BY ACCESSIBILITY CALLBACKS ALONE.", color = Muted, fontSize = 8.sp)
+        Text(
+            "MAX MEASURED: ${if (maxMeasured > 0f) "%.2f".format(maxMeasured) else "--"} /SEC",
+            color = Neon,
+            fontSize = 11.sp,
+            fontWeight = FontWeight.Bold
+        )
     }
 }
 

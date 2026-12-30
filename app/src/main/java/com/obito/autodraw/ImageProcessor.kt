@@ -82,7 +82,7 @@ object ImageProcessor {
             setPixels(output, 0, width, 0, 0, width, height)
         }
     }
-    suspend fun process(source: Bitmap, mode: String, detail: Float, subMode: String = "FULL", brightness: Int = 0, contrast: Float = 1f, invert: Boolean = false, sharpen: Float = 0f): Bitmap {
+    suspend fun process(source: Bitmap, mode: String, detail: Float, subMode: String = "FULL", brightness: Int = 0, contrast: Float = 1f, invert: Boolean = false, sharpen: Float = 0f, clearBackground: Boolean = true): Bitmap {
         // Apply the same memory budget and cancellation contract to every mode,
         // including COLOR. Previously COLOR returned before reaching this guard.
         val width = source.width
@@ -153,7 +153,7 @@ object ImageProcessor {
             working = sharpenGray(working, width, height, sharpen.coerceIn(0f, 2f))
         }
         // Remove only a near-uniform light background connected to the image border.
-        if (mode in listOf("OUTLINE", "SKETCH", "COMIC")) {
+        if (clearBackground && mode !in setOf("COLOR", "COLOR-QUANTIZATION")) {
             working = removeUniformLightBackground(working, width, height)
         }
         if (mode in listOf("OUTLINE", "BLACK & WHITE", "SKETCH", "COMIC")) {

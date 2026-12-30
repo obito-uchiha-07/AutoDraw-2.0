@@ -3,12 +3,15 @@ package com.obito.autodraw.overlay
 import android.app.Notification
 import android.app.NotificationChannel
 import android.app.NotificationManager
+import android.app.PendingIntent
 import android.app.Service
 import android.content.Intent
 import android.graphics.Color
 import android.graphics.PixelFormat
 import android.graphics.drawable.GradientDrawable
 import android.os.Build
+import android.os.Handler
+import android.os.Looper
 import android.os.IBinder
 import android.provider.Settings
 import android.util.Log
@@ -32,6 +35,14 @@ class VyroxFloatingService : Service() {
     private val cyan = Color.rgb(0, 217, 255)
     private var pauseButton: TextView? = null
     private var controllerTouchThrough = false
+    private val touchSyncHandler = Handler(Looper.getMainLooper())
+    private val touchSyncRunnable = object : Runnable {
+        override fun run() {
+            if (root != null) syncControllerTouchThrough()
+            touchSyncHandler.postDelayed(this, 8L)
+        }
+    }
+    private var shutdownWithoutPausing = false
     private val prefs by lazy { getSharedPreferences(PREFS, MODE_PRIVATE) }
 
     override fun onCreate() {
@@ -46,6 +57,7 @@ class VyroxFloatingService : Service() {
             startAsForeground()
             wm = getSystemService(WINDOW_SERVICE) as WindowManager
             showBubble()
+            touchSyncHandler.post(touchSyncRunnable)
             getSharedPreferences(PREFS, MODE_PRIVATE).edit().putBoolean("enabled", true).apply()
         } catch (error: Exception) {
             Log.e("VYROX", "Floating controller startup failed", error)
@@ -66,16 +78,26 @@ class VyroxFloatingService : Service() {
         if (Build.VERSION.SDK_INT >= 26) nm.createNotificationChannel(
             NotificationChannel(channelId, "VYROX Floating Control", NotificationManager.IMPORTANCE_LOW)
         )
-        val notification = if (Build.VERSION.SDK_INT >= 26) {
-            Notification.Builder(this, channelId).setContentTitle("OBITO drawing controls")
-                .setContentText("Single START / PAUSE controller active")
-                .setSmallIcon(android.R.drawable.ic_menu_view).setOngoing(true).build()
-        } else {
-            @Suppress("DEPRECATION")
-            Notification.Builder(this).setContentTitle("OBITO drawing controls")
-                .setContentText("START and PAUSE controller active")
-                .setSmallIcon(android.R.drawable.ic_menu_view).setOngoing(true).build()
-        }
+        val floatingOffIntent = PendingIntent.getService(
+            this, 42, Intent(this, VyroxFloatingService::class.java).setAction(ACTION_DISABLE_FLOATING),
+            PendingIntent.FLAG_UPDATE_CURRENT or if (Build.VERSION.SDK_INT >= 23) PendingIntent.FLAG_IMMUTABLE else 0
+        )
+        val closeAppIntent = PendingIntent.getActivity(
+            this, 43,
+            Intent(this, com.obito.autodraw.MainActivity::class.java).setAction(ACTION_CLOSE_APP)
+                .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TASK),
+            PendingIntent.FLAG_UPDATE_CURRENT or if (Build.VERSION.SDK_INT >= 23) PendingIntent.FLAG_IMMUTABLE else 0
+        )
+        @Suppress("DEPRECATION")
+        val builder = if (Build.VERSION.SDK_INT >= 26) Notification.Builder(this, channelId)
+            else Notification.Builder(this)
+        val notification = builder.setContentTitle("VYROX drawing controls")
+            .setContentText("Floating controller is active")
+            .setSmallIcon(android.R.drawable.ic_menu_view)
+            .setOngoing(true)
+            .addAction(android.R.drawable.ic_menu_close_clear_cancel, "Floating OFF", floatingOffIntent)
+            .addAction(android.R.drawable.ic_lock_power_off, "Close app", closeAppIntent)
+            .build()
         if (Build.VERSION.SDK_INT >= 34) startForeground(41, notification, android.content.pm.ServiceInfo.FOREGROUND_SERVICE_TYPE_SPECIAL_USE)
         else startForeground(41, notification)
     }
@@ -107,8 +129,11 @@ class VyroxFloatingService : Service() {
      * touch-through while automated drawing is actively dispatching.
      */
     private fun syncControllerTouchThrough(force: Boolean? = null) {
-        val shouldPassTouches = force ?: (VyroxDrawingSession.running &&
-            !VyroxDrawingSession.paused && !VyroxDrawingSession.awaitingColor)
+        // Keep the controller touchable between Android gesture dispatches so
+        // PAUSE remains available. Pass touches through only during the active
+        // gesture itself, when injected drawing coordinates must reach the canvas.
+        val shouldPassTouches = force ?: (VyroxDrawingSession.inFlight &&
+            VyroxDrawingSession.running && !VyroxDrawingSession.paused && !VyroxDrawingSession.awaitingColor)
         if (controllerTouchThrough == shouldPassTouches) return
         val lp = params ?: return
         lp.flags = if (shouldPassTouches) {
@@ -251,6 +276,18 @@ class VyroxFloatingService : Service() {
         val title = label("VYROX  ·  OBITO", 10f)
         title.typeface = android.graphics.Typeface.DEFAULT_BOLD
         header.addView(title, LinearLayout.LayoutParams(0, dp(30), 1f))
+        val shrink = label("−", 16f)
+        shrink.setOnClickListener {
+            prefs.edit().putFloat("scale", (prefs.getFloat("scale", 1f) - 0.1f).coerceAtLeast(0.75f)).apply()
+            showExpanded()
+        }
+        header.addView(shrink, LinearLayout.LayoutParams(dp(30), dp(32)))
+        val grow = label("+", 16f)
+        grow.setOnClickListener {
+            prefs.edit().putFloat("scale", (prefs.getFloat("scale", 1f) + 0.1f).coerceAtMost(1.5f)).apply()
+            showExpanded()
+        }
+        header.addView(grow, LinearLayout.LayoutParams(dp(30), dp(32)))
         val collapse = label("—", 18f)
         collapse.setOnClickListener { showBubble() }
         header.addView(collapse, LinearLayout.LayoutParams(dp(38), dp(32)))
@@ -543,7 +580,8 @@ class VyroxFloatingService : Service() {
         controllerTouchThrough = false
     }
 
-    private fun dp(value: Int) = (value * resources.displayMetrics.density).toInt()
+    private fun dp(value: Int) = (value * resources.displayMetrics.density *
+        prefs.getFloat("scale", 1f).coerceIn(0.75f, 1.5f)).toInt()
 
 
 
@@ -562,17 +600,57 @@ class VyroxFloatingService : Service() {
     }
 
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
+        when (intent?.action) {
+            ACTION_REFRESH_SIZE -> {
+                val wasExpanded = expanded
+                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.M && !Settings.canDrawOverlays(this)) {
+                    stopSelf(startId)
+                } else if (wasExpanded) showExpanded() else showBubble()
+                return START_NOT_STICKY
+            }
+            ACTION_STOP, ACTION_DISABLE_FLOATING -> {
+                shutdownWithoutPausing = true
+                VyroxDrawingSession.persistProgress(this)
+                stopSelf(startId)
+                return START_NOT_STICKY
+            }
+            ACTION_CLOSE_APP -> {
+                VyroxDrawingSession.pause()
+                VyroxDrawingSession.persistProgress(this)
+                stopSelf(startId)
+                // This is an explicit user action from the persistent notification.
+                // Android still controls process lifetime and may restart other components.
+                android.os.Handler(mainLooper).postDelayed({
+                    android.os.Process.killProcess(android.os.Process.myPid())
+                }, 250L)
+                return START_NOT_STICKY
+            }
+        }
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.M && !Settings.canDrawOverlays(this)) {
             getSharedPreferences(PREFS, MODE_PRIVATE).edit().putBoolean("enabled", false).apply()
             stopSelf(startId)
             return START_NOT_STICKY
         }
-        return START_NOT_STICKY
+        return START_STICKY
+    }
+
+    override fun onTaskRemoved(rootIntent: Intent?) {
+        // When the app is swiped from Recents, turn the floating UI off but
+        // keep the saved drawing checkpoint and project files intact.
+        VyroxDrawingSession.pause()
+        VyroxDrawingSession.persistProgress(this)
+        stopSelf()
+        super.onTaskRemoved(rootIntent)
     }
 
     override fun onDestroy() {
-        // Preserve the drawing checkpoint when the overlay service is closed.
-        VyroxDrawingSession.pause()
+        // Floating OFF only removes the controller. Other shutdown paths pause
+        // and checkpoint the drawing before releasing the foreground service.
+        if (!shutdownWithoutPausing) {
+            VyroxDrawingSession.pause()
+            VyroxDrawingSession.persistProgress(this)
+        }
+        touchSyncHandler.removeCallbacks(touchSyncRunnable)
         getSharedPreferences(PREFS, MODE_PRIVATE).edit().putBoolean("enabled", false).apply()
         runCatching {
             startService(Intent(this, VyroxReferenceOverlayService::class.java)
@@ -586,6 +664,9 @@ class VyroxFloatingService : Service() {
 
     companion object {
         const val ACTION_STOP = "com.obito.autodraw.STOP_FLOAT"
+        const val ACTION_DISABLE_FLOATING = "com.obito.autodraw.DISABLE_FLOATING"
+        const val ACTION_CLOSE_APP = "com.obito.autodraw.CLOSE_APP"
+        const val ACTION_REFRESH_SIZE = "com.obito.autodraw.REFRESH_FLOATING_SIZE"
         private const val PREFS = "vyrox_floating_position"
     }
 }
