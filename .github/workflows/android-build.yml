@@ -127,39 +127,17 @@ jobs:
             "$APKSIGNER" verify --verbose "$APK"
           fi
           sha256sum "$APK" > dist/SHA256SUMS.txt
-          ZIP="dist/VYROX-DRAW-${BUILD_TYPE}.zip"
-          python3 - "$APK" "$ZIP" <<'PY'
-          import sys, zipfile
-          apk, archive = sys.argv[1], sys.argv[2]
-          with zipfile.ZipFile(archive, "w", compression=zipfile.ZIP_DEFLATED, compresslevel=9) as z:
-              z.write(apk, "VYROX-DRAW.apk")
-              z.write("dist/SHA256SUMS.txt", "SHA256SUMS.txt")
-          with zipfile.ZipFile(archive, "r") as z:
-              bad = z.testzip()
-              if bad:
-                  raise SystemExit(f"CRC verification failed: {bad}")
-              if set(z.namelist()) != {"VYROX-DRAW.apk", "SHA256SUMS.txt"}:
-                  raise SystemExit("Unexpected ZIP contents")
-          with zipfile.ZipFile(apk, "r") as z:
-              bad = z.testzip()
-              if bad:
-                  raise SystemExit(f"APK archive CRC verification failed: {bad}")
-          print("APK and ZIP CRC verification passed")
-          PY
-          unzip -tq "$ZIP"
-          sha256sum "$ZIP" > dist/VYROX-DRAW-${BUILD_TYPE}.zip.sha256
-          ls -lh "$APK" "$ZIP"
+          echo "APK archive integrity verified above; GitHub will package the artifact normally."
+          ls -lh "$APK"
 
-      - name: Upload APK and compressed ZIP artifacts
+      - name: Upload APK artifact
         uses: actions/upload-artifact@v4
         with:
           name: VYROX-DRAW-${{ env.BUILD_TYPE }}-${{ github.run_number }}
           path: |
             dist/*.apk
-            dist/*.zip
             dist/SHA256SUMS.txt
           if-no-files-found: error
-          compression-level: 0
           retention-days: 90
 
       - name: Prepare stable update asset name
