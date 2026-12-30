@@ -133,12 +133,12 @@ object VyroxDrawingSession {
     fun updateSpeedMode(value: String) {
         if (value in setOf("SAFE", "FAST", "TURBO", "ULTRA")) {
             speedMode = value
-            if (value != "ULTRA") updateMasterSpeed(0)
+            if (value != "ULTRA") updateMasterSpeed(1f)
         }
     }
 
     fun updateSpeedPercent(value: Int) { speedPercent = value.coerceIn(1, 100) }
-    fun updateBatchesPerSecond(value: Int) { batchesPerSecond = value.coerceIn(1, 1000) }
+    fun updateBatchesPerSecond(value: Int) { updateMasterSpeed(value.toFloat()) }
 
     /**
      * Execution-only timing: preserves the existing plan, coordinates, stroke order
@@ -161,8 +161,8 @@ object VyroxDrawingSession {
 
     /** Back off the master slider after an Android cancellation/rejection. */
     internal fun applyQualityFallback(): String {
-        updateMasterSpeed((masterSpeedLevel - 10).coerceAtLeast(0))
-        return "AUTO FALLBACK · ULTRA 100% · MASTER $masterSpeedLevel · $batchesPerSecond BATCHES/SEC"
+        updateMasterSpeed((speedSetting - 0.5f).coerceAtLeast(1f))
+        return "AUTO FALLBACK · ULTRA · SPEED ${"%.1f".format(speedSetting)}"
     }
 
     // Keep older UI/service entry points source-compatible.
