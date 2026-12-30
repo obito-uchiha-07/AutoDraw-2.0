@@ -134,7 +134,6 @@ private fun VyroxAppShellContent(theme: String, onThemeChange: (String) -> Unit)
                                 .edit().putBoolean("enabled", false).apply()
                             context.stopService(Intent(context, VyroxFloatingService::class.java))
                             context.stopService(Intent(context, SmartDrawingFrameService::class.java))
-                            context.stopService(Intent(context, VyroxReferenceOverlayService::class.java))
                             (context as? android.app.Activity)?.finishAndRemoveTask()
                         }
                         .padding(horizontal = 22.dp, vertical = 14.dp),
