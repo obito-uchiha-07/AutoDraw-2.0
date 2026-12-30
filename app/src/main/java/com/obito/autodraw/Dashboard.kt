@@ -269,6 +269,8 @@ fun VyroxDashboard() {
         context.startService(Intent(context, VyroxReferenceOverlayService::class.java).setAction(VyroxReferenceOverlayService.ACTION_HIDE))
         VyroxDrawingSession.referenceBitmap = null
         imageUri = null
+        queuedImages = emptyList()
+        queueIndex = 0
         processedPreview = null
         strokePlan = null
         VyroxDrawingSession.setPlan(null, mode)
@@ -290,6 +292,8 @@ fun VyroxDashboard() {
             context.startService(Intent(context, VyroxReferenceOverlayService::class.java).setAction(VyroxReferenceOverlayService.ACTION_HIDE))
             VyroxDrawingSession.referenceBitmap = null
             imageUri = uri
+            queuedImages = emptyList()
+            queueIndex = 0
             processedPreview = null
             strokePlan = null
             VyroxDrawingSession.setPlan(null, mode)
