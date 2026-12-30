@@ -78,7 +78,7 @@ fun AppUpdaterCard() {
                                     }
                                 }
                                 VyroxUpdate(
-                                    versionCode = json.optInt("name", json.optString("tag_name").substringAfterLast('-').toIntOrNull() ?: 0),
+                                    versionCode = json.optString("tag_name").substringAfterLast('-').toIntOrNull() ?: 0,
                                     versionName = json.optString("tag_name"),
                                     apkUrl = apkUrl ?: error("Latest release has no update APK")
                                 )
