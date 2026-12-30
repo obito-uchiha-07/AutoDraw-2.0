@@ -571,10 +571,13 @@ class VyroxAccessibilityService : AccessibilityService() {
         // Prefer the genuinely focused application window, but fall back to the
         // non-system package from the accessibility event when OEM window APIs
         // temporarily return no focused root. Our own app/overlay events are filtered.
-        val candidate = focusedApp ?: fallbackPackage ?: return
-        if (candidate.isBlank() || candidate == packageName ||
-            candidate.startsWith("com.android.") ||
-            candidate.startsWith("com.google.android.")) return
+        val candidate = focusedApp?.takeIf {
+            it.isNotBlank() && it != packageName &&
+                !it.startsWith("com.android.") && !it.startsWith("com.google.android.")
+        } ?: fallbackPackage?.takeIf {
+            it.isNotBlank() && it != packageName &&
+                !it.startsWith("com.android.") && !it.startsWith("com.google.android.")
+        } ?: return
 
         val target = targetPackage
         if (target == null || !VyroxDrawingSession.running || candidate == target) {
