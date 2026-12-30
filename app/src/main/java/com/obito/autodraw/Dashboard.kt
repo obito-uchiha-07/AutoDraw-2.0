@@ -281,6 +281,7 @@ fun VyroxDashboard(page: String = "DRAWING", modifier: Modifier = Modifier) {
     var projectName by remember { mutableStateOf(VyroxProjectStore.suggestedName()) }
     var selectedProjectIds by remember { mutableStateOf(setOf<String>()) }
     var confirmDeleteAllProjects by remember { mutableStateOf(false) }
+    var confirmDeleteSelectedProjects by remember { mutableStateOf(false) }
     var autoSavedProjectKey by remember { mutableStateOf("") }
     var savedProjects by remember { mutableStateOf(VyroxProjectStore.list(context)) }
     var projectSearch by remember { mutableStateOf("") }
@@ -1147,11 +1148,9 @@ fun VyroxDashboard(page: String = "DRAWING", modifier: Modifier = Modifier) {
                             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(5.dp)) {
                                 TextButton(onClick = { selectedProjectIds = filteredProjects.map { it.id }.toSet() }) { Text("SELECT ALL") }
                                 TextButton(onClick = { selectedProjectIds = emptySet() }) { Text("CLEAR") }
-                                TextButton(onClick = {
-                                    savedProjects.filter { it.id in selectedProjectIds }.forEach { VyroxProjectStore.delete(context, it) }
-                                    savedProjects = VyroxProjectStore.list(context)
-                                    selectedProjectIds = emptySet()
-                                }, enabled = selectedProjectIds.isNotEmpty()) { Text("DELETE SELECTED", color = Color(0xFFFF647C)) }
+                                TextButton(onClick = { confirmDeleteSelectedProjects = true }, enabled = selectedProjectIds.isNotEmpty()) {
+                                    Text("DELETE SELECTED", color = Color(0xFFFF647C))
+                                }
                                 TextButton(onClick = { confirmDeleteAllProjects = true }, enabled = savedProjects.isNotEmpty()) { Text("DELETE ALL", color = Color(0xFFFF4568)) }
                             }
                             if (filteredProjects.isEmpty()) Text(if (savedProjects.isEmpty()) "No saved projects yet." else "No projects match your search.", color = Muted)
@@ -1203,6 +1202,25 @@ fun VyroxDashboard(page: String = "DRAWING", modifier: Modifier = Modifier) {
                         }
                     },
                     confirmButton = { TextButton(onClick = { showProjectsDialog = false }) { Text("CLOSE") } }
+                )
+            }
+            if (confirmDeleteSelectedProjects) {
+                val selectedCount = savedProjects.count { it.id in selectedProjectIds }
+                AlertDialog(
+                    onDismissRequest = { confirmDeleteSelectedProjects = false },
+                    title = { Text("Delete selected projects?") },
+                    text = { Text("This permanently removes $selectedCount selected project(s) and their saved images from this device.") },
+                    confirmButton = {
+                        TextButton(onClick = {
+                            savedProjects.filter { it.id in selectedProjectIds }.forEach { VyroxProjectStore.delete(context, it) }
+                            savedProjects = VyroxProjectStore.list(context)
+                            selectedProjectIds = emptySet()
+                            confirmDeleteSelectedProjects = false
+                        }) { Text("DELETE SELECTED", color = Color(0xFFFF4568)) }
+                    },
+                    dismissButton = {
+                        TextButton(onClick = { confirmDeleteSelectedProjects = false }) { Text("CANCEL") }
+                    }
                 )
             }
             if (confirmDeleteAllProjects) {
