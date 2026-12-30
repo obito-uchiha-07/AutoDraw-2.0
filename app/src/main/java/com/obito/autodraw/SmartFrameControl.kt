@@ -39,15 +39,15 @@ fun SmartDrawingFrameControl(modifier: Modifier = Modifier) {
     val interaction = remember { MutableInteractionSource() }
     val pressed by interaction.collectIsPressedAsState()
     Column(
-        modifier.fillMaxWidth().background(Color(0xEE05070B), RoundedCornerShape(12.dp))
-            .border(1.dp, VyroxDesign.GlassEdge, RoundedCornerShape(4.dp)).padding(10.dp),
+        modifier.fillMaxWidth().background(VyroxDesign.Glass, RoundedCornerShape(12.dp))
+            .border(1.dp, VyroxDesign.GlassEdge, RoundedCornerShape(12.dp)).padding(10.dp),
         verticalArrangement = Arrangement.spacedBy(8.dp)
     ) {
         Text("PRECISION FRAME", color = Color(0xFF00CFFF), fontSize = 10.sp, fontWeight = FontWeight.Bold)
         Box(
-            Modifier.fillMaxWidth().shadow(if (pressed) 14.dp else 0.dp, RoundedCornerShape(4.dp), ambientColor = VyroxDesign.AmbientCyan, spotColor = VyroxDesign.AmbientBlue)
-                .background(if (pressed) Color(0xFF17314A) else Color(0xFF101A2B), RoundedCornerShape(4.dp))
-                .border(if (pressed) 2.dp else 1.dp, Color(0xFF00CFFF), RoundedCornerShape(4.dp))
+            Modifier.fillMaxWidth().shadow(if (pressed) 14.dp else 0.dp, RoundedCornerShape(10.dp), ambientColor = VyroxDesign.AmbientCyan, spotColor = VyroxDesign.AmbientBlue)
+                .background(if (pressed) Color(0xFF17314A) else Color(0xFF101A2B), RoundedCornerShape(10.dp))
+                .border(if (pressed) 2.dp else 1.dp, Color(0xFF00CFFF), RoundedCornerShape(10.dp))
                 .clickable(interactionSource = interaction, indication = null) {
                     if (!allowed) {
                         context.startActivity(Intent(Settings.ACTION_MANAGE_OVERLAY_PERMISSION, Uri.parse("package:" + context.packageName)))
