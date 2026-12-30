@@ -276,7 +276,7 @@ private fun VyroxHomePage(onOpen: (VyroxPage) -> Unit) {
             VyroxPage.QUEUE to "Manage multiple images",
             VyroxPage.PROJECTS to "Continue saved drawing projects",
             VyroxPage.PERMISSIONS to "Check required Android access",
-            VyroxPage.SETTINGS to "Appearance and controller settings"
+            VyroxPage.SETTINGS to "Choose the app appearance"
         ).forEach { (item, subtitle) ->
             ShellCard(item.label, subtitle, item.icon) { onOpen(item) }
         }
