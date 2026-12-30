@@ -229,6 +229,9 @@ private fun VyroxSettingsPage(theme: String, onThemeChange: (String) -> Unit) {
                 listOf("Dark", "Light", "System").forEach { option -> FilterChip(selected = theme == option, onClick = { onThemeChange(option) }, label = { Text(option) }) }
             }
         }
+        ShellCard("App Updates", "Install new versions without uninstalling", "⇧") {
+            AppUpdaterCard()
+        }
         ShellCard("Floating Controller", "Visibility and appearance", "◉") {
             FloatingLauncherControls(Modifier.fillMaxWidth())
             Text("Controller colour", color = ShellText, fontSize = 12.sp)
