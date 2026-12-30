@@ -39,10 +39,13 @@ private enum class VyroxPage(val label: String, val icon: String) {
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun VyroxAppShell() {
-    var page by remember { mutableStateOf(VyroxPage.HOME) }
+    val context = LocalContext.current
+    val overlayGranted = Build.VERSION.SDK_INT < 23 || Settings.canDrawOverlays(context)
+    val accessibilityGranted = Settings.Secure.getString(context.contentResolver, Settings.Secure.ENABLED_ACCESSIBILITY_SERVICES)
+        ?.split(':')?.any { it.contains(context.packageName, true) } == true
+    var page by remember { mutableStateOf(if (!overlayGranted || !accessibilityGranted) VyroxPage.PERMISSIONS else VyroxPage.HOME) }
     val drawer = rememberDrawerState(DrawerValue.Closed)
     val scope = rememberCoroutineScope()
-    val context = LocalContext.current
     ModalNavigationDrawer(
         drawerState = drawer,
         drawerContent = {

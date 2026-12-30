@@ -312,7 +312,13 @@ fun VyroxDashboard(page: String = "DRAWING", modifier: Modifier = Modifier) {
         paletteUri = uri
     }
     val multiImagePicker = rememberLauncherForActivityResult(ActivityResultContracts.GetMultipleContents()) { uris ->
-        if (uris.isNotEmpty()) { queuedImages = uris; queueIndex = 0; imageUri = uris.first(); addEvent("Image queue loaded · ${uris.size} images") }
+        if (uris.isNotEmpty()) {
+            val wasEmpty = queuedImages.isEmpty()
+            queuedImages = (queuedImages + uris).distinct()
+            if (wasEmpty) { queueIndex = 0; imageUri = queuedImages.first() }
+            else queueIndex = queuedImages.indexOf(imageUri).coerceAtLeast(0)
+            addEvent("Image queue updated · ${queuedImages.size} images")
+        }
     }
 
     LaunchedEffect(detailLevel, brightness, contrast, rotationDegrees, flipHorizontal, flipVertical, cropInsetPercent, invertImage, sharpenAmount) {
@@ -580,11 +586,43 @@ fun VyroxDashboard(page: String = "DRAWING", modifier: Modifier = Modifier) {
                                         }
                                     }
                                     "QUEUE" -> {
-                                        NeonButton("＋  ADD IMAGES TO QUEUE") { multiImagePicker.launch("image/*") }
+                                        NeonButton("＋  ADD MORE IMAGES") { multiImagePicker.launch("image/*") }
                                         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                                             SmallButton("PREVIOUS") { if (queuedImages.isNotEmpty()) { queueIndex = (queueIndex - 1).coerceAtLeast(0); imageUri = queuedImages[queueIndex] } }
                                             SmallButton("NEXT") { if (queuedImages.isNotEmpty()) { queueIndex = (queueIndex + 1).coerceAtMost(queuedImages.lastIndex); imageUri = queuedImages[queueIndex] } }
-                                            SmallButton("CLEAR QUEUE") { queuedImages = emptyList(); queueIndex = 0 }
+                                            SmallButton("REMOVE CURRENT") {
+                                                if (queuedImages.isNotEmpty()) {
+                                                    val items = queuedImages.toMutableList()
+                                                    items.removeAt(queueIndex.coerceIn(0, items.lastIndex))
+                                                    queuedImages = items
+                                                    queueIndex = (queueIndex - 1).coerceAtLeast(0)
+                                                    imageUri = queuedImages.getOrNull(queueIndex)
+                                                }
+                                            }
+                                            SmallButton("CLEAR ALL") { queuedImages = emptyList(); queueIndex = 0; imageUri = null }
+                                        }
+                                        if (queuedImages.isNotEmpty()) {
+                                            Text("CURRENT IMAGE  ${queueIndex + 1} / ${queuedImages.size}", color = Cyan, fontSize = 10.sp, fontWeight = FontWeight.Bold)
+                                            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                                                SmallButton("MOVE LEFT") {
+                                                    if (queueIndex > 0) {
+                                                        val items = queuedImages.toMutableList()
+                                                        val item = items.removeAt(queueIndex)
+                                                        items.add(queueIndex - 1, item)
+                                                        queuedImages = items
+                                                        queueIndex -= 1
+                                                    }
+                                                }
+                                                SmallButton("MOVE RIGHT") {
+                                                    if (queueIndex < queuedImages.lastIndex) {
+                                                        val items = queuedImages.toMutableList()
+                                                        val item = items.removeAt(queueIndex)
+                                                        items.add(queueIndex + 1, item)
+                                                        queuedImages = items
+                                                        queueIndex += 1
+                                                    }
+                                                }
+                                            }
                                         }
                                     }
                                     "PROJECTS" -> {
@@ -597,12 +635,13 @@ fun VyroxDashboard(page: String = "DRAWING", modifier: Modifier = Modifier) {
                                     }
                                 }
                                 if (page == "QUEUE" && queuedImages.isNotEmpty()) {
-                                    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
-                                        Text("QUEUE ${queueIndex + 1}/${queuedImages.size}", color = Neon, fontSize = 9.sp, fontWeight = FontWeight.Bold)
-                                        Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
-                                            SmallButton("PREV") { queueIndex = (queueIndex - 1).coerceAtLeast(0); imageUri = queuedImages[queueIndex] }
-                                            SmallButton("NEXT") { queueIndex = (queueIndex + 1).coerceAtMost(queuedImages.lastIndex); imageUri = queuedImages[queueIndex] }
-                                            SmallButton("CLEAR") { queuedImages = emptyList(); queueIndex = 0 }
+                                    queuedImages.forEachIndexed { index, uri ->
+                                        Row(Modifier.fillMaxWidth().background(if (index == queueIndex) Panel else Background, RoundedCornerShape(10.dp))
+                                            .clickable { queueIndex = index; imageUri = uri }.padding(10.dp),
+                                            verticalAlignment = Alignment.CenterVertically) {
+                                            Text("${index + 1}", color = Cyan, fontWeight = FontWeight.Bold, modifier = Modifier.padding(end = 12.dp))
+                                            Text(if (index == queueIndex) "Selected image" else "Queued image", color = Color.White, modifier = Modifier.weight(1f))
+                                            if (index == queueIndex) Text("ACTIVE", color = Neon, fontSize = 9.sp)
                                         }
                                     }
                                 }
