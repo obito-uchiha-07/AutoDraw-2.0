@@ -1096,11 +1096,6 @@ fun VyroxDashboard(page: String = "DRAWING", modifier: Modifier = Modifier) {
                                 }, modifier = Modifier.fillMaxWidth()) { Text("ENABLE FLOATING OVERLAY") }
                             }
                             }
-                            if (page == "SETTINGS") {
-                            PanelCard("SMART DRAWING FRAME", "") {
-                                SmartDrawingFrameControl(Modifier.fillMaxWidth())
-                            }
-                            }
 
                         }
                 }
