@@ -546,10 +546,15 @@ class VyroxAccessibilityService : AccessibilityService() {
         }
     }
 
+    private val foregroundCheckHandler = Handler(Looper.getMainLooper())
+    @Volatile private var pendingForegroundPackage: String? = null
+    private var pendingForegroundCheck: Runnable? = null
+
     /**
-     * Resolve the focused application window rather than trusting overlay
-     * window events. This also handles drawing apps that do not emit a fresh
-     * TYPE_WINDOW_STATE_CHANGED event when their canvas/activity is resumed.
+     * Resolve only a genuinely focused application window. Window-change events
+     * can briefly report an accessibility/overlay window or no focused app while
+     * the drawing canvas is still active. Debounce a different app for 900 ms
+     * and confirm it from the focused application window before pausing.
      */
     internal fun refreshForegroundPackage(fallbackPackage: String? = null) {
         val focusedApp = runCatching {
@@ -558,17 +563,48 @@ class VyroxAccessibilityService : AccessibilityService() {
                     window.isFocused
             }?.root?.packageName?.toString()
         }.getOrNull()
-        val candidate = focusedApp ?: fallbackPackage
-        if (candidate.isNullOrBlank() || candidate == packageName ||
+        // Event package names are not reliable focus evidence (overlays emit them).
+        val candidate = focusedApp ?: return
+        if (candidate.isBlank() || candidate == packageName ||
             candidate.startsWith("com.android.systemui") ||
             candidate.startsWith("com.android.") ||
             candidate.startsWith("com.google.android.")) return
-        foregroundPackage = candidate
+
         val target = targetPackage
-        if (VyroxDrawingSession.running && target != null && candidate != target) {
-            VyroxDrawingSession.pause()
-            VyroxDrawingSession.status = "TARGET APP CHANGED · PAUSED · RETURN TO DRAWING APP"
+        if (target == null || !VyroxDrawingSession.running || candidate == target) {
+            pendingForegroundCheck?.let(foregroundCheckHandler::removeCallbacks)
+            pendingForegroundCheck = null
+            pendingForegroundPackage = null
+            foregroundPackage = candidate
+            return
         }
+
+        // Do not let one transient window event stop a long drawing run.
+        if (pendingForegroundPackage == candidate && pendingForegroundCheck != null) return
+        pendingForegroundCheck?.let(foregroundCheckHandler::removeCallbacks)
+        pendingForegroundPackage = candidate
+        val check = Runnable {
+            pendingForegroundCheck = null
+            pendingForegroundPackage = null
+            val confirmed = runCatching {
+                windows.firstOrNull { window ->
+                    window.type == android.view.accessibility.AccessibilityWindowInfo.TYPE_APPLICATION &&
+                        window.isFocused
+                }?.root?.packageName?.toString()
+            }.getOrNull()
+            if (VyroxDrawingSession.running && targetPackage == target &&
+                !confirmed.isNullOrBlank() && confirmed != target &&
+                !confirmed.startsWith("com.android.") &&
+                !confirmed.startsWith("com.google.android.")) {
+                foregroundPackage = confirmed
+                VyroxDrawingSession.pause()
+                VyroxDrawingSession.status = "TARGET APP CHANGED · PAUSED · RETURN TO DRAWING APP"
+            } else if (confirmed == target) {
+                foregroundPackage = target
+            }
+        }
+        pendingForegroundCheck = check
+        foregroundCheckHandler.postDelayed(check, 900L)
     }
 
     override fun onAccessibilityEvent(event: AccessibilityEvent?) {
