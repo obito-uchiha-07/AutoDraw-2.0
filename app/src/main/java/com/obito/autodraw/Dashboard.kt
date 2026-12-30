@@ -1166,12 +1166,23 @@ fun VyroxDashboard(page: String = "DRAWING", modifier: Modifier = Modifier) {
                                     FilterChip(selected = projectLayout == option, onClick = { projectLayout = option }, label = { Text("$option view") })
                                 }
                             }
+                            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(5.dp)) {
+                                TextButton(onClick = { selectedProjectIds = filteredProjects.map { it.id }.toSet() }) { Text("SELECT ALL") }
+                                TextButton(onClick = { selectedProjectIds = emptySet() }) { Text("CLEAR") }
+                                TextButton(onClick = {
+                                    savedProjects.filter { it.id in selectedProjectIds }.forEach { VyroxProjectStore.delete(context, it) }
+                                    savedProjects = VyroxProjectStore.list(context)
+                                    selectedProjectIds = emptySet()
+                                }, enabled = selectedProjectIds.isNotEmpty()) { Text("DELETE SELECTED", color = Color(0xFFFF647C)) }
+                                TextButton(onClick = { confirmDeleteAllProjects = true }, enabled = savedProjects.isNotEmpty()) { Text("DELETE ALL", color = Color(0xFFFF4568)) }
+                            }
                             if (filteredProjects.isEmpty()) Text(if (savedProjects.isEmpty()) "No saved projects yet." else "No projects match your search.", color = Muted)
                             if (projectLayout == "Grid") {
                                 filteredProjects.chunked(2).forEach { rowProjects ->
                                     Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                                         rowProjects.forEach { project ->
                                             Column(Modifier.weight(1f).background(Panel, RoundedCornerShape(10.dp)).padding(8.dp), verticalArrangement = Arrangement.spacedBy(5.dp)) {
+                                                Checkbox(checked = project.id in selectedProjectIds, onCheckedChange = { checked -> selectedProjectIds = if (checked) selectedProjectIds + project.id else selectedProjectIds - project.id })
                                                 val thumbnail = remember(project.imagePath) { BitmapFactory.decodeFile(project.imagePath, BitmapFactory.Options().apply { inSampleSize = 8 }) }
                                                 if (thumbnail != null) Image(thumbnail.asImageBitmap(), null, Modifier.fillMaxWidth().height(82.dp), contentScale = ContentScale.Crop)
                                                 Text(project.name, fontWeight = FontWeight.Bold, maxLines = 1, fontSize = 12.sp)
@@ -1191,6 +1202,7 @@ fun VyroxDashboard(page: String = "DRAWING", modifier: Modifier = Modifier) {
                             } else {
                                 filteredProjects.forEach { project ->
                                     Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                                        Checkbox(checked = project.id in selectedProjectIds, onCheckedChange = { checked -> selectedProjectIds = if (checked) selectedProjectIds + project.id else selectedProjectIds - project.id })
                                         val thumbnail = remember(project.imagePath) { BitmapFactory.decodeFile(project.imagePath, BitmapFactory.Options().apply { inSampleSize = 12 }) }
                                         if (thumbnail != null) Image(thumbnail.asImageBitmap(), null, Modifier.size(52.dp), contentScale = ContentScale.Crop)
                                         Column(Modifier.weight(1f).padding(start = 8.dp)) {
@@ -1213,6 +1225,22 @@ fun VyroxDashboard(page: String = "DRAWING", modifier: Modifier = Modifier) {
                         }
                     },
                     confirmButton = { TextButton(onClick = { showProjectsDialog = false }) { Text("CLOSE") } }
+                )
+            }
+            if (confirmDeleteAllProjects) {
+                AlertDialog(
+                    onDismissRequest = { confirmDeleteAllProjects = false },
+                    title = { Text("Delete every project?") },
+                    text = { Text("This permanently removes all saved project images from this device.") },
+                    confirmButton = {
+                        TextButton(onClick = {
+                            VyroxProjectStore.deleteAll(context)
+                            savedProjects = emptyList()
+                            selectedProjectIds = emptySet()
+                            confirmDeleteAllProjects = false
+                        }) { Text("DELETE ALL", color = Color(0xFFFF4568)) }
+                    },
+                    dismissButton = { TextButton(onClick = { confirmDeleteAllProjects = false }) { Text("CANCEL") } }
                 )
             }
         }
