@@ -92,7 +92,7 @@ private fun VyroxAppShellContent(theme: String, onThemeChange: (String) -> Unit)
         drawerContent = {
             ModalDrawerSheet(
                 drawerContainerColor = ShellCard,
-                modifier = Modifier.width(300.dp)
+                modifier = Modifier.fillMaxWidth(0.86f).widthIn(max = 300.dp)
             ) {
                 Column(Modifier.padding(18.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
                     Text("VYROX", color = ShellText, fontSize = 25.sp, fontWeight = FontWeight.Black, letterSpacing = 3.sp)
@@ -545,7 +545,9 @@ private fun VyroxFeaturePage(title: String, description: String, details: List<S
 @Composable
 private fun ShellCard(title: String, subtitle: String, icon: String, content: @Composable ColumnScope.() -> Unit = {}) {
     Column(
-        Modifier.fillMaxWidth().background(ShellCard, RoundedCornerShape(18.dp))
+        Modifier.fillMaxWidth()
+            .background(ShellCard, RoundedCornerShape(18.dp))
+            .border(1.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = .55f), RoundedCornerShape(18.dp))
             .padding(16.dp),
         verticalArrangement = Arrangement.spacedBy(10.dp)
     ) {
