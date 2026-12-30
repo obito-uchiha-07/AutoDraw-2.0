@@ -705,7 +705,7 @@ fun VyroxDashboard(page: String = "DRAWING", modifier: Modifier = Modifier) {
                                     "DRAWING" -> {
                                         NeonButton(if (imageUri == null) "＋  SELECT IMAGE" else "CHANGE IMAGE") { picker.launch("image/*") }
                                         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                                            SmallButton("IMAGE QUEUE") { multiImagePicker.launch(arrayOf("image/*")) }
+                                            SmallButton("IMAGE QUEUE", enabled = !drawingActive) { multiImagePicker.launch(arrayOf("image/*")) }
                                             SmallButton("SAVE PROJECT") {
                                                 if (imageUri == null) Toast.makeText(context, "Select an image first", Toast.LENGTH_SHORT).show()
                                                 else { projectName = VyroxProjectStore.suggestedName(); showSaveProjectDialog = true }
@@ -714,7 +714,10 @@ fun VyroxDashboard(page: String = "DRAWING", modifier: Modifier = Modifier) {
                                         }
                                     }
                                     "QUEUE" -> {
-                                        NeonButton("＋  ADD MORE IMAGES") { multiImagePicker.launch(arrayOf("image/*")) }
+                                        NeonButton("＋  ADD MORE IMAGES") {
+                                            if (!drawingActive) multiImagePicker.launch(arrayOf("image/*"))
+                                            else Toast.makeText(context, "Stop drawing before adding images", Toast.LENGTH_SHORT).show()
+                                        }
                                         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                                             SmallButton("PREVIOUS", enabled = queuedImages.isNotEmpty() && queueIndex > 0 && !drawingActive) {
                                                 activateQueuedImage(queueIndex - 1)
