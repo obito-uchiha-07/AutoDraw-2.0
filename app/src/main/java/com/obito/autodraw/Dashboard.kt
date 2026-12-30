@@ -423,16 +423,21 @@ fun VyroxDashboard(page: String = "DRAWING", modifier: Modifier = Modifier) {
                     context.contentResolver.takePersistableUriPermission(uri, Intent.FLAG_GRANT_READ_URI_PERMISSION)
                 }.isSuccess
             }
-            val additions = if (accepted.isEmpty()) uris else accepted
-            val previousActive = imageUri
-            queuedImages = (queuedImages + additions).distinct()
-            val activeIndex = queuedImages.indexOf(previousActive)
-            if (previousActive == null || activeIndex < 0) {
-                activateQueuedImage(queuedImages.lastIndex.coerceAtLeast(0))
+            val additions = accepted.distinct()
+            if (additions.isEmpty()) {
+                Toast.makeText(context, "Selected images could not be granted persistent access", Toast.LENGTH_LONG).show()
+                addEvent("Image queue unchanged · persistent file access unavailable")
             } else {
-                queueIndex = activeIndex
+                val previousActive = imageUri
+                queuedImages = (queuedImages + additions).distinct()
+                val activeIndex = queuedImages.indexOf(previousActive)
+                if (previousActive == null || activeIndex < 0) {
+                    activateQueuedImage(queuedImages.lastIndex.coerceAtLeast(0))
+                } else {
+                    queueIndex = activeIndex
+                }
+                addEvent("Added ${additions.size} images · queue has ${queuedImages.size}")
             }
-            addEvent("Added ${additions.size} images · queue has ${queuedImages.size}")
         }
     }
 
@@ -700,7 +705,7 @@ fun VyroxDashboard(page: String = "DRAWING", modifier: Modifier = Modifier) {
                                     "DRAWING" -> {
                                         NeonButton(if (imageUri == null) "＋  SELECT IMAGE" else "CHANGE IMAGE") { picker.launch("image/*") }
                                         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                                            SmallButton("IMAGE QUEUE") { multiImagePicker.launch("image/*") }
+                                            SmallButton("IMAGE QUEUE") { multiImagePicker.launch(arrayOf("image/*")) }
                                             SmallButton("SAVE PROJECT") {
                                                 if (imageUri == null) Toast.makeText(context, "Select an image first", Toast.LENGTH_SHORT).show()
                                                 else { projectName = VyroxProjectStore.suggestedName(); showSaveProjectDialog = true }
@@ -709,7 +714,7 @@ fun VyroxDashboard(page: String = "DRAWING", modifier: Modifier = Modifier) {
                                         }
                                     }
                                     "QUEUE" -> {
-                                        NeonButton("＋  ADD MORE IMAGES") { multiImagePicker.launch("image/*") }
+                                        NeonButton("＋  ADD MORE IMAGES") { multiImagePicker.launch(arrayOf("image/*")) }
                                         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                                             SmallButton("PREVIOUS", enabled = queuedImages.isNotEmpty() && queueIndex > 0 && !drawingActive) {
                                                 activateQueuedImage(queueIndex - 1)
