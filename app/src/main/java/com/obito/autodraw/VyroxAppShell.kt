@@ -238,12 +238,12 @@ private fun VyroxSettingsPage(theme: String, onThemeChange: (String) -> Unit) {
     var bubbleSize by remember { mutableIntStateOf(floatingPrefs.getInt("bubble_size_dp", 44)) }
     var panelWidth by remember { mutableIntStateOf(floatingPrefs.getInt("panel_width", (screenWidth * .94f).toInt())) }
     var panelHeight by remember { mutableIntStateOf(floatingPrefs.getInt("panel_height", 0)) }
-    var controllerAccent by remember { mutableIntStateOf(floatingPrefs.getInt("controller_accent", 0xFF795CFF.toInt())) }
+    var controllerAccent by remember { mutableIntStateOf(floatingPrefs.getInt("controller_accent", 0xFF12D6C5.toInt())) }
     var controllerOpacity by remember { mutableFloatStateOf(floatingPrefs.getFloat("controller_opacity", 0.94f)) }
     var frameWidth by remember { mutableIntStateOf(framePrefs.getInt("width", (screenWidth * .72f).toInt())) }
     var frameHeight by remember { mutableIntStateOf(framePrefs.getInt("height", (screenHeight * .48f).toInt())) }
     var frameOpacity by remember { mutableFloatStateOf(framePrefs.getFloat("opacity", .88f)) }
-    var frameColor by remember { mutableIntStateOf(framePrefs.getInt("frame_color", 0xFF795CFF.toInt())) }
+    var frameColor by remember { mutableIntStateOf(framePrefs.getInt("frame_color", 0xFF12D6C5.toInt())) }
     var defaultSpeed by remember { mutableFloatStateOf(drawingPrefs.getFloat("default_speed", 12.5f)) }
     var defaultMode by remember { mutableStateOf(drawingPrefs.getString("default_mode", "OUTLINE") ?: "OUTLINE") }
     var confirmStop by remember { mutableStateOf(drawingPrefs.getBoolean("confirm_stop", true)) }
@@ -297,9 +297,9 @@ private fun VyroxSettingsPage(theme: String, onThemeChange: (String) -> Unit) {
             Text("Controller colour", color = ShellText, fontSize = 12.sp)
             Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                 listOf(
-                    "Violet" to 0xFF795CFF.toInt(),
+                    "Teal" to 0xFF12D6C5.toInt(),
+                    "Cyan" to 0xFF62DDF5.toInt(),
                     "Blue" to 0xFF35A7FF.toInt(),
-                    "Cyan" to 0xFF00D9FF.toInt(),
                     "Green" to 0xFF28C995.toInt(),
                     "Amber" to 0xFFFFB547.toInt()
                 ).forEach { (name, value) ->
@@ -351,7 +351,7 @@ private fun VyroxSettingsPage(theme: String, onThemeChange: (String) -> Unit) {
             Text("Border colour", color = ShellText, fontSize = 12.sp)
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 listOf(
-                    "Violet" to 0xFF795CFF.toInt(),
+                    "Teal" to 0xFF12D6C5.toInt(),
                     "Blue" to 0xFF35A7FF.toInt(),
                     "Green" to 0xFF28C995.toInt(),
                     "Amber" to 0xFFFFB547.toInt()
@@ -367,7 +367,7 @@ private fun VyroxSettingsPage(theme: String, onThemeChange: (String) -> Unit) {
                 frameWidth = (screenWidth * .72f).toInt()
                 frameHeight = (screenHeight * .48f).toInt()
                 frameOpacity = .88f
-                frameColor = 0xFF795CFF.toInt()
+                frameColor = 0xFF12D6C5.toInt()
                 framePrefs.edit().putInt("width", frameWidth).putInt("height", frameHeight)
                     .putFloat("opacity", frameOpacity).putInt("frame_color", frameColor)
                     .putInt("x", (screenWidth - frameWidth) / 2).putInt("y", screenHeight / 3).apply()
