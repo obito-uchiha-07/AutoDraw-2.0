@@ -30,8 +30,8 @@ class VyroxFloatingService : Service() {
     private var root: View? = null
     private var expanded = false
     private var params: WindowManager.LayoutParams? = null
-    private val neon: Int get() = prefs.getInt("controller_accent", Color.rgb(121, 92, 255))
-    private val cyan = Color.rgb(53, 167, 255)
+    private val neon: Int get() = prefs.getInt("controller_accent", Color.rgb(40, 123, 255))
+    private val cyan = Color.rgb(40, 123, 255)
     private val controllerOpacity: Float
         get() = prefs.getFloat("controller_opacity", 0.94f).coerceIn(0.70f, 1f)
     private var pauseButton: TextView? = null
@@ -85,20 +85,20 @@ class VyroxFloatingService : Service() {
     }
 
     private fun panelBackground() = GradientDrawable().apply {
-        colors = intArrayOf(Color.rgb(35, 27, 69), Color.rgb(12, 17, 28))
+        colors = intArrayOf(Color.rgb(12, 17, 28), Color.rgb(12, 17, 28))
         cornerRadius = dp(18).toFloat()
         setStroke(dp(1), neon)
     }
 
     private fun buttonBackground(pressed: Boolean = false) = GradientDrawable().apply {
-        colors = if (pressed) intArrayOf(Color.rgb(67, 48, 126), Color.rgb(35, 27, 69)) else intArrayOf(Color.rgb(32, 43, 59), Color.rgb(20, 28, 42))
+        colors = if (pressed) intArrayOf(Color.rgb(26, 48, 82), Color.rgb(26, 48, 82)) else intArrayOf(Color.rgb(32, 43, 59), Color.rgb(20, 28, 42))
         cornerRadius = dp(12).toFloat()
         setStroke(dp(if (pressed) 2 else 1), if (pressed) cyan else neon)
     }
 
     private fun label(text: String, size: Float = 12f): TextView = TextView(this).apply {
         this.text = text
-        textSize = size
+        textSize = maxOf(size, 12f)
         setTextColor(neon)
         gravity = Gravity.CENTER
         setPadding(dp(8), dp(6), dp(8), dp(6))
@@ -311,7 +311,7 @@ class VyroxFloatingService : Service() {
                 Toast.makeText(this@VyroxFloatingService, VyroxDrawingSession.status, Toast.LENGTH_LONG).show()
             }
         }
-        controls.addView(toggle, LinearLayout.LayoutParams(0, dp(40), 1f).apply {
+        controls.addView(toggle, LinearLayout.LayoutParams(0, dp(48), 1f).apply {
             setMargins(0, 0, dp(6), 0)
         })
         val confirmPanel = LinearLayout(this).apply {
@@ -349,8 +349,8 @@ class VyroxFloatingService : Service() {
                 toggle.text = "RESUME"
             }
         }
-        controls.addView(stop, LinearLayout.LayoutParams(dp(72), dp(40)))
-        panel.addView(controls, LinearLayout.LayoutParams(-1, dp(44)))
+        controls.addView(stop, LinearLayout.LayoutParams(dp(72), dp(48)))
+        panel.addView(controls, LinearLayout.LayoutParams(-1, dp(52)))
         panel.addView(confirmPanel, LinearLayout.LayoutParams(-1, -2))
 
         panel.addView(stats, LinearLayout.LayoutParams(-1, dp(20)))
