@@ -83,7 +83,7 @@ class SmartDrawingFrameService : Service() {
             if (android.os.Build.VERSION.SDK_INT >= 26) WindowManager.LayoutParams.TYPE_APPLICATION_OVERLAY else WindowManager.LayoutParams.TYPE_PHONE,
             WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE or WindowManager.LayoutParams.FLAG_NOT_TOUCHABLE or WindowManager.LayoutParams.FLAG_LAYOUT_IN_SCREEN,
             PixelFormat.TRANSLUCENT
-        ).apply { gravity = Gravity.TOP or Gravity.START; this.x = x; this.y = y; alpha = 0.88f }
+        ).apply { gravity = Gravity.TOP or Gravity.START; this.x = x; this.y = y; alpha = prefs.getFloat("opacity", 0.88f).coerceIn(0.2f, 1f) }
         val view = FrameView()
         params = lp
         frame = view
@@ -192,12 +192,12 @@ class SmartDrawingFrameService : Service() {
     private inner class FrameView : View(this@SmartDrawingFrameService) {
         private val density = resources.displayMetrics.density
         private val outerPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-            color = 0xFF795CFF.toInt()
+            color = getSharedPreferences(PREFS, MODE_PRIVATE).getInt("frame_color", 0xFF795CFF.toInt())
             style = Paint.Style.STROKE
             strokeWidth = 4.5f * density
         }
         private val accentPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-            color = 0xFF35A7FF.toInt()
+            color = getSharedPreferences(PREFS, MODE_PRIVATE).getInt("accent_color", 0xFF35A7FF.toInt())
             style = Paint.Style.STROKE
             strokeWidth = 3.2f * density
         }
@@ -364,6 +364,7 @@ class SmartDrawingFrameService : Service() {
         const val ACTION_HIDE = "com.obito.autodraw.FRAME_HIDE"
         const val ACTION_TOGGLE = "com.obito.autodraw.FRAME_TOGGLE"
         const val ACTION_STOP = "com.obito.autodraw.FRAME_STOP"
+        const val ACTION_REFRESH = "com.obito.autodraw.FRAME_REFRESH"
         const val PREFS = "vyrox_frame_bounds"
     }
 }
