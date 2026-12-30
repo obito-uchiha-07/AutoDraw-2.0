@@ -1200,7 +1200,7 @@ private fun SpeedExecutionControls() {
 
 @Composable
 private fun PanelCard(title: String, subtitle: String, content: @Composable ColumnScope.() -> Unit) {
-    Column(Modifier.fillMaxWidth().background(Panel, RoundedCornerShape(16.dp)).border(1.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = .55f), RoundedCornerShape(16.dp)).padding(15.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+    Column(Modifier.fillMaxWidth().shadow(2.dp, RoundedCornerShape(20.dp)).background(Panel, RoundedCornerShape(20.dp)).border(1.dp, Cyan.copy(alpha = .13f), RoundedCornerShape(20.dp)).padding(16.dp), verticalArrangement = Arrangement.spacedBy(11.dp)) {
         Text(title, color = Neon, fontSize = 11.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.1.sp)
         if (subtitle.isNotBlank()) Text(subtitle, color = Muted, fontSize = 9.sp)
         content()
@@ -1211,14 +1211,14 @@ private fun NeonButton(text: String, onClick: () -> Unit) {
     val interaction = remember { MutableInteractionSource() }
     val pressed by interaction.collectIsPressedAsState()
     Box(
-        Modifier.fillMaxWidth().height(46.dp)
-            .shadow(if (pressed) 8.dp else 0.dp, RoundedCornerShape(14.dp), ambientColor = Neon, spotColor = Neon)
-            .border(if (pressed) 2.dp else 1.dp, Neon.copy(alpha = if (pressed) 1f else .72f), RoundedCornerShape(14.dp))
-            .background(MaterialTheme.colorScheme.surfaceVariant, RoundedCornerShape(14.dp))
+        Modifier.fillMaxWidth().height(48.dp)
+            .shadow(if (pressed) 10.dp else 2.dp, RoundedCornerShape(14.dp), ambientColor = Neon, spotColor = Neon)
+            .border(1.dp, Neon.copy(alpha = if (pressed) 1f else .82f), RoundedCornerShape(14.dp))
+            .background(Neon, RoundedCornerShape(14.dp))
             .clickable(interactionSource = interaction, indication = null, onClick = onClick),
         contentAlignment = Alignment.Center
     ) {
-        Text(text, color = Neon, fontSize = 11.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.sp)
+        Text(text, color = Color(0xFF041516), fontSize = 11.sp, fontWeight = FontWeight.ExtraBold, letterSpacing = 1.sp)
     }
 }
 @Composable
@@ -1227,8 +1227,8 @@ private fun ModeChip(text: String, selected: Boolean, modifier: Modifier = Modif
     val pressed by interaction.collectIsPressedAsState()
     Box(
         modifier.shadow(if (pressed) 6.dp else 0.dp, RoundedCornerShape(12.dp), ambientColor = Neon, spotColor = Neon)
-            .border(if (selected || pressed) 1.5.dp else 1.dp, if (selected || pressed) Neon else MaterialTheme.colorScheme.outlineVariant, RoundedCornerShape(12.dp))
-            .background(if (selected || pressed) Neon.copy(alpha = .12f) else MaterialTheme.colorScheme.surfaceVariant, RoundedCornerShape(12.dp))
+            .border(if (selected || pressed) 1.5.dp else 1.dp, if (selected || pressed) Neon else MaterialTheme.colorScheme.outlineVariant.copy(alpha = .55f), RoundedCornerShape(12.dp))
+            .background(if (selected || pressed) Neon.copy(alpha = .14f) else MaterialTheme.colorScheme.surfaceVariant.copy(alpha = .72f), RoundedCornerShape(12.dp))
             .clickable(interactionSource = interaction, indication = null, onClick = onClick)
             .padding(vertical = 12.dp),
         contentAlignment = Alignment.Center
