@@ -874,11 +874,6 @@ fun VyroxDashboard(page: String = "DRAWING", modifier: Modifier = Modifier) {
                                         }
                                     }
                                 }
-                                if (page == "DRAWING" && (imageUri != null || strokePlan != null)) {
-                                    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End) {
-                                        SmallButton("REMOVE IMAGE") { resetSession("READY · SELECT AN IMAGE") }
-                                    }
-                                }
                                 if (processing) LinearProgressIndicator(Modifier.fillMaxWidth(), color = Cyan, trackColor = Muted.copy(alpha = .2f))
                             }
                             }
@@ -893,9 +888,6 @@ fun VyroxDashboard(page: String = "DRAWING", modifier: Modifier = Modifier) {
                                         showWorkflow = !showWorkflow
                                         if (showWorkflow) showAdjustments = false
                                         Toast.makeText(context, if (showWorkflow) "DRAWING WORKFLOW OPENED" else "DRAWING WORKFLOW CLOSED", Toast.LENGTH_SHORT).show()
-                                    }
-                                    SmallButton("SAVE", enabled = imageUri != null && !drawingActive) {
-                                        projectName = VyroxProjectStore.suggestedName(); showSaveProjectDialog = true
                                     }
                                 }
                             }
