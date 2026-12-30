@@ -143,16 +143,3 @@ jobs:
       - name: Prepare stable update asset name
         if: env.BUILD_TYPE == 'debug'
         run: cp dist/VYROX-DRAW-debug.apk dist/VYROX-DRAW-update.apk
-
-      - name: Publish update APK to GitHub Releases
-        if: env.BUILD_TYPE == 'debug'
-        uses: softprops/action-gh-release@v2
-        with:
-          tag_name: vyrox-build-${{ github.run_number }}
-          name: VYROX-DRAW 1.0.${{ github.run_number }}
-          body: |
-            VYROX-DRAW Android update.
-            Install this APK over the existing app when it has the same signing certificate.
-          files: dist/VYROX-DRAW-update.apk
-          draft: false
-          prerelease: false
