@@ -127,21 +127,14 @@ jobs:
             test -x "$APKSIGNER"
             "$APKSIGNER" verify --verbose "$APK"
           fi
-          sha256sum "$APK" | tee dist/SHA256SUMS.txt
-          ZIP="dist/VYROX-DRAW-${BUILD_TYPE}.zip"
-          zip -9 -j "$ZIP" "$APK" dist/SHA256SUMS.txt
-          unzip -tq "$ZIP"
-          sha256sum "$ZIP" | tee -a dist/SHA256SUMS.txt
-          ls -lh "$APK" "$ZIP"
+          sha256sum "$APK"
+          ls -lh "$APK"
 
-      - name: Upload APK and compressed ZIP artifacts
+      - name: Upload APK as a single-download ZIP artifact
         uses: actions/upload-artifact@v4
         with:
           name: VYROX-DRAW-${{ env.BUILD_TYPE }}-${{ github.run_number }}
-          path: |
-            dist/*.apk
-            dist/*.zip
-            dist/SHA256SUMS.txt
+          path: dist/*.apk
           if-no-files-found: error
           compression-level: 0
           retention-days: 90
