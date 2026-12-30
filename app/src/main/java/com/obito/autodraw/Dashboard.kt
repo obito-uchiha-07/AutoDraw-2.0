@@ -160,6 +160,7 @@ private fun defaultSubMode(mode: String) = when (mode) {
     "12-SHADE" -> "12 GREYSCALE PENS"
     "SKETCH" -> "CLEAN"
     "COMIC" -> "CLASSIC"
+    "DITHER" -> "FLOYD-STEINBERG"
     else -> "16-BIT"
 }
 private fun subModesFor(mode: String) = when (mode) {
@@ -171,6 +172,7 @@ private fun subModesFor(mode: String) = when (mode) {
     "12-SHADE" -> listOf("12 GREYSCALE PENS")
     "SKETCH" -> listOf("CLEAN", "ROUGH")
     "COMIC" -> listOf("CLASSIC", "MANGA")
+    "DITHER" -> listOf("FLOYD-STEINBERG", "ATKINSON")
     else -> listOf("16-BIT", "8-BIT")
 }
 private fun isVyroxAccessibilityEnabled(context: android.content.Context): Boolean {
@@ -231,6 +233,8 @@ fun VyroxDashboard() {
     var queuedImages by remember { mutableStateOf<List<Uri>>(emptyList()) }
     var queueIndex by remember { mutableIntStateOf(0) }
     var cropInsetPercent by remember { mutableIntStateOf(adjustmentPrefs.getInt("crop_inset", 0)) }
+    var invertImage by remember { mutableStateOf(adjustmentPrefs.getBoolean("invert", false)) }
+    var sharpenAmount by remember { mutableFloatStateOf(adjustmentPrefs.getFloat("sharpen", 0f)) }
     var showSaveProjectDialog by remember { mutableStateOf(false) }
     var showProjectsDialog by remember { mutableStateOf(false) }
     var projectName by remember { mutableStateOf(VyroxProjectStore.suggestedName()) }
@@ -308,7 +312,7 @@ fun VyroxDashboard() {
         if (uris.isNotEmpty()) { queuedImages = uris; queueIndex = 0; imageUri = uris.first(); addEvent("Image queue loaded · ${uris.size} images") }
     }
 
-    LaunchedEffect(detailLevel, brightness, contrast, rotationDegrees, flipHorizontal, flipVertical, cropInsetPercent) {
+    LaunchedEffect(detailLevel, brightness, contrast, rotationDegrees, flipHorizontal, flipVertical, cropInsetPercent, invertImage, sharpenAmount) {
         adjustmentPrefs.edit()
             .putFloat("detail", detailLevel)
             .putFloat("brightness", brightness)
@@ -317,6 +321,8 @@ fun VyroxDashboard() {
             .putBoolean("flip_horizontal", flipHorizontal)
             .putBoolean("flip_vertical", flipVertical)
             .putInt("crop_inset", cropInsetPercent)
+            .putBoolean("invert", invertImage)
+            .putFloat("sharpen", sharpenAmount)
             .apply()
     }
 
@@ -366,7 +372,7 @@ fun VyroxDashboard() {
         if (loaded) { currentColorIndex = 0; completedColors = 0 }
     }
 
-    LaunchedEffect(imageUri, mode, subMode, paletteMessage, detailLevel, brightness, contrast, rotationDegrees, flipHorizontal, flipVertical, cropInsetPercent) {
+    LaunchedEffect(imageUri, mode, subMode, paletteMessage, detailLevel, brightness, contrast, rotationDegrees, flipHorizontal, flipVertical, cropInsetPercent, invertImage, sharpenAmount) {
         val uri = imageUri ?: return@LaunchedEffect
         if (mode in setOf("COLOR", "COLOR-QUANTIZATION") && !ColorPalette.isLoaded) {
             processing = false
@@ -423,7 +429,8 @@ fun VyroxDashboard() {
                                 decoded = workingBitmap
                                 processed = ImageProcessor.process(
                                     workingBitmap, mode, detailLevel.coerceIn(0f, 100f), subMode,
-                                    brightness.toInt().coerceIn(-100, 100), contrast.coerceIn(0.5f, 2f)
+                                    brightness.toInt().coerceIn(-100, 100), contrast.coerceIn(0.5f, 2f),
+                                    invertImage, sharpenAmount
                                 )
                                 processingContext.ensureActive()
                             } catch (memory: OutOfMemoryError) {
@@ -584,7 +591,7 @@ fun VyroxDashboard() {
                                 if (processing) LinearProgressIndicator(Modifier.fillMaxWidth(), color = Cyan, trackColor = Muted.copy(alpha = .2f))
                             }
                             PanelCard("DRAWING STYLE", "CHOOSE THE RESULT · VYROX HANDLES THE PREPARATION") {
-                                val modes = listOf("OUTLINE", "COLOR", "COLOR-QUANTIZATION", "SHADING", "BLACK & WHITE", "12-SHADE", "SKETCH", "COMIC", "PIXEL ART")
+                                val modes = listOf("OUTLINE", "COLOR", "COLOR-QUANTIZATION", "SHADING", "BLACK & WHITE", "12-SHADE", "SKETCH", "COMIC", "PIXEL ART", "DITHER")
                                 modes.chunked(3).forEach { rowModes ->
                                     Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                                         rowModes.forEach { item ->
@@ -668,6 +675,14 @@ fun VyroxDashboard() {
                                     SmallButton(if (flipVertical) "FLIP V ✓" else "FLIP V") { flipVertical = !flipVertical }
                                 }
                                 Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+                                    Text("SHARPEN", color = Muted, fontSize = 10.sp, fontWeight = FontWeight.Bold)
+                                    Text("%.1f".format(sharpenAmount), color = Neon, fontSize = 10.sp, fontWeight = FontWeight.Bold)
+                                }
+                                Slider(value = sharpenAmount, onValueChange = { sharpenAmount = it }, valueRange = 0f..2f)
+                                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End) {
+                                    SmallButton(if (invertImage) "INVERT ON" else "INVERT OFF") { invertImage = !invertImage }
+                                }
+                                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
                                     Text("CENTER CROP INSET", color = Muted, fontSize = 10.sp, fontWeight = FontWeight.Bold)
                                     Text("${cropInsetPercent}%", color = Neon, fontSize = 10.sp, fontWeight = FontWeight.Bold)
                                 }
@@ -676,7 +691,7 @@ fun VyroxDashboard() {
                                     SmallButton("RESET ADJUSTMENTS") {
                                         detailLevel = 70f; brightness = 0f; contrast = 1f
                                         rotationDegrees = 0; flipHorizontal = false; flipVertical = false
-                                        cropInsetPercent = 0
+                                        cropInsetPercent = 0; invertImage = false; sharpenAmount = 0f
                                     }
                                     SmallButton("EXPORT PREVIEW") {
                                         val bitmap = processedPreview
@@ -755,7 +770,7 @@ fun VyroxDashboard() {
                             val source = imageUri
                             if (source != null) {
                                 val result = runCatching { VyroxProjectStore.save(context, source, projectName, mode, subMode,
-                                    detailLevel, brightness.toInt(), contrast, rotationDegrees, flipHorizontal, flipVertical, cropInsetPercent) }
+                                    detailLevel, brightness.toInt(), contrast, rotationDegrees, flipHorizontal, flipVertical, cropInsetPercent, invertImage, sharpenAmount) }
                                 if (result.isSuccess) {
                                     savedProjects = VyroxProjectStore.list(context)
                                     Toast.makeText(context, "Project saved on this device", Toast.LENGTH_SHORT).show()
@@ -785,7 +800,8 @@ fun VyroxDashboard() {
                                         detailLevel = project.detail; brightness = project.brightness.toFloat()
                                         contrast = project.contrast; rotationDegrees = project.rotation
                                         flipHorizontal = project.flipHorizontal; flipVertical = project.flipVertical
-                                        cropInsetPercent = project.cropInsetPercent; queuedImages = emptyList(); queueIndex = 0
+                                        cropInsetPercent = project.cropInsetPercent; invertImage = project.invert; sharpenAmount = project.sharpen
+                                        queuedImages = emptyList(); queueIndex = 0
                                         showProjectsDialog = false
                                     }) { Text("OPEN") }
                                     TextButton(onClick = {
