@@ -790,10 +790,15 @@ fun VyroxDashboard(page: String = "DRAWING", modifier: Modifier = Modifier) {
                                     Text("Image adjustments are locked while drawing is active. Stop the current session to edit.", color = Color(0xFFFFB45B), fontSize = 10.sp)
                                 }
                                 Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-                                    Text("DETAIL", color = Muted, fontSize = 10.sp, fontWeight = FontWeight.Bold)
+                                    Text(if (mode in setOf("COLOR", "COLOR-QUANTIZATION", "12-SHADE")) "DETAIL · FIXED IN THIS MODE" else "DETAIL", color = Muted, fontSize = 10.sp, fontWeight = FontWeight.Bold)
                                     Text("${detailLevel.toInt()}%", color = Neon, fontSize = 10.sp, fontWeight = FontWeight.Bold)
                                 }
-                                Slider(value = detailLevel, onValueChange = { detailLevel = it }, valueRange = 0f..100f, enabled = imageUri != null && !drawingActive && !processing)
+                                Slider(
+                                    value = detailLevel,
+                                    onValueChange = { detailLevel = it },
+                                    valueRange = 0f..100f,
+                                    enabled = imageUri != null && !drawingActive && !processing && mode !in setOf("COLOR", "COLOR-QUANTIZATION", "12-SHADE")
+                                )
                                 Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
                                     Text("BRIGHTNESS", color = Muted, fontSize = 10.sp, fontWeight = FontWeight.Bold)
                                     Text("${brightness.toInt()}", color = Neon, fontSize = 10.sp, fontWeight = FontWeight.Bold)
