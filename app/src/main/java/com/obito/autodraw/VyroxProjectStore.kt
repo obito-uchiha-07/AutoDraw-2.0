@@ -99,6 +99,24 @@ internal object VyroxProjectStore {
         return project
     }
 
+    fun rename(context: Context, project: VyroxSavedProject, newName: String) {
+        val cleanName = newName.trim().take(64).ifBlank { project.name }
+        write(context, list(context).map { if (it.id == project.id) it.copy(name = cleanName) else it })
+    }
+
+    fun duplicate(context: Context, project: VyroxSavedProject): VyroxSavedProject {
+        val source = File(project.imagePath)
+        require(source.isFile) { "Project image is missing" }
+        val directory = File(context.filesDir, "vyrox-projects").apply { mkdirs() }
+        val id = "project-" + System.currentTimeMillis() + "-copy"
+        val image = File(directory, "$id.img")
+        source.copyTo(image, overwrite = false)
+        val copy = project.copy(id = id, name = (project.name + " copy").take(64),
+            imagePath = image.absolutePath, savedAt = System.currentTimeMillis())
+        write(context, list(context) + copy)
+        return copy
+    }
+
     fun delete(context: Context, project: VyroxSavedProject) {
         File(project.imagePath).delete()
         write(context, list(context).filterNot { it.id == project.id })

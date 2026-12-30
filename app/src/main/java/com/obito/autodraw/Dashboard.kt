@@ -239,6 +239,12 @@ fun VyroxDashboard(page: String = "DRAWING", modifier: Modifier = Modifier) {
     var showProjectsDialog by remember { mutableStateOf(false) }
     var projectName by remember { mutableStateOf(VyroxProjectStore.suggestedName()) }
     var savedProjects by remember { mutableStateOf(VyroxProjectStore.list(context)) }
+    var projectSearch by remember { mutableStateOf("") }
+    var projectSort by remember { mutableStateOf("Newest") }
+    var projectLayout by remember { mutableStateOf("List") }
+    var renameTarget by remember { mutableStateOf<VyroxSavedProject?>(null) }
+    var renameValue by remember { mutableStateOf("") }
+    var exportTarget by remember { mutableStateOf<VyroxSavedProject?>(null) }
     val drawingPrefs = remember(context) { context.getSharedPreferences("vyrox_drawing_settings", android.content.Context.MODE_PRIVATE) }
     var mode by remember { mutableStateOf(drawingPrefs.getString("default_mode", "OUTLINE") ?: "OUTLINE") }
     var subMode by remember { mutableStateOf(defaultSubMode("OUTLINE")) }
@@ -307,6 +313,20 @@ fun VyroxDashboard(page: String = "DRAWING", modifier: Modifier = Modifier) {
             sessionMessage = "IMAGE SELECTED · PREPARING PREVIEW"
             addEvent("Image selected · preview queued")
         }
+    }
+
+    val projectExportLauncher = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("image/*")) { destination ->
+        val project = exportTarget
+        if (destination != null && project != null) {
+            val copied = runCatching {
+                context.contentResolver.openInputStream(project.imageUri)?.use { input ->
+                    context.contentResolver.openOutputStream(destination)?.use { output -> input.copyTo(output) }
+                        ?: error("Export destination could not be opened")
+                } ?: error("Project image could not be opened")
+            }
+            Toast.makeText(context, if (copied.isSuccess) "Project image exported" else "Export failed", Toast.LENGTH_SHORT).show()
+        }
+        exportTarget = null
     }
 
     val palettePicker = rememberLauncherForActivityResult(ActivityResultContracts.GetContent()) { uri ->
@@ -844,34 +864,98 @@ fun VyroxDashboard(page: String = "DRAWING", modifier: Modifier = Modifier) {
                     dismissButton = { TextButton(onClick = { showSaveProjectDialog = false }) { Text("CANCEL") } }
                 )
             }
+            if (renameTarget != null) {
+                AlertDialog(
+                    onDismissRequest = { renameTarget = null },
+                    title = { Text("Rename project") },
+                    text = { OutlinedTextField(value = renameValue, onValueChange = { renameValue = it.take(64) }, label = { Text("Project name") }, singleLine = true) },
+                    confirmButton = {
+                        TextButton(onClick = {
+                            renameTarget?.let { VyroxProjectStore.rename(context, it, renameValue) }
+                            savedProjects = VyroxProjectStore.list(context)
+                            renameTarget = null
+                        }) { Text("SAVE") }
+                    },
+                    dismissButton = { TextButton(onClick = { renameTarget = null }) { Text("CANCEL") } }
+                )
+            }
             if (showProjectsDialog) {
+                val filteredProjects = savedProjects
+                    .filter { it.name.contains(projectSearch, ignoreCase = true) || it.mode.contains(projectSearch, ignoreCase = true) }
+                    .let { items -> when (projectSort) {
+                        "Name" -> items.sortedBy { it.name.lowercase() }
+                        "Oldest" -> items.sortedBy { it.savedAt }
+                        else -> items.sortedByDescending { it.savedAt }
+                    } }
                 AlertDialog(
                     onDismissRequest = { showProjectsDialog = false },
                     title = { Text("Saved projects") },
                     text = {
-                        Column(Modifier.heightIn(max = 420.dp).verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                            if (savedProjects.isEmpty()) Text("No saved projects yet.")
-                            savedProjects.forEach { project ->
-                                Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-                                    Column(Modifier.weight(1f)) {
-                                        Text(project.name, fontWeight = FontWeight.Bold)
-                                        Text("${project.mode} · ${java.text.SimpleDateFormat("dd MMM yyyy, HH:mm", java.util.Locale.getDefault()).format(java.util.Date(project.savedAt))}", fontSize = 10.sp, color = Muted)
-                                    }
-                                    TextButton(onClick = {
-                                        imageUri = project.imageUri; mode = project.mode; subMode = project.subMode
-                                        detailLevel = project.detail; brightness = project.brightness.toFloat()
-                                        contrast = project.contrast; rotationDegrees = project.rotation
-                                        flipHorizontal = project.flipHorizontal; flipVertical = project.flipVertical
-                                        cropInsetPercent = project.cropInsetPercent; invertImage = project.invert; sharpenAmount = project.sharpen
-                                        queuedImages = emptyList(); queueIndex = 0
-                                        showProjectsDialog = false
-                                    }) { Text("OPEN") }
-                                    TextButton(onClick = {
-                                        VyroxProjectStore.delete(context, project)
-                                        savedProjects = VyroxProjectStore.list(context)
-                                    }) { Text("DELETE") }
+                        Column(Modifier.heightIn(max = 520.dp).verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                            OutlinedTextField(value = projectSearch, onValueChange = { projectSearch = it }, label = { Text("Search projects") }, singleLine = true, modifier = Modifier.fillMaxWidth())
+                            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                                listOf("Newest", "Oldest", "Name").forEach { option ->
+                                    FilterChip(selected = projectSort == option, onClick = { projectSort = option }, label = { Text(option) })
                                 }
-                                HorizontalDivider()
+                            }
+                            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                                listOf("List", "Grid").forEach { option ->
+                                    FilterChip(selected = projectLayout == option, onClick = { projectLayout = option }, label = { Text("$option view") })
+                                }
+                            }
+                            if (filteredProjects.isEmpty()) Text(if (savedProjects.isEmpty()) "No saved projects yet." else "No projects match your search.", color = Muted)
+                            if (projectLayout == "Grid") {
+                                filteredProjects.chunked(2).forEach { rowProjects ->
+                                    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                                        rowProjects.forEach { project ->
+                                            Column(Modifier.weight(1f).background(Panel, RoundedCornerShape(10.dp)).padding(8.dp), verticalArrangement = Arrangement.spacedBy(5.dp)) {
+                                                val thumbnail = remember(project.imagePath) { BitmapFactory.decodeFile(project.imagePath, BitmapFactory.Options().apply { inSampleSize = 8 }) }
+                                                if (thumbnail != null) Image(thumbnail.asImageBitmap(), null, Modifier.fillMaxWidth().height(82.dp), contentScale = ContentScale.Crop)
+                                                Text(project.name, fontWeight = FontWeight.Bold, maxLines = 1, fontSize = 12.sp)
+                                                Text(project.mode, color = Muted, fontSize = 10.sp)
+                                                TextButton(onClick = {
+                                                    imageUri = project.imageUri; mode = project.mode; subMode = project.subMode
+                                                    detailLevel = project.detail; brightness = project.brightness.toFloat()
+                                                    contrast = project.contrast; rotationDegrees = project.rotation
+                                                    flipHorizontal = project.flipHorizontal; flipVertical = project.flipVertical
+                                                    cropInsetPercent = project.cropInsetPercent; invertImage = project.invert; sharpenAmount = project.sharpen
+                                                    queuedImages = emptyList(); queueIndex = 0; showProjectsDialog = false
+                                                }) { Text("OPEN") }
+                                                TextButton(onClick = { renameTarget = project; renameValue = project.name }) { Text("RENAME") }
+                                                TextButton(onClick = { VyroxProjectStore.duplicate(context, project); savedProjects = VyroxProjectStore.list(context) }) { Text("DUPLICATE") }
+                                                TextButton(onClick = { exportTarget = project; projectExportLauncher.launch(project.name.replace(Regex("[^A-Za-z0-9._-]"), "_") + ".png") }) { Text("EXPORT") }
+                                                TextButton(onClick = { VyroxProjectStore.delete(context, project); savedProjects = VyroxProjectStore.list(context) }) { Text("DELETE") }
+                                            }
+                                        }
+                                        if (rowProjects.size == 1) Spacer(Modifier.weight(1f))
+                                    }
+                                }
+                            } else {
+                                filteredProjects.forEach { project ->
+                                    Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                                        val thumbnail = remember(project.imagePath) { BitmapFactory.decodeFile(project.imagePath, BitmapFactory.Options().apply { inSampleSize = 12 }) }
+                                        if (thumbnail != null) Image(thumbnail.asImageBitmap(), null, Modifier.size(52.dp), contentScale = ContentScale.Crop)
+                                        Column(Modifier.weight(1f).padding(start = 8.dp)) {
+                                            Text(project.name, fontWeight = FontWeight.Bold)
+                                            Text("${project.mode} · ${java.text.SimpleDateFormat("dd MMM yyyy, HH:mm", java.util.Locale.getDefault()).format(java.util.Date(project.savedAt))}", fontSize = 10.sp, color = Muted)
+                                        }
+                                        TextButton(onClick = {
+                                            imageUri = project.imageUri; mode = project.mode; subMode = project.subMode
+                                            detailLevel = project.detail; brightness = project.brightness.toFloat()
+                                            contrast = project.contrast; rotationDegrees = project.rotation
+                                            flipHorizontal = project.flipHorizontal; flipVertical = project.flipVertical
+                                            cropInsetPercent = project.cropInsetPercent; invertImage = project.invert; sharpenAmount = project.sharpen
+                                            queuedImages = emptyList(); queueIndex = 0; showProjectsDialog = false
+                                        }) { Text("OPEN") }
+                                        TextButton(onClick = { renameTarget = project; renameValue = project.name }) { Text("⋯") }
+                                    }
+                                    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End) {
+                                        TextButton(onClick = { VyroxProjectStore.duplicate(context, project); savedProjects = VyroxProjectStore.list(context) }) { Text("DUPLICATE") }
+                                        TextButton(onClick = { exportTarget = project; projectExportLauncher.launch(project.name.replace(Regex("[^A-Za-z0-9._-]"), "_") + ".png") }) { Text("EXPORT") }
+                                        TextButton(onClick = { VyroxProjectStore.delete(context, project); savedProjects = VyroxProjectStore.list(context) }) { Text("DELETE") }
+                                    }
+                                    HorizontalDivider()
+                                }
                             }
                         }
                     },
