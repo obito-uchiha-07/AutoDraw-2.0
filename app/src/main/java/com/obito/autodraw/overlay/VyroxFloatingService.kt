@@ -1,5 +1,6 @@
 package com.obito.autodraw.overlay
 
+import android.app.AlertDialog
 import android.app.Notification
 import android.app.NotificationChannel
 import android.app.NotificationManager
@@ -289,7 +290,28 @@ class VyroxFloatingService : Service() {
                 Toast.makeText(this@VyroxFloatingService, VyroxDrawingSession.status, Toast.LENGTH_LONG).show()
             }
         }
-        controls.addView(toggle, LinearLayout.LayoutParams(-1, dp(40)))
+        controls.addView(toggle, LinearLayout.LayoutParams(0, dp(40), 1f).apply {
+            setMargins(0, 0, dp(6), 0)
+        })
+        val stop = controlButton("STOP")
+        stop.setOnClickListener {
+            val stopDrawing = {
+                VyroxDrawingSession.stop()
+                syncControllerTouchThrough()
+                stats.text = progressText()
+                statusLine.text = VyroxDrawingSession.status
+                toggle.text = "RESUME"
+            }
+            if (getSharedPreferences("vyrox_drawing_settings", MODE_PRIVATE).getBoolean("confirm_stop", true)) {
+                AlertDialog.Builder(this@VyroxFloatingService)
+                    .setTitle("Stop drawing?")
+                    .setMessage("The current progress checkpoint will be kept.")
+                    .setNegativeButton("CANCEL", null)
+                    .setPositiveButton("STOP") { _, _ -> stopDrawing() }
+                    .show()
+            } else stopDrawing()
+        }
+        controls.addView(stop, LinearLayout.LayoutParams(dp(72), dp(40)))
         panel.addView(controls, LinearLayout.LayoutParams(-1, dp(44)))
 
         panel.addView(stats, LinearLayout.LayoutParams(-1, dp(20)))

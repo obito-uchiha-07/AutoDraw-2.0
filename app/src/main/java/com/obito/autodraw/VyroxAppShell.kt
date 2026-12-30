@@ -172,6 +172,8 @@ private fun VyroxSettingsPage() {
     val uiPrefs = remember { context.getSharedPreferences("vyrox_ui_settings", android.content.Context.MODE_PRIVATE) }
     val floatingPrefs = remember { context.getSharedPreferences("vyrox_floating_position", android.content.Context.MODE_PRIVATE) }
     val framePrefs = remember { context.getSharedPreferences(SmartDrawingFrameService.PREFS, android.content.Context.MODE_PRIVATE) }
+    val drawingPrefs = remember { context.getSharedPreferences("vyrox_drawing_settings", android.content.Context.MODE_PRIVATE) }
+    val imagePrefs = remember { context.getSharedPreferences("vyrox_image_adjustments", android.content.Context.MODE_PRIVATE) }
     val density = context.resources.displayMetrics.density
     val screenWidth = context.resources.displayMetrics.widthPixels
     val screenHeight = context.resources.displayMetrics.heightPixels
@@ -184,6 +186,11 @@ private fun VyroxSettingsPage() {
     var frameHeight by remember { mutableIntStateOf(framePrefs.getInt("height", (screenHeight * .48f).toInt())) }
     var frameOpacity by remember { mutableFloatStateOf(framePrefs.getFloat("opacity", .88f)) }
     var frameColor by remember { mutableIntStateOf(framePrefs.getInt("frame_color", 0xFF795CFF.toInt())) }
+    var defaultSpeed by remember { mutableFloatStateOf(drawingPrefs.getFloat("default_speed", 12.5f)) }
+    var defaultMode by remember { mutableStateOf(drawingPrefs.getString("default_mode", "OUTLINE") ?: "OUTLINE") }
+    var confirmStop by remember { mutableStateOf(drawingPrefs.getBoolean("confirm_stop", true)) }
+    var defaultDetail by remember { mutableFloatStateOf(imagePrefs.getFloat("detail", 70f)) }
+    var cacheBytes by remember { mutableLongStateOf(0L) }
 
     fun refreshFloating() {
         if (floatingPrefs.getBoolean("enabled", false)) {
@@ -288,6 +295,72 @@ private fun VyroxSettingsPage() {
                     .putInt("x", (screenWidth - frameWidth) / 2).putInt("y", screenHeight / 3).apply()
                 refreshFrame()
             }) { Text("Reset Frame") }
+        }
+
+        ShellCard("Drawing Settings", "Default execution speed and drawing behaviour", "✎") {
+            Text("Default speed · ${"%.1f".format(defaultSpeed)} / 15", color = Color.White, fontSize = 12.sp)
+            Slider(value = defaultSpeed, onValueChange = {
+                defaultSpeed = it
+                drawingPrefs.edit().putFloat("default_speed", it).apply()
+            }, valueRange = 1f..15f, steps = 13)
+            Text("Default drawing style", color = Color.White, fontSize = 12.sp)
+            Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                listOf("OUTLINE", "COLOR", "SHADING", "DITHER").forEach { mode ->
+                    FilterChip(selected = defaultMode == mode, onClick = {
+                        defaultMode = mode
+                        drawingPrefs.edit().putString("default_mode", mode).apply()
+                    }, label = { Text(mode) })
+                }
+            }
+            Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                Text("Confirm before stopping", color = Color.White, modifier = Modifier.weight(1f))
+                Switch(checked = confirmStop, onCheckedChange = {
+                    confirmStop = it
+                    drawingPrefs.edit().putBoolean("confirm_stop", it).apply()
+                })
+            }
+            Text("Drawing progress recovery is handled by the existing session checkpoint.", color = ShellMuted, fontSize = 11.sp)
+        }
+
+        ShellCard("Image Settings", "Default image preparation", "◈") {
+            Text("Default detail · ${defaultDetail.toInt()}%", color = Color.White, fontSize = 12.sp)
+            Slider(value = defaultDetail, onValueChange = {
+                defaultDetail = it
+                imagePrefs.edit().putFloat("detail", it).apply()
+            }, valueRange = 0f..100f)
+            Text("Preview is generated locally before drawing. Image adjustments are saved automatically.", color = ShellMuted, fontSize = 11.sp)
+        }
+
+        ShellCard("Device & Battery", "Android runtime and background operation", "▣") {
+            val power = context.getSystemService(android.content.Context.POWER_SERVICE) as android.os.PowerManager
+            val batteryAllowed = android.os.Build.VERSION.SDK_INT < 23 || power.isIgnoringBatteryOptimizations(context.packageName)
+            Text("Android ${android.os.Build.VERSION.RELEASE} · API ${android.os.Build.VERSION.SDK_INT}", color = Color.White, fontSize = 12.sp)
+            Text("Battery optimisation exemption · ${if (batteryAllowed) "Granted" else "Not granted"}", color = if (batteryAllowed) Color(0xFF28C995) else Color(0xFFFFB547), fontSize = 11.sp)
+            OutlinedButton(onClick = { context.startActivity(Intent(android.provider.Settings.ACTION_IGNORE_BATTERY_OPTIMIZATION_SETTINGS)) }) {
+                Text("Open Battery Settings")
+            }
+        }
+
+        ShellCard("Notifications", "Drawing and service notification access", "♢") {
+            val notificationGranted = android.os.Build.VERSION.SDK_INT < 33 ||
+                context.checkSelfPermission(android.Manifest.permission.POST_NOTIFICATIONS) == android.content.pm.PackageManager.PERMISSION_GRANTED
+            Text(if (notificationGranted) "Notifications enabled" else "Notification permission required", color = if (notificationGranted) Color(0xFF28C995) else Color(0xFFFFB547), fontSize = 11.sp)
+            OutlinedButton(onClick = {
+                context.startActivity(Intent(android.provider.Settings.ACTION_APP_NOTIFICATION_SETTINGS)
+                    .putExtra(android.provider.Settings.EXTRA_APP_PACKAGE, context.packageName))
+            }) { Text("Open Notification Settings") }
+        }
+
+        ShellCard("Storage", "Temporary files only · saved projects are kept", "▤") {
+            fun measureSize(file: java.io.File): Long =
+                if (file.isFile) file.length() else file.listFiles()?.sumOf { measureSize(it) } ?: 0L
+            cacheBytes = measureSize(context.cacheDir)
+            Text("Temporary cache · ${"%.1f".format(cacheBytes / (1024f * 1024f))} MB", color = Color.White, fontSize = 12.sp)
+            OutlinedButton(onClick = {
+                context.cacheDir.listFiles()?.forEach { it.deleteRecursively() }
+                cacheBytes = measureSize(context.cacheDir)
+                Toast.makeText(context, "Temporary files cleared. Saved projects were kept.", Toast.LENGTH_SHORT).show()
+            }) { Text("Clear Temporary Files") }
         }
 
         ShellCard("General", "Interface preferences", "⚙") {

@@ -239,7 +239,8 @@ fun VyroxDashboard(page: String = "DRAWING", modifier: Modifier = Modifier) {
     var showProjectsDialog by remember { mutableStateOf(false) }
     var projectName by remember { mutableStateOf(VyroxProjectStore.suggestedName()) }
     var savedProjects by remember { mutableStateOf(VyroxProjectStore.list(context)) }
-    var mode by remember { mutableStateOf("OUTLINE") }
+    val drawingPrefs = remember(context) { context.getSharedPreferences("vyrox_drawing_settings", android.content.Context.MODE_PRIVATE) }
+    var mode by remember { mutableStateOf(drawingPrefs.getString("default_mode", "OUTLINE") ?: "OUTLINE") }
     var subMode by remember { mutableStateOf(defaultSubMode("OUTLINE")) }
     var performanceProfile by remember { mutableStateOf("BALANCED") }
     var detailLevel by remember { mutableFloatStateOf(adjustmentPrefs.getFloat("detail", 70f)) }
@@ -889,12 +890,14 @@ fun VyroxDashboard(page: String = "DRAWING", modifier: Modifier = Modifier) {
 
 @Composable
 private fun SpeedExecutionControls() {
-    val level = VyroxDrawingSession.masterSpeedLevel
+    val context = LocalContext.current
+    val prefs = remember { context.getSharedPreferences("vyrox_drawing_settings", android.content.Context.MODE_PRIVATE) }
+    val configuredSpeed = prefs.getFloat("default_speed", 12.5f).coerceIn(1f, 15f)
     val measuredRate = VyroxDrawingSession.actualBatchesPerSecond
-    var sliderValue by remember { mutableFloatStateOf(12.5f) }
-    LaunchedEffect(Unit) {
-        if (level == 0) VyroxDrawingSession.updateMasterSpeed(13)
-        else sliderValue = level.toFloat()
+    var sliderValue by remember { mutableFloatStateOf(configuredSpeed) }
+    LaunchedEffect(configuredSpeed) {
+        sliderValue = configuredSpeed
+        if (!VyroxDrawingSession.running) VyroxDrawingSession.updateMasterSpeed(configuredSpeed.toInt().coerceIn(1, 15))
     }
     Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
@@ -903,6 +906,7 @@ private fun SpeedExecutionControls() {
         }
         Slider(value = sliderValue, onValueChange = {
             sliderValue = it
+            prefs.edit().putFloat("default_speed", it).apply()
             VyroxDrawingSession.updateMasterSpeed(it.toInt().coerceIn(1, 15))
         }, valueRange = 1f..15f, steps = 13)
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
