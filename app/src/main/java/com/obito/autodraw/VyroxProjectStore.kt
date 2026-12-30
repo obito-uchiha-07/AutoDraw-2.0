@@ -24,6 +24,7 @@ internal data class VyroxSavedProject(
     val cropInsetPercent: Int,
     val invert: Boolean,
     val sharpen: Float,
+    val backgroundClear: Boolean,
     val savedAt: Long
 ) {
     val imageUri: Uri get() = Uri.fromFile(File(imagePath))
@@ -56,6 +57,7 @@ internal object VyroxProjectStore {
                         cropInsetPercent = item.optInt("cropInsetPercent", 0),
                         invert = item.optBoolean("invert", false),
                         sharpen = item.optDouble("sharpen", 0.0).toFloat(),
+                        backgroundClear = item.optBoolean("backgroundClear", true),
                         savedAt = item.optLong("savedAt", 0L)
                     )
                 }.getOrNull()
@@ -78,7 +80,8 @@ internal object VyroxProjectStore {
         flipVertical: Boolean,
         cropInsetPercent: Int,
         invert: Boolean,
-        sharpen: Float
+        sharpen: Float,
+        backgroundClear: Boolean
     ): VyroxSavedProject {
         val directory = File(context.filesDir, "vyrox-projects").apply { mkdirs() }
         val id = "project-" + System.currentTimeMillis()
@@ -91,7 +94,7 @@ internal object VyroxProjectStore {
         val project = VyroxSavedProject(
             id, name.trim().ifBlank { "Untitled drawing" }, image.absolutePath,
             mode, subMode, detail, brightness, contrast, rotation,
-            flipHorizontal, flipVertical, cropInsetPercent.coerceIn(0, 20), invert, sharpen.coerceIn(0f, 2f), System.currentTimeMillis()
+            flipHorizontal, flipVertical, cropInsetPercent.coerceIn(0, 20), invert, sharpen.coerceIn(0f, 2f), backgroundClear, System.currentTimeMillis()
         )
         val all = list(context).toMutableList()
         all.add(project)
@@ -122,6 +125,7 @@ internal object VyroxProjectStore {
                 put("cropInsetPercent", p.cropInsetPercent)
                 put("invert", p.invert)
                 put("sharpen", p.sharpen.toDouble())
+                put("backgroundClear", p.backgroundClear)
                 put("savedAt", p.savedAt)
             })
         }
