@@ -1054,22 +1054,6 @@ fun VyroxDashboard(page: String = "DRAWING", modifier: Modifier = Modifier) {
                                     plan = strokePlan, completedStrokes = completedStrokes, drawingActive = drawingActive,
                                     paused = drawingPaused, events = events, sessionActive = imageUri != null || strokePlan != null,
                                     currentMode = mode, currentSubMode = subMode, processing = processing, sessionMessage = sessionMessage,
-                                    // Drawing execution is controlled by the floating overlay
-                                    // while a target drawing app is foregrounded. Never fake
-                                    // progress locally from this preview panel.
-                                    onStart = {
-                                        VyroxDrawingSession.start()
-                                        sessionMessage = VyroxDrawingSession.status
-                                    },
-                                    onPauseResume = {
-                                        if (VyroxDrawingSession.running && !VyroxDrawingSession.paused) VyroxDrawingSession.pause()
-                                        else VyroxDrawingSession.resume()
-                                        sessionMessage = VyroxDrawingSession.status
-                                    },
-                                    onStop = {
-                                        VyroxDrawingSession.stop()
-                                        sessionMessage = VyroxDrawingSession.status
-                                    },
                                     onPreviousColor = {
                                         VyroxDrawingSession.backToPreviousColor()
                                         sessionMessage = VyroxDrawingSession.status
