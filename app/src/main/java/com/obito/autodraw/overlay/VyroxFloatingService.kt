@@ -82,8 +82,10 @@ class VyroxFloatingService : Service() {
             this, 42, Intent(this, VyroxFloatingService::class.java).setAction(ACTION_DISABLE_FLOATING),
             PendingIntent.FLAG_UPDATE_CURRENT or if (Build.VERSION.SDK_INT >= 23) PendingIntent.FLAG_IMMUTABLE else 0
         )
-        val closeAppIntent = PendingIntent.getService(
-            this, 43, Intent(this, VyroxFloatingService::class.java).setAction(ACTION_CLOSE_APP),
+        val closeAppIntent = PendingIntent.getActivity(
+            this, 43,
+            Intent(this, com.obito.autodraw.MainActivity::class.java).setAction(ACTION_CLOSE_APP)
+                .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TASK),
             PendingIntent.FLAG_UPDATE_CURRENT or if (Build.VERSION.SDK_INT >= 23) PendingIntent.FLAG_IMMUTABLE else 0
         )
         @Suppress("DEPRECATION")
