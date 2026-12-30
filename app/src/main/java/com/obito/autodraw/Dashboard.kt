@@ -667,6 +667,11 @@ fun VyroxDashboard() {
                                     SmallButton(if (flipHorizontal) "FLIP H ✓" else "FLIP H") { flipHorizontal = !flipHorizontal }
                                     SmallButton(if (flipVertical) "FLIP V ✓" else "FLIP V") { flipVertical = !flipVertical }
                                 }
+                                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+                                    Text("CENTER CROP INSET", color = Muted, fontSize = 10.sp, fontWeight = FontWeight.Bold)
+                                    Text("${cropInsetPercent}%", color = Neon, fontSize = 10.sp, fontWeight = FontWeight.Bold)
+                                }
+                                Slider(value = cropInsetPercent.toFloat(), onValueChange = { cropInsetPercent = it.toInt() }, valueRange = 0f..20f, steps = 19)
                                 Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End) {
                                     SmallButton("RESET ADJUSTMENTS") {
                                         detailLevel = 70f; brightness = 0f; contrast = 1f
