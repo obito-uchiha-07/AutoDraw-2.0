@@ -47,10 +47,10 @@ import kotlinx.coroutines.withContext
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 
-private val Neon = Color(0xFF00D9FF)
-private val Cyan = Color(0xFF00D9FF)
-private val Background = Color(0xFF080B13)
-private val Panel = Color(0xEE05070B)
+private val Neon = Color(0xFF795CFF)
+private val Cyan = Color(0xFF35A7FF)
+private val Background = Color(0xFF0B0E14)
+private val Panel = Color(0xFF171F2D)
 private val Muted = Color(0xFF9AA6BA)
 
 // Prevent overlapping decode/process/plan jobs when the user changes image or style quickly.
@@ -555,7 +555,7 @@ fun VyroxDashboard() {
                                         plan = strokePlan,
                                         completed = strokePlan?.strokes?.size ?: 0,
                                         modifier = Modifier.fillMaxWidth().height(170.dp)
-                                            .border(1.dp, Cyan.copy(alpha = .45f), RoundedCornerShape(4.dp))
+                                            .border(1.dp, Cyan.copy(alpha = .45f), RoundedCornerShape(16.dp))
                                     )
                                 } else {
                                     Box(Modifier.fillMaxWidth().height(132.dp).background(Color(0xAA080B13), RoundedCornerShape(4.dp))
