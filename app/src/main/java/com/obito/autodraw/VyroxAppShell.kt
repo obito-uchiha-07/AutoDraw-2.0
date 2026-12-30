@@ -232,6 +232,8 @@ private fun VyroxSettingsPage(theme: String, onThemeChange: (String) -> Unit) {
     var bubbleSize by remember { mutableIntStateOf(floatingPrefs.getInt("bubble_size_dp", 44)) }
     var panelWidth by remember { mutableIntStateOf(floatingPrefs.getInt("panel_width", (screenWidth * .94f).toInt())) }
     var panelHeight by remember { mutableIntStateOf(floatingPrefs.getInt("panel_height", 0)) }
+    var controllerAccent by remember { mutableIntStateOf(floatingPrefs.getInt("controller_accent", 0xFF795CFF.toInt())) }
+    var controllerOpacity by remember { mutableFloatStateOf(floatingPrefs.getFloat("controller_opacity", 0.94f)) }
     var frameWidth by remember { mutableIntStateOf(framePrefs.getInt("width", (screenWidth * .72f).toInt())) }
     var frameHeight by remember { mutableIntStateOf(framePrefs.getInt("height", (screenHeight * .48f).toInt())) }
     var frameOpacity by remember { mutableFloatStateOf(framePrefs.getFloat("opacity", .88f)) }
@@ -286,6 +288,28 @@ private fun VyroxSettingsPage(theme: String, onThemeChange: (String) -> Unit) {
                     floatingPrefs.edit().putInt("panel_height", panelHeight).apply()
                     refreshFloating()
                 }, valueRange = (140f * density)..(420f * density), steps = 27)
+            Text("Controller colour", color = ShellText, fontSize = 12.sp)
+            Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                listOf(
+                    "Violet" to 0xFF795CFF.toInt(),
+                    "Blue" to 0xFF35A7FF.toInt(),
+                    "Cyan" to 0xFF00D9FF.toInt(),
+                    "Green" to 0xFF28C995.toInt(),
+                    "Amber" to 0xFFFFB547.toInt()
+                ).forEach { (name, value) ->
+                    FilterChip(selected = controllerAccent == value, onClick = {
+                        controllerAccent = value
+                        floatingPrefs.edit().putInt("controller_accent", value).apply()
+                        refreshFloating()
+                    }, label = { Text(name) })
+                }
+            }
+            Text("Controller opacity · ${(controllerOpacity * 100).toInt()}%", color = ShellText, fontSize = 12.sp)
+            Slider(value = controllerOpacity, onValueChange = {
+                controllerOpacity = it
+                floatingPrefs.edit().putFloat("controller_opacity", it).apply()
+                refreshFloating()
+            }, valueRange = 0.70f..1f, steps = 11)
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 OutlinedButton(onClick = {
                     panelHeight = 0
@@ -351,7 +375,8 @@ private fun VyroxSettingsPage(theme: String, onThemeChange: (String) -> Unit) {
             Slider(value = defaultSpeed, onValueChange = {
                 defaultSpeed = it
                 drawingPrefs.edit().putFloat("default_speed", it).apply()
-            }, valueRange = 1f..15f, steps = 13)
+                VyroxDrawingSession.updateMasterSpeed(defaultSpeed)
+            }, valueRange = 1f..15f, steps = 27)
             Text("Default drawing style", color = ShellText, fontSize = 12.sp)
             Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                 listOf("OUTLINE", "COLOR", "SHADING", "DITHER").forEach { mode ->
