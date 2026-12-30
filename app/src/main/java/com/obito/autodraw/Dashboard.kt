@@ -229,6 +229,10 @@ fun VyroxDashboard() {
     val adjustmentPrefs = remember(context) {
         context.getSharedPreferences("vyrox_image_adjustments", android.content.Context.MODE_PRIVATE)
     }
+    val floatingPrefs = remember(context) {
+        context.getSharedPreferences("vyrox_floating_position", android.content.Context.MODE_PRIVATE)
+    }
+    var floatingScale by remember(context) { mutableFloatStateOf(floatingPrefs.getFloat("scale", 1f)) }
     var imageUri by remember { mutableStateOf<Uri?>(null) }
     var queuedImages by remember { mutableStateOf<List<Uri>>(emptyList()) }
     var queueIndex by remember { mutableIntStateOf(0) }
@@ -731,23 +735,41 @@ fun VyroxDashboard() {
                             PanelCard("EXECUTION SPEED", "") {
                                 SpeedExecutionControls()
                             }
-                            PanelCard("DEVICE READINESS", "LOCAL CHECKS BEFORE DRAWING") {
+                            PanelCard("SETTINGS", "") {
+                                Text("FLOATING CONTROL SIZE", color = Muted, fontSize = 10.sp, fontWeight = FontWeight.Bold)
+                                Text("${(floatingScale * 100).toInt()}%", color = Neon, fontSize = 11.sp)
+                                Slider(
+                                    value = floatingScale,
+                                    onValueChange = {
+                                        floatingScale = it
+                                        floatingPrefs.edit().putFloat("scale", it).apply()
+                                        if (floatingPrefs.getBoolean("enabled", false)) {
+                                            context.startService(
+                                                Intent(context, com.obito.autodraw.overlay.VyroxFloatingService::class.java)
+                                                    .setAction(com.obito.autodraw.overlay.VyroxFloatingService.ACTION_REFRESH_SIZE)
+                                            )
+                                        }
+                                    },
+                                    valueRange = 0.75f..1.5f,
+                                    steps = 14
+                                )
+                                OutlinedButton(
+                                    onClick = {
+                                        runCatching {
+                                            context.startActivity(Intent(Settings.ACTION_IGNORE_BATTERY_OPTIMIZATION_SETTINGS))
+                                        }
+                                    },
+                                    modifier = Modifier.fillMaxWidth()
+                                ) { Text("BACKGROUND / BATTERY SETTINGS") }
+                                HorizontalDivider(color = Muted.copy(alpha = .25f))
                                 val am = context.getSystemService(android.content.Context.ACTIVITY_SERVICE) as ActivityManager
                                 val overlayAllowed = if (Build.VERSION.SDK_INT >= 23) Settings.canDrawOverlays(context) else true
                                 Text("ANDROID ${Build.VERSION.RELEASE} · API ${Build.VERSION.SDK_INT}", color = Color.White, fontSize = 10.sp)
-                                Text("MEMORY CLASS ${am.memoryClass} MB · LOW RAM ${am.isLowRamDevice}", color = Muted, fontSize = 9.sp)
-                                Text("ACCESSIBILITY · ${if (accessibilityEnabled) "ENABLED" else "NOT ENABLED"}", color = if (accessibilityEnabled) Neon else Color(0xFFFFB45B), fontSize = 10.sp)
-                                Text("FLOATING OVERLAY · ${if (overlayAllowed) "ALLOWED" else "NOT ALLOWED"}", color = if (overlayAllowed) Neon else Color(0xFFFFB45B), fontSize = 10.sp)
-                                if (!overlayAllowed) OutlinedButton(onClick = {
-                                    context.startActivity(Intent(Settings.ACTION_MANAGE_OVERLAY_PERMISSION, Uri.parse("package:${context.packageName}")))
-                                }, modifier = Modifier.fillMaxWidth()) { Text("ENABLE FLOATING OVERLAY") }
-                            }
-                            PanelCard("QUICK CONTROLS", "FLOATING CONTROLLER · SMART FRAME · ACCESSIBILITY") {
+                                Text("MEMORY ${am.memoryClass} MB · LOW RAM ${am.isLowRamDevice}", color = Muted, fontSize = 9.sp)
+                                Text("ACCESSIBILITY · ${if (accessibilityEnabled) "ON" else "OFF"}", color = if (accessibilityEnabled) Neon else Color(0xFFFFB45B), fontSize = 10.sp)
+                                Text("OVERLAY · ${if (overlayAllowed) "ON" else "OFF"}", color = if (overlayAllowed) Neon else Color(0xFFFFB45B), fontSize = 10.sp)
                                 FloatingLauncherControls(Modifier.fillMaxWidth())
                                 SmartDrawingFrameControl(Modifier.fillMaxWidth())
-                                if (!accessibilityEnabled) NeonButton("ENABLE DRAWING ACCESSIBILITY") {
-                                    context.startActivity(Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS))
-                                }
                             }
                         }
                 }
