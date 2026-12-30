@@ -86,8 +86,9 @@ class VyroxFloatingService : Service() {
             this, 43, Intent(this, VyroxFloatingService::class.java).setAction(ACTION_CLOSE_APP),
             PendingIntent.FLAG_UPDATE_CURRENT or if (Build.VERSION.SDK_INT >= 23) PendingIntent.FLAG_IMMUTABLE else 0
         )
+        @Suppress("DEPRECATION")
         val builder = if (Build.VERSION.SDK_INT >= 26) Notification.Builder(this, channelId)
-            else @Suppress("DEPRECATION") Notification.Builder(this)
+            else Notification.Builder(this)
         val notification = builder.setContentTitle("VYROX drawing controls")
             .setContentText("Floating controller is active")
             .setSmallIcon(android.R.drawable.ic_menu_view)
@@ -585,7 +586,7 @@ class VyroxFloatingService : Service() {
 
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
         when (intent?.action) {
-            ACTION_DISABLE_FLOATING -> {
+            ACTION_STOP, ACTION_DISABLE_FLOATING -> {
                 shutdownWithoutPausing = true
                 VyroxDrawingSession.persistProgress(this)
                 stopSelf(startId)
