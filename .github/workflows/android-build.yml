@@ -11,14 +11,12 @@ on:
           - debug
           - release
         default: debug
-  push:
-    branches:
-      - vyrox-practical-features
-      - vyrox-full-ui-redesign
 
+# Keep a requested verification run alive. New commits are batched before
+# the final workflow trigger so intermediate builds are not started/cancelled.
 concurrency:
   group: vyrox-android-build-${{ github.ref }}
-  cancel-in-progress: true
+  cancel-in-progress: false
 
 permissions:
   contents: write
@@ -99,6 +97,12 @@ jobs:
           keytool -list -keystore "$RUNNER_TEMP/vyrox-release.jks" \
             -storepass "$VYROX_STORE_PASSWORD" -alias "$VYROX_KEY_ALIAS" >/dev/null
           echo "Release keystore and alias validated."
+
+      - name: Run unit tests
+        run: gradle testDebugUnitTest
+
+      - name: Run Android lint
+        run: gradle lintDebug
 
       - name: Build selected APK
         shell: bash
