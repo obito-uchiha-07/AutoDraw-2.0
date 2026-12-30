@@ -1,5 +1,7 @@
 package com.obito.autodraw
 
+import java.io.File
+
 import android.graphics.Bitmap
 import android.app.ActivityManager
 import android.graphics.BitmapFactory
