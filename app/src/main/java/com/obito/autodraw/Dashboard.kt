@@ -49,8 +49,8 @@ import kotlinx.coroutines.withContext
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 
-private val Neon = Color(0xFF795CFF)
-private val Cyan = Color(0xFF35A7FF)
+private val Neon: Color @Composable get() = MaterialTheme.colorScheme.primary
+private val Cyan: Color @Composable get() = MaterialTheme.colorScheme.secondary
 private val Background: Color @Composable get() = MaterialTheme.colorScheme.background
 private val Panel: Color @Composable get() = MaterialTheme.colorScheme.surface
 private val Muted: Color @Composable get() = MaterialTheme.colorScheme.onSurfaceVariant
@@ -695,7 +695,6 @@ fun VyroxDashboard(page: String = "DRAWING", modifier: Modifier = Modifier) {
     val dashboardColorScheme = MaterialTheme.colorScheme.copy(primary = Neon, secondary = Cyan)
     MaterialTheme(colorScheme = dashboardColorScheme) {
         Box(modifier.fillMaxSize().background(Background)) {
-            MatrixRain(enabled = !processing && !drawingActive)
             Column(
                 Modifier.fillMaxSize().windowInsetsPadding(WindowInsets.safeDrawing)
                     .background(Background.copy(alpha = .78f)).padding(horizontal = 14.dp, vertical = 12.dp),
@@ -728,8 +727,8 @@ fun VyroxDashboard(page: String = "DRAWING", modifier: Modifier = Modifier) {
                                             .border(1.dp, Cyan.copy(alpha = .45f), RoundedCornerShape(16.dp))
                                     )
                                 } else {
-                                    Box(Modifier.fillMaxWidth().height(132.dp).background(Color(0xAA080B13), RoundedCornerShape(4.dp))
-                                        .border(1.dp, Cyan.copy(alpha = .35f), RoundedCornerShape(4.dp)),
+                                    Box(Modifier.fillMaxWidth().height(132.dp).background(Panel, RoundedCornerShape(14.dp))
+                                        .border(1.dp, Cyan.copy(alpha = .35f), RoundedCornerShape(14.dp)),
                                         contentAlignment = Alignment.Center) {
                                         Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(5.dp)) {
                                             Text("◈", color = Cyan, fontSize = 30.sp)
@@ -1201,7 +1200,7 @@ private fun SpeedExecutionControls() {
 
 @Composable
 private fun PanelCard(title: String, subtitle: String, content: @Composable ColumnScope.() -> Unit) {
-    Column(Modifier.fillMaxWidth().background(Panel, RoundedCornerShape(4.dp)).border(1.dp, Neon.copy(alpha = .28f), RoundedCornerShape(4.dp)).padding(13.dp), verticalArrangement = Arrangement.spacedBy(9.dp)) {
+    Column(Modifier.fillMaxWidth().background(Panel, RoundedCornerShape(16.dp)).border(1.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = .55f), RoundedCornerShape(16.dp)).padding(15.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
         Text(title, color = Neon, fontSize = 11.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.1.sp)
         if (subtitle.isNotBlank()) Text(subtitle, color = Muted, fontSize = 9.sp)
         content()
@@ -1213,9 +1212,9 @@ private fun NeonButton(text: String, onClick: () -> Unit) {
     val pressed by interaction.collectIsPressedAsState()
     Box(
         Modifier.fillMaxWidth().height(46.dp)
-            .shadow(if (pressed) 15.dp else 0.dp, RoundedCornerShape(4.dp), ambientColor = Neon, spotColor = Neon)
-            .border(if (pressed) 2.dp else 1.4.dp, Neon, RoundedCornerShape(4.dp))
-            .background(Color(0xFF05070B), RoundedCornerShape(4.dp))
+            .shadow(if (pressed) 8.dp else 0.dp, RoundedCornerShape(14.dp), ambientColor = Neon, spotColor = Neon)
+            .border(if (pressed) 2.dp else 1.dp, Neon.copy(alpha = if (pressed) 1f else .72f), RoundedCornerShape(14.dp))
+            .background(MaterialTheme.colorScheme.surfaceVariant, RoundedCornerShape(14.dp))
             .clickable(interactionSource = interaction, indication = null, onClick = onClick),
         contentAlignment = Alignment.Center
     ) {
@@ -1227,9 +1226,9 @@ private fun ModeChip(text: String, selected: Boolean, modifier: Modifier = Modif
     val interaction = remember { MutableInteractionSource() }
     val pressed by interaction.collectIsPressedAsState()
     Box(
-        modifier.shadow(if (pressed) 12.dp else 0.dp, RoundedCornerShape(4.dp), ambientColor = Neon, spotColor = Neon)
-            .border(if (selected || pressed) 1.7.dp else 1.dp, if (selected || pressed) Neon else Muted.copy(alpha = .4f), RoundedCornerShape(4.dp))
-            .background(if (selected || pressed) Color(0xFF101820) else Color(0xFF05070B), RoundedCornerShape(4.dp))
+        modifier.shadow(if (pressed) 6.dp else 0.dp, RoundedCornerShape(12.dp), ambientColor = Neon, spotColor = Neon)
+            .border(if (selected || pressed) 1.5.dp else 1.dp, if (selected || pressed) Neon else MaterialTheme.colorScheme.outlineVariant, RoundedCornerShape(12.dp))
+            .background(if (selected || pressed) Neon.copy(alpha = .12f) else MaterialTheme.colorScheme.surfaceVariant, RoundedCornerShape(12.dp))
             .clickable(interactionSource = interaction, indication = null, onClick = onClick)
             .padding(vertical = 12.dp),
         contentAlignment = Alignment.Center
@@ -1242,8 +1241,8 @@ private fun SmallButton(text: String, enabled: Boolean = true, onClick: () -> Un
     val interaction = remember { MutableInteractionSource() }
     val pressed by interaction.collectIsPressedAsState()
     Box(
-        Modifier.shadow(if (pressed && enabled) 11.dp else 0.dp, RoundedCornerShape(4.dp), ambientColor = Neon, spotColor = Neon)
-            .border(if (pressed && enabled) 2.dp else 1.dp, Neon.copy(alpha = if (enabled) .85f else .25f), RoundedCornerShape(4.dp))
+        Modifier.shadow(if (pressed && enabled) 6.dp else 0.dp, RoundedCornerShape(10.dp), ambientColor = Neon, spotColor = Neon)
+            .border(if (pressed && enabled) 2.dp else 1.dp, Neon.copy(alpha = if (enabled) .85f else .25f), RoundedCornerShape(10.dp))
             .background(if (pressed && enabled) Neon.copy(alpha = .14f) else Color.Transparent, RoundedCornerShape(4.dp))
             .clickable(interactionSource = interaction, indication = null, enabled = enabled, onClick = onClick)
             .padding(horizontal = 11.dp, vertical = 9.dp)
