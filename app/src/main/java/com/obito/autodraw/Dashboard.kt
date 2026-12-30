@@ -196,16 +196,19 @@ private fun applyDrawingImageTransform(
 @Composable
 fun VyroxDashboard() {
     val context = LocalContext.current
+    val adjustmentPrefs = remember(context) {
+        context.getSharedPreferences("vyrox_image_adjustments", android.content.Context.MODE_PRIVATE)
+    }
     var imageUri by remember { mutableStateOf<Uri?>(null) }
     var mode by remember { mutableStateOf("OUTLINE") }
     var subMode by remember { mutableStateOf(defaultSubMode("OUTLINE")) }
     var performanceProfile by remember { mutableStateOf("BALANCED") }
-    var detailLevel by remember { mutableFloatStateOf(70f) }
-    var brightness by remember { mutableFloatStateOf(0f) }
-    var contrast by remember { mutableFloatStateOf(1f) }
-    var rotationDegrees by remember { mutableIntStateOf(0) }
-    var flipHorizontal by remember { mutableStateOf(false) }
-    var flipVertical by remember { mutableStateOf(false) }
+    var detailLevel by remember { mutableFloatStateOf(adjustmentPrefs.getFloat("detail", 70f)) }
+    var brightness by remember { mutableFloatStateOf(adjustmentPrefs.getFloat("brightness", 0f)) }
+    var contrast by remember { mutableFloatStateOf(adjustmentPrefs.getFloat("contrast", 1f)) }
+    var rotationDegrees by remember { mutableIntStateOf(adjustmentPrefs.getInt("rotation", 0)) }
+    var flipHorizontal by remember { mutableStateOf(adjustmentPrefs.getBoolean("flip_horizontal", false)) }
+    var flipVertical by remember { mutableStateOf(adjustmentPrefs.getBoolean("flip_vertical", false)) }
     var accessibilityEnabled by remember { mutableStateOf(isVyroxAccessibilityEnabled(context)) }
     var paletteUri by remember { mutableStateOf<Uri?>(null) }
     var paletteMessage by remember { mutableStateOf("120-COLOUR PALETTE NOT LOADED") }
@@ -264,6 +267,17 @@ fun VyroxDashboard() {
 
     val palettePicker = rememberLauncherForActivityResult(ActivityResultContracts.GetContent()) { uri ->
         paletteUri = uri
+    }
+
+    LaunchedEffect(detailLevel, brightness, contrast, rotationDegrees, flipHorizontal, flipVertical) {
+        adjustmentPrefs.edit()
+            .putFloat("detail", detailLevel)
+            .putFloat("brightness", brightness)
+            .putFloat("contrast", contrast)
+            .putInt("rotation", rotationDegrees)
+            .putBoolean("flip_horizontal", flipHorizontal)
+            .putBoolean("flip_vertical", flipVertical)
+            .apply()
     }
 
     LaunchedEffect(Unit) {
