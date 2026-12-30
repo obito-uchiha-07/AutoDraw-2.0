@@ -22,6 +22,8 @@ internal data class VyroxSavedProject(
     val flipHorizontal: Boolean,
     val flipVertical: Boolean,
     val cropInsetPercent: Int,
+    val invert: Boolean,
+    val sharpen: Float,
     val savedAt: Long
 ) {
     val imageUri: Uri get() = Uri.fromFile(File(imagePath))
@@ -52,6 +54,8 @@ internal object VyroxProjectStore {
                         flipHorizontal = item.optBoolean("flipHorizontal", false),
                         flipVertical = item.optBoolean("flipVertical", false),
                         cropInsetPercent = item.optInt("cropInsetPercent", 0),
+                        invert = item.optBoolean("invert", false),
+                        sharpen = item.optDouble("sharpen", 0.0).toFloat(),
                         savedAt = item.optLong("savedAt", 0L)
                     )
                 }.getOrNull()
@@ -72,7 +76,9 @@ internal object VyroxProjectStore {
         rotation: Int,
         flipHorizontal: Boolean,
         flipVertical: Boolean,
-        cropInsetPercent: Int
+        cropInsetPercent: Int,
+        invert: Boolean,
+        sharpen: Float
     ): VyroxSavedProject {
         val directory = File(context.filesDir, "vyrox-projects").apply { mkdirs() }
         val id = "project-" + System.currentTimeMillis()
@@ -84,7 +90,7 @@ internal object VyroxProjectStore {
         val project = VyroxSavedProject(
             id, name.trim().ifBlank { "Untitled drawing" }, image.absolutePath,
             mode, subMode, detail, brightness, contrast, rotation,
-            flipHorizontal, flipVertical, cropInsetPercent.coerceIn(0, 20), System.currentTimeMillis()
+            flipHorizontal, flipVertical, cropInsetPercent.coerceIn(0, 20), invert, sharpen.coerceIn(0f, 2f), System.currentTimeMillis()
         )
         val all = list(context).toMutableList()
         all.add(project)
@@ -113,6 +119,8 @@ internal object VyroxProjectStore {
                 put("flipHorizontal", p.flipHorizontal)
                 put("flipVertical", p.flipVertical)
                 put("cropInsetPercent", p.cropInsetPercent)
+                put("invert", p.invert)
+                put("sharpen", p.sharpen.toDouble())
                 put("savedAt", p.savedAt)
             })
         }
