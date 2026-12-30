@@ -5,7 +5,10 @@ import android.net.Uri
 import android.os.Build
 import android.provider.Settings
 import android.widget.Toast
+import androidx.compose.animation.animateColorAsState
+import androidx.compose.animation.core.animateDpAsState
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.shape.CircleShape
@@ -14,6 +17,7 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
@@ -27,49 +31,103 @@ fun FloatingLauncherControls(modifier: Modifier = Modifier) {
     val context = LocalContext.current
     var enabled by remember { mutableStateOf(false) }
     val hasPermission = Build.VERSION.SDK_INT < Build.VERSION_CODES.M || Settings.canDrawOverlays(context)
+
     LaunchedEffect(Unit) {
         while (true) {
-            enabled = context.getSharedPreferences("vyrox_floating_position", android.content.Context.MODE_PRIVATE)
-                .getBoolean("enabled", false)
+            enabled = context.getSharedPreferences(
+                "vyrox_floating_position",
+                android.content.Context.MODE_PRIVATE
+            ).getBoolean("enabled", false)
             delay(350)
         }
     }
-    val activeGreen = Color(0xFF087FC4)
-    val inactive = Color(0xFF263341)
-    Row(
+
+    val neon = Color(0xFF27DFFF)
+    val trackOn by animateColorAsState(
+        targetValue = if (enabled) Color(0xFF073D50) else Color(0xFF202D3C),
+        label = "floatingTrack"
+    )
+    val borderOn by animateColorAsState(
+        targetValue = if (enabled) neon else Color(0xFF536477),
+        label = "floatingBorder"
+    )
+    val knobOffset by animateDpAsState(
+        targetValue = if (enabled) 31.dp else 0.dp,
+        label = "floatingKnob"
+    )
+
+    Column(
         modifier = modifier
-            .widthIn(max = 220.dp)
-            .height(34.dp)
-            .background(if (enabled) activeGreen else inactive, RoundedCornerShape(50))
+            .width(88.dp)
+            .wrapContentHeight()
             .clickable {
                 if (enabled) {
                     context.stopService(Intent(context, VyroxFloatingService::class.java))
                     Toast.makeText(context, "FLOATING CONTROLLER DISABLED", Toast.LENGTH_SHORT).show()
                 } else if (!hasPermission) {
                     Toast.makeText(context, "ALLOW DISPLAY OVER OTHER APPS", Toast.LENGTH_SHORT).show()
-                    context.startActivity(Intent(Settings.ACTION_MANAGE_OVERLAY_PERMISSION, Uri.parse("package:" + context.packageName)))
+                    context.startActivity(
+                        Intent(
+                            Settings.ACTION_MANAGE_OVERLAY_PERMISSION,
+                            Uri.parse("package:" + context.packageName)
+                        )
+                    )
                 } else {
                     val intent = Intent(context, VyroxFloatingService::class.java)
-                    if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) context.startForegroundService(intent) else context.startService(intent)
+                    if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+                        context.startForegroundService(intent)
+                    } else {
+                        context.startService(intent)
+                    }
                     Toast.makeText(context, "FLOATING CONTROLLER ENABLED", Toast.LENGTH_SHORT).show()
                 }
             }
-            .padding(horizontal = 10.dp, vertical = 6.dp),
-        verticalAlignment = Alignment.CenterVertically
+            .padding(horizontal = 2.dp, vertical = 1.dp),
+        horizontalAlignment = Alignment.CenterHorizontally,
+        verticalArrangement = Arrangement.spacedBy(3.dp)
     ) {
         Text(
-            if (enabled) "FLOATING ON" else "FLOATING OFF",
-            modifier = Modifier.weight(1f).padding(start = 2.dp),
-            color = Color.White,
-            fontSize = 9.sp,
-            fontWeight = FontWeight.Bold,
+            text = if (enabled) "ACTIVE" else "DISABLE",
+            color = if (enabled) neon else Color(0xFF9AA9BA),
+            fontSize = 8.sp,
+            fontWeight = FontWeight.ExtraBold,
+            letterSpacing = 1.1.sp,
             maxLines = 1
         )
         Box(
-            Modifier.size(22.dp).background(Color.White, CircleShape),
-            contentAlignment = Alignment.Center
+            modifier = Modifier
+                .width(64.dp)
+                .height(32.dp)
+                .shadow(
+                    elevation = if (enabled) 12.dp else 0.dp,
+                    shape = RoundedCornerShape(50),
+                    ambientColor = neon,
+                    spotColor = neon
+                )
+                .background(trackOn, RoundedCornerShape(50))
+                .border(1.5.dp, borderOn, RoundedCornerShape(50))
+                .padding(3.dp),
+            contentAlignment = Alignment.CenterStart
         ) {
-            Box(Modifier.size(7.dp).background(if (enabled) activeGreen else inactive, CircleShape))
+            Box(
+                modifier = Modifier
+                    .offset(x = knobOffset)
+                    .size(24.dp)
+                    .shadow(
+                        elevation = if (enabled) 8.dp else 1.dp,
+                        shape = CircleShape,
+                        ambientColor = neon,
+                        spotColor = neon
+                    )
+                    .background(if (enabled) Color.White else Color(0xFFAAB7C5), CircleShape),
+                contentAlignment = Alignment.Center
+            ) {
+                Box(
+                    Modifier
+                        .size(7.dp)
+                        .background(if (enabled) Color(0xFF08AFCB) else Color(0xFF657486), CircleShape)
+                )
+            }
         }
     }
 }

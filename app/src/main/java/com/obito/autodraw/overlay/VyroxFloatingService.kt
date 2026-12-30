@@ -16,6 +16,8 @@ import android.view.Gravity
 import android.view.MotionEvent
 import android.view.View
 import android.view.WindowManager
+import android.widget.FrameLayout
+import android.widget.ImageView
 import android.widget.LinearLayout
 import android.widget.TextView
 import android.widget.Toast
@@ -202,21 +204,34 @@ class VyroxFloatingService : Service() {
     private fun showBubble() {
         removeCurrent()
         expanded = false
-        val bubble = TextView(this).apply {
-            text = "V"
-            textSize = 13f
-            typeface = android.graphics.Typeface.DEFAULT_BOLD
-            setTextColor(Color.WHITE)
-            gravity = Gravity.CENTER
+        // Compact launcher: show only the user's DP inside a small neon
+        // rectangular frame. The image itself is the tap/drag target.
+        val bubble = FrameLayout(this).apply {
+            setPadding(dp(3), dp(3), dp(3), dp(3))
             background = GradientDrawable().apply {
-                shape = GradientDrawable.OVAL
+                shape = GradientDrawable.RECTANGLE
+                cornerRadius = dp(11).toFloat()
                 setColor(Color.rgb(3, 18, 26))
-                setStroke(dp(2), neon)
+                setStroke(dp(2), cyan)
             }
-            elevation = dp(10).toFloat()
+            elevation = dp(12).toFloat()
             contentDescription = "Open VYROX floating drawing controller"
+            clipChildren = true
+            clipToPadding = true
+            val avatar = ImageView(this@VyroxFloatingService).apply {
+                setImageResource(com.obito.autodraw.R.drawable.vyrox_dp)
+                scaleType = ImageView.ScaleType.CENTER_CROP
+                background = GradientDrawable().apply {
+                    shape = GradientDrawable.RECTANGLE
+                    cornerRadius = dp(8).toFloat()
+                    setColor(Color.rgb(3, 18, 26))
+                }
+                clipToOutline = true
+                contentDescription = "VYROX profile picture"
+            }
+            addView(avatar, FrameLayout.LayoutParams(-1, -1))
         }
-        val bubbleSize = prefs.getInt("bubble_size_dp", 44).coerceIn(32, 72)
+        val bubbleSize = prefs.getInt("bubble_size_dp", 50).coerceIn(44, 60)
         addOverlay(bubble, dp(bubbleSize), dp(bubbleSize), bubble, compact = true)
         bubble.setOnTouchListener { _, event ->
             val lp = params ?: return@setOnTouchListener false
