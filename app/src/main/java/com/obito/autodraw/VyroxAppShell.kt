@@ -195,7 +195,7 @@ private fun VyroxHomePage(onOpen: (VyroxPage) -> Unit) {
         verticalArrangement = Arrangement.spacedBy(14.dp)
     ) {
         Column(Modifier.fillMaxWidth().background(
-            androidx.compose.ui.graphics.Brush.linearGradient(listOf(Color(0xFF242044), Color(0xFF111B2B))),
+            androidx.compose.ui.graphics.Brush.linearGradient(listOf(ShellViolet.copy(alpha = .18f), ShellCard)),
             RoundedCornerShape(22.dp)
         ).padding(22.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
             Text("VYROX", color = ShellText, fontSize = 32.sp, fontWeight = FontWeight.Black, letterSpacing = 4.sp)
