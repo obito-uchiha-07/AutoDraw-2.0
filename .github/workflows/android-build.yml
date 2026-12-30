@@ -1,9 +1,16 @@
-name: AutoDraw Android Build
+name: VYROX-DRAW Android Build
 
 on:
-  push:
-    branches: [main, vyrox-integrated-dashboard, vyrox-source-engine-integration]
   workflow_dispatch:
+    inputs:
+      build_type:
+        description: "Build type"
+        required: true
+        type: choice
+        options:
+          - debug
+          - release
+        default: debug
 
 concurrency:
   group: vyrox-android-build-${{ github.ref }}
@@ -15,12 +22,11 @@ permissions:
 jobs:
   build:
     runs-on: ubuntu-latest
-
     steps:
       - name: Configure Git SHA-256
         run: git config --global init.defaultObjectFormat sha256
 
-      - name: Checkout source
+      - name: Checkout selected branch
         uses: actions/checkout@v5
         with:
           ref: ${{ github.ref }}
@@ -50,12 +56,14 @@ jobs:
           gradle-version: '8.11.1'
 
       - name: Restore persistent debug signing key
+        if: inputs.build_type == 'debug'
         uses: actions/cache@v4
         with:
           path: ~/.android/debug.keystore
           key: autodraw-debug-signing-v1
 
       - name: Ensure persistent debug signing key exists
+        if: inputs.build_type == 'debug'
         shell: bash
         run: |
           set -euo pipefail
@@ -66,50 +74,46 @@ jobs:
           test -s "$HOME/.android/debug.keystore"
           sha256sum "$HOME/.android/debug.keystore"
 
-      - name: Build Debug APK
-        run: gradle assembleDebug
+      - name: Verify release signing secrets
+        if: inputs.build_type == 'release'
+        shell: bash
+        env:
+          VYROX_KEYSTORE_BASE64: ${{ secrets.VYROX_KEYSTORE_BASE64 }}
+          VYROX_STORE_PASSWORD: ${{ secrets.VYROX_STORE_PASSWORD }}
+          VYROX_KEY_ALIAS: ${{ secrets.VYROX_KEY_ALIAS }}
+          VYROX_KEY_PASSWORD: ${{ secrets.VYROX_KEY_PASSWORD }}
+        run: |
+          set -euo pipefail
+          test -n "$VYROX_KEYSTORE_BASE64"
+          test -n "$VYROX_STORE_PASSWORD"
+          test -n "$VYROX_KEY_ALIAS"
+          test -n "$VYROX_KEY_PASSWORD"
 
-      - name: Package and verify single-level APK ZIP
+      - name: Build selected APK
         shell: bash
         run: |
           set -euo pipefail
-          APK="app/build/outputs/apk/debug/app-debug.apk"
-          mkdir -p dist
+          if [ "${{ inputs.build_type }}" = "release" ]; then
+            gradle assembleRelease
+            mkdir -p dist
+            cp app/build/outputs/apk/release/app-release.apk dist/VYROX-DRAW-release.apk
+          else
+            gradle assembleDebug
+            mkdir -p dist
+            cp app/build/outputs/apk/debug/app-debug.apk dist/VYROX-DRAW-debug.apk
+          fi
+          APK="$(find dist -maxdepth 1 -name '*.apk' -print -quit)"
           test -s "$APK"
           unzip -tq "$APK"
-          rm -f dist/VYROX-APK.zip
-          zip -9 -j dist/VYROX-APK.zip "$APK"
-          unzip -tq dist/VYROX-APK.zip
-          mapfile -t ZIP_ENTRIES < <(unzip -Z1 dist/VYROX-APK.zip)
-          test "${#ZIP_ENTRIES[@]}" -eq 1
-          test "${ZIP_ENTRIES[0]}" = "app-debug.apk"
-          unzip -p dist/VYROX-APK.zip app-debug.apk | sha256sum
-          sha256sum dist/VYROX-APK.zip | tee dist/SHA256SUMS.txt
-          ls -lh "$APK" dist/VYROX-APK.zip
+          sha256sum "$APK" | tee dist/SHA256SUMS.txt
+          ls -lh "$APK"
 
-      - name: Upload plain APK artifact
+      - name: Upload APK artifact
         uses: actions/upload-artifact@v4
         with:
-          name: VYROX-APK
+          name: VYROX-DRAW-${{ inputs.build_type }}-${{ github.run_number }}
           path: |
-            app/build/outputs/apk/debug/app-debug.apk
+            dist/*.apk
             dist/SHA256SUMS.txt
           if-no-files-found: error
           compression-level: 0
-
-      - name: Publish single APK ZIP
-        if: github.ref == 'refs/heads/vyrox-integrated-dashboard'
-        env:
-          GH_TOKEN: ${{ github.token }}
-        shell: bash
-        run: |
-          set -euo pipefail
-          RELEASE_ID="$(gh release view autodraw-debug-latest --repo "$GITHUB_REPOSITORY" --json databaseId --jq '.databaseId')"
-          gh api --paginate "repos/$GITHUB_REPOSITORY/releases/$RELEASE_ID/assets" --jq '.[].id' |
-          while read -r ASSET_ID; do
-            [ -n "$ASSET_ID" ] || continue
-            gh api --method DELETE "repos/$GITHUB_REPOSITORY/releases/assets/$ASSET_ID"
-          done
-          gh release upload autodraw-debug-latest dist/VYROX-APK.zip --repo "$GITHUB_REPOSITORY"
-          gh release view autodraw-debug-latest --repo "$GITHUB_REPOSITORY" --json assets --jq '.assets[].name' |
-            grep -Fx 'VYROX-APK.zip'
