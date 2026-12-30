@@ -43,11 +43,11 @@ fun SmartDrawingFrameControl(modifier: Modifier = Modifier) {
             .border(1.dp, VyroxDesign.GlassEdge, RoundedCornerShape(12.dp)).padding(10.dp),
         verticalArrangement = Arrangement.spacedBy(8.dp)
     ) {
-        Text("PRECISION FRAME", color = Color(0xFF00CFFF), fontSize = 10.sp, fontWeight = FontWeight.Bold)
+        Text("PRECISION FRAME", color = Color(0xFF287BFF), fontSize = 12.sp, fontWeight = FontWeight.Bold)
         Box(
             Modifier.fillMaxWidth().shadow(if (pressed) 14.dp else 0.dp, RoundedCornerShape(10.dp), ambientColor = VyroxDesign.AmbientCyan, spotColor = VyroxDesign.AmbientBlue)
                 .background(if (pressed) Color(0xFF17314A) else Color(0xFF101A2B), RoundedCornerShape(10.dp))
-                .border(if (pressed) 2.dp else 1.dp, Color(0xFF00CFFF), RoundedCornerShape(10.dp))
+                .border(if (pressed) 2.dp else 1.dp, Color(0xFF287BFF), RoundedCornerShape(10.dp))
                 .clickable(interactionSource = interaction, indication = null) {
                     if (!allowed) {
                         context.startActivity(Intent(Settings.ACTION_MANAGE_OVERLAY_PERMISSION, Uri.parse("package:" + context.packageName)))
@@ -61,7 +61,7 @@ fun SmartDrawingFrameControl(modifier: Modifier = Modifier) {
                 }.padding(vertical = 14.dp),
             contentAlignment = Alignment.Center
         ) {
-            Text(if (enabled) "PRECISION FRAME  ·  ON" else "ENABLE PRECISION FRAME", color = Color(0xFF00CFFF), fontSize = 10.sp, fontWeight = FontWeight.Bold)
+            Text(if (enabled) "PRECISION FRAME  ·  ON" else "ENABLE PRECISION FRAME", color = Color(0xFF287BFF), fontSize = 12.sp, fontWeight = FontWeight.Bold)
         }
     }
 }

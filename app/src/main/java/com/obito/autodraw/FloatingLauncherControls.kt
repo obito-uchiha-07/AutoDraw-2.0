@@ -47,7 +47,7 @@ fun FloatingLauncherControls(modifier: Modifier = Modifier) {
         }
     }
 
-    val neon = Color(0xFF43F3FF)
+    val neon = Color(0xFF287BFF)
     val pulseTransition = rememberInfiniteTransition(label = "controllerGlow")
     val glowPulse by pulseTransition.animateFloat(
         initialValue = 7f, targetValue = 14f,
@@ -100,7 +100,7 @@ fun FloatingLauncherControls(modifier: Modifier = Modifier) {
         Text(
             text = if (enabled) "DRAW OVERLAY ON" else "ENABLE DRAW OVERLAY",
             color = if (enabled) neon else Color(0xFF9AA9BA),
-            fontSize = 8.sp,
+            fontSize = 12.sp,
             fontWeight = FontWeight.ExtraBold,
             letterSpacing = 1.1.sp,
             maxLines = 1

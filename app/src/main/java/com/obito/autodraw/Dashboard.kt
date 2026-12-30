@@ -744,7 +744,7 @@ fun VyroxDashboard(page: String = "DRAWING", modifier: Modifier = Modifier) {
                                             .clickable(enabled = !drawingActive) { picker.launch("image/*") }, contentAlignment = Alignment.Center) {
                                             Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(6.dp)) {
                                                 Text("◈", color = Cyan, fontSize = 30.sp)
-                                                Text("NO IMAGE SELECTED", color = MaterialTheme.colorScheme.onSurface, fontSize = 10.sp, fontWeight = FontWeight.Bold)
+                                                Text("NO IMAGE SELECTED", color = MaterialTheme.colorScheme.onSurface, fontSize = 12.sp, fontWeight = FontWeight.Bold)
                                             }
                                         }
                                     }
@@ -766,7 +766,7 @@ fun VyroxDashboard(page: String = "DRAWING", modifier: Modifier = Modifier) {
                                         Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(5.dp)) {
                                             Text("◈", color = Cyan, fontSize = 30.sp)
                                             Text(if (processing) "PREPARING DRAWING…" else sessionMessage,
-                                                color = MaterialTheme.colorScheme.onSurface, fontSize = 10.sp, fontWeight = FontWeight.Bold)
+                                                color = MaterialTheme.colorScheme.onSurface, fontSize = 12.sp, fontWeight = FontWeight.Bold)
                                         }
                                     }
                                 }
@@ -815,7 +815,7 @@ fun VyroxDashboard(page: String = "DRAWING", modifier: Modifier = Modifier) {
                                         }
                                         if (queuedImages.isNotEmpty()) {
                                             Text("CURRENT IMAGE  ${queueIndex + 1} / ${queuedImages.size}  ·  ${queuedImages.size} TOTAL",
-                                                color = Cyan, fontSize = 10.sp, fontWeight = FontWeight.Bold)
+                                                color = Cyan, fontSize = 12.sp, fontWeight = FontWeight.Bold)
                                             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                                                 SmallButton("MOVE LEFT", enabled = queueIndex > 0 && !drawingActive) {
                                                     val items = queuedImages.toMutableList()
@@ -834,7 +834,7 @@ fun VyroxDashboard(page: String = "DRAWING", modifier: Modifier = Modifier) {
                                             }
                                         } else {
                                             Text("Your image queue is empty. Add images to build a drawing sequence.",
-                                                color = Muted, fontSize = 11.sp)
+                                                color = Muted, fontSize = 12.sp)
                                         }
                                     }
                                     "TOOLS" -> {
@@ -846,7 +846,7 @@ fun VyroxDashboard(page: String = "DRAWING", modifier: Modifier = Modifier) {
                                             if (imageUri == null) "Select an image to enable the adjustment preview."
                                             else if (processing) "Applying adjustments and rebuilding the drawing preview…"
                                             else "Adjustments are applied automatically to the selected image.",
-                                            color = Muted, fontSize = 10.sp
+                                            color = Muted, fontSize = 12.sp
                                         )
                                         if (imageUri != null) {
                                             SmallButton("REMOVE IMAGE") {
@@ -857,7 +857,7 @@ fun VyroxDashboard(page: String = "DRAWING", modifier: Modifier = Modifier) {
                                     }
                                     "PROJECTS" -> {
                                         NeonButton("MANAGE SAVED PROJECTS") { savedProjects = VyroxProjectStore.list(context); showProjectsDialog = true }
-                                        Text("${savedProjects.size} SAVED PROJECTS", color = Cyan, fontSize = 10.sp, fontWeight = FontWeight.Bold)
+                                        Text("${savedProjects.size} SAVED PROJECTS", color = Cyan, fontSize = 12.sp, fontWeight = FontWeight.Bold)
                                     }
                                 }
                                 if (page == "QUEUE" && queuedImages.isNotEmpty()) {
@@ -873,9 +873,9 @@ fun VyroxDashboard(page: String = "DRAWING", modifier: Modifier = Modifier) {
                                             Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
                                                 Text("Image ${index + 1}", color = MaterialTheme.colorScheme.onSurface, fontWeight = FontWeight.SemiBold, fontSize = 12.sp)
                                                 Text(if (index == queueIndex) "Active image" else "Tap to select",
-                                                    color = Muted, fontSize = 9.sp)
+                                                    color = Muted, fontSize = 12.sp)
                                             }
-                                            if (index == queueIndex) Text("ACTIVE", color = Neon, fontSize = 9.sp, fontWeight = FontWeight.Bold)
+                                            if (index == queueIndex) Text("ACTIVE", color = Neon, fontSize = 12.sp, fontWeight = FontWeight.Bold)
                                             SmallButton("↑", enabled = index > 0 && !drawingActive) {
                                                 val items = queuedImages.toMutableList()
                                                 val item = items.removeAt(index)
@@ -906,7 +906,7 @@ fun VyroxDashboard(page: String = "DRAWING", modifier: Modifier = Modifier) {
                             if (page == "DRAWING" && !showAdjustments) {
 
                             PanelCard("DRAWING WORKFLOW", "") {
-                                Text("DRAWING STYLE", color = Neon, fontSize = 10.sp, fontWeight = FontWeight.Bold)
+                                Text("DRAWING STYLE", color = Neon, fontSize = 12.sp, fontWeight = FontWeight.Bold)
                                 val modes = listOf("OUTLINE", "COLOR", "COLOR-QUANTIZATION", "SHADING", "BLACK & WHITE", "12-SHADE", "SKETCH", "COMIC", "PIXEL ART", "DITHER")
                                 modes.chunked(2).forEach { rowModes ->
                                     Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -931,7 +931,7 @@ fun VyroxDashboard(page: String = "DRAWING", modifier: Modifier = Modifier) {
                                 }
                                 // Expose the mode-specific processing styles. These options
                                 // were defined previously but were not rendered in the dashboard.
-                                Text("STYLE PRESET", color = Muted, fontSize = 9.sp, fontWeight = FontWeight.Bold)
+                                Text("STYLE PRESET", color = Muted, fontSize = 12.sp, fontWeight = FontWeight.Bold)
                                 Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                                     subModesFor(mode).forEach { style ->
                                         ModeChip(style, subMode == style, Modifier.weight(1f)) {
@@ -951,7 +951,7 @@ fun VyroxDashboard(page: String = "DRAWING", modifier: Modifier = Modifier) {
                                     Text(
                                         if (ColorPalette.isLoaded) (if (mode == "12-SHADE") "12 GREYSCALE PENS READY · FIRST 12 PALETTE SLOTS" else if (mode == "COLOR-QUANTIZATION") "120 / 120 SWATCHES · 6-BIT RGB QUANTIZATION ACTIVE" else "120 / 120 SWATCHES LOADED · ORIGINAL COLOUR SYSTEM")
                                         else "LOAD THE ORIGINAL 120-COLOUR PALETTE FIRST.",
-                                        color = if (ColorPalette.isLoaded) Cyan else Muted, fontSize = 9.sp
+                                        color = if (ColorPalette.isLoaded) Cyan else Muted, fontSize = 12.sp
                                     )
                                     if (ColorPalette.isLoaded) {
                                         Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically,
@@ -961,7 +961,7 @@ fun VyroxDashboard(page: String = "DRAWING", modifier: Modifier = Modifier) {
                                                 RoundedCornerShape(3.dp)
                                             ).border(1.dp, MaterialTheme.colorScheme.onSurface, RoundedCornerShape(3.dp)))
                                             Text("SLOT 1 · BLACK · " + (ColorPalette.hexAt(0) ?: "#000000"),
-                                                color = MaterialTheme.colorScheme.onSurface, fontSize = 9.sp)
+                                                color = MaterialTheme.colorScheme.onSurface, fontSize = 12.sp)
                                         }
                                     }
                                     NeonButton(if (ColorPalette.isLoaded) "REPLACE / RELOAD ORIGINAL PALETTE" else "LOAD ORIGINAL PALETTE") {
@@ -993,24 +993,24 @@ fun VyroxDashboard(page: String = "DRAWING", modifier: Modifier = Modifier) {
                                     }
                                     when (selectedAdjustment) {
                                         "DETAIL" -> {
-                                            Text("DETAIL · " + detailLevel.toInt() + "%", color = Neon, fontSize = 10.sp, fontWeight = FontWeight.Bold)
+                                            Text("DETAIL · " + detailLevel.toInt() + "%", color = Neon, fontSize = 12.sp, fontWeight = FontWeight.Bold)
                                             Slider(value = detailLevel, onValueChange = { detailLevel = it }, valueRange = 0f..100f,
                                                 enabled = imageUri != null && !drawingActive && !processing && mode !in setOf("COLOR", "COLOR-QUANTIZATION", "12-SHADE"))
                                         }
                                         "BRIGHTNESS" -> {
-                                            Text("BRIGHTNESS · " + brightness.toInt(), color = Neon, fontSize = 10.sp, fontWeight = FontWeight.Bold)
+                                            Text("BRIGHTNESS · " + brightness.toInt(), color = Neon, fontSize = 12.sp, fontWeight = FontWeight.Bold)
                                             Slider(value = brightness, onValueChange = { brightness = it }, valueRange = -100f..100f, enabled = imageUri != null && !drawingActive && !processing)
                                         }
                                         "CONTRAST" -> {
-                                            Text("CONTRAST · " + "%.2f".format(contrast), color = Neon, fontSize = 10.sp, fontWeight = FontWeight.Bold)
+                                            Text("CONTRAST · " + "%.2f".format(contrast), color = Neon, fontSize = 12.sp, fontWeight = FontWeight.Bold)
                                             Slider(value = contrast, onValueChange = { contrast = it }, valueRange = 0.5f..2f, enabled = imageUri != null && !drawingActive && !processing)
                                         }
                                         "SHARPEN" -> {
-                                            Text("SHARPEN · " + "%.1f".format(sharpenAmount), color = Neon, fontSize = 10.sp, fontWeight = FontWeight.Bold)
+                                            Text("SHARPEN · " + "%.1f".format(sharpenAmount), color = Neon, fontSize = 12.sp, fontWeight = FontWeight.Bold)
                                             Slider(value = sharpenAmount, onValueChange = { sharpenAmount = it }, valueRange = 0f..2f, enabled = imageUri != null && !drawingActive && !processing)
                                         }
                                         "CENTER CROP" -> {
-                                            Text("CENTER CROP INSET · " + cropInsetPercent + "%", color = Neon, fontSize = 10.sp, fontWeight = FontWeight.Bold)
+                                            Text("CENTER CROP INSET · " + cropInsetPercent + "%", color = Neon, fontSize = 12.sp, fontWeight = FontWeight.Bold)
                                             Slider(value = cropInsetPercent.toFloat(), onValueChange = { cropInsetPercent = it.toInt() }, valueRange = 0f..20f, steps = 19, enabled = imageUri != null && !drawingActive && !processing)
                                         }
                                     }
@@ -1043,9 +1043,9 @@ fun VyroxDashboard(page: String = "DRAWING", modifier: Modifier = Modifier) {
                                     ).forEach { (label, value) ->
                                         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween,
                                             verticalAlignment = Alignment.CenterVertically) {
-                                            Text(label, color = Muted, fontSize = 9.sp, fontWeight = FontWeight.Bold)
+                                            Text(label, color = Muted, fontSize = 12.sp, fontWeight = FontWeight.Bold)
                                             Text(value, color = if (value.contains("NOT ENABLED") || value.contains("NOT ALLOWED")) Color(0xFFFFB45B) else Cyan,
-                                                fontSize = 9.sp, fontWeight = FontWeight.SemiBold, maxLines = 2)
+                                                fontSize = 12.sp, fontWeight = FontWeight.SemiBold, maxLines = 2)
                                         }
                                     }
                                 }
@@ -1071,10 +1071,10 @@ fun VyroxDashboard(page: String = "DRAWING", modifier: Modifier = Modifier) {
                             PanelCard("DEVICE READINESS", "LOCAL CHECKS BEFORE DRAWING") {
                                 val am = context.getSystemService(android.content.Context.ACTIVITY_SERVICE) as ActivityManager
                                 val overlayAllowed = if (Build.VERSION.SDK_INT >= 23) Settings.canDrawOverlays(context) else true
-                                Text("ANDROID ${Build.VERSION.RELEASE} · API ${Build.VERSION.SDK_INT}", color = MaterialTheme.colorScheme.onSurface, fontSize = 10.sp)
-                                Text("MEMORY CLASS ${am.memoryClass} MB · LOW RAM ${am.isLowRamDevice}", color = Muted, fontSize = 9.sp)
-                                Text("ACCESSIBILITY · ${if (accessibilityEnabled) "ENABLED" else "NOT ENABLED"}", color = if (accessibilityEnabled) Neon else Color(0xFFFFB45B), fontSize = 10.sp)
-                                Text("FLOATING OVERLAY · ${if (overlayAllowed) "ALLOWED" else "NOT ALLOWED"}", color = if (overlayAllowed) Neon else Color(0xFFFFB45B), fontSize = 10.sp)
+                                Text("ANDROID ${Build.VERSION.RELEASE} · API ${Build.VERSION.SDK_INT}", color = MaterialTheme.colorScheme.onSurface, fontSize = 12.sp)
+                                Text("MEMORY CLASS ${am.memoryClass} MB · LOW RAM ${am.isLowRamDevice}", color = Muted, fontSize = 12.sp)
+                                Text("ACCESSIBILITY · ${if (accessibilityEnabled) "ENABLED" else "NOT ENABLED"}", color = if (accessibilityEnabled) Neon else Color(0xFFFFB45B), fontSize = 12.sp)
+                                Text("FLOATING OVERLAY · ${if (overlayAllowed) "ALLOWED" else "NOT ALLOWED"}", color = if (overlayAllowed) Neon else Color(0xFFFFB45B), fontSize = 12.sp)
                                 if (!overlayAllowed) OutlinedButton(onClick = {
                                     context.startActivity(Intent(Settings.ACTION_MANAGE_OVERLAY_PERMISSION, Uri.parse("package:${context.packageName}")))
                                 }, modifier = Modifier.fillMaxWidth()) { Text("ENABLE FLOATING OVERLAY") }
@@ -1163,7 +1163,7 @@ fun VyroxDashboard(page: String = "DRAWING", modifier: Modifier = Modifier) {
                                                 val thumbnail = remember(project.imagePath) { BitmapFactory.decodeFile(project.imagePath, BitmapFactory.Options().apply { inSampleSize = 8 }) }
                                                 if (thumbnail != null) Image(thumbnail.asImageBitmap(), null, Modifier.fillMaxWidth().height(82.dp), contentScale = ContentScale.Crop)
                                                 Text(project.name, fontWeight = FontWeight.Bold, maxLines = 1, fontSize = 12.sp)
-                                                Text(project.mode, color = Muted, fontSize = 10.sp)
+                                                Text(project.mode, color = Muted, fontSize = 12.sp)
                                                 TextButton(onClick = {
                                                     openSavedProject(project)
                                                 }) { Text("OPEN") }
@@ -1184,7 +1184,7 @@ fun VyroxDashboard(page: String = "DRAWING", modifier: Modifier = Modifier) {
                                         if (thumbnail != null) Image(thumbnail.asImageBitmap(), null, Modifier.size(52.dp), contentScale = ContentScale.Crop)
                                         Column(Modifier.weight(1f).padding(start = 8.dp)) {
                                             Text(project.name, fontWeight = FontWeight.Bold)
-                                            Text("${project.mode} · ${java.text.SimpleDateFormat("dd MMM yyyy, HH:mm", java.util.Locale.getDefault()).format(java.util.Date(project.savedAt))}", fontSize = 10.sp, color = Muted)
+                                            Text("${project.mode} · ${java.text.SimpleDateFormat("dd MMM yyyy, HH:mm", java.util.Locale.getDefault()).format(java.util.Date(project.savedAt))}", fontSize = 12.sp, color = Muted)
                                         }
                                         TextButton(onClick = {
                                             openSavedProject(project)
@@ -1272,7 +1272,7 @@ private fun SpeedExecutionControls() {
     }
     Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-            Text("DRAWING SPEED", color = Muted, fontSize = 10.sp, fontWeight = FontWeight.Bold)
+            Text("DRAWING SPEED", color = Muted, fontSize = 12.sp, fontWeight = FontWeight.Bold)
             Text("${"%.1f".format(sliderValue)} / 15", color = Neon, fontSize = 15.sp, fontWeight = FontWeight.Bold)
         }
         Slider(value = sliderValue, onValueChange = {
@@ -1282,8 +1282,8 @@ private fun SpeedExecutionControls() {
             VyroxDrawingSession.updateMasterSpeed(selected)
         }, valueRange = 1f..15f, steps = 27)
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-            Text("1 · PRECISE", color = Muted, fontSize = 9.sp)
-            Text("15 · FAST", color = Muted, fontSize = 9.sp)
+            Text("1 · PRECISE", color = Muted, fontSize = 12.sp)
+            Text("15 · FAST", color = Muted, fontSize = 12.sp)
         }
     }
 }
@@ -1304,19 +1304,19 @@ private fun ActionTile(
         horizontalAlignment = Alignment.CenterHorizontally,
         verticalArrangement = Arrangement.spacedBy(2.dp)
     ) {
-        Text(glyph, color = if (enabled) Color(0xFF43F3FF) else Muted, fontSize = 12.sp, fontWeight = FontWeight.Bold)
-        Text(title, color = if (enabled) Color(0xFFF5FAFF) else Muted, fontSize = 8.sp, fontWeight = FontWeight.Bold, maxLines = 1)
-        Text(subtitle, color = if (selected) Cyan else Muted, fontSize = 7.sp, maxLines = 1)
+        Text(glyph, color = if (enabled) Color(0xFF287BFF) else Muted, fontSize = 12.sp, fontWeight = FontWeight.Bold)
+        Text(title, color = if (enabled) Color(0xFFF5FAFF) else Muted, fontSize = 12.sp, fontWeight = FontWeight.Bold, maxLines = 1)
+        Text(subtitle, color = if (selected) Cyan else Muted, fontSize = 12.sp, maxLines = 1)
     }
 }
 private fun uiAccent(label: String): Color {
     val value = label.uppercase()
     return when {
         listOf("REMOVE", "CLEAR", "DELETE", "STOP", "EXIT").any { value.contains(it) } -> Color(0xFFFF4568)
-        listOf("SAVE", "PROJECT", "EXPORT", "DUPLICATE").any { value.contains(it) } -> Color(0xFFA855F7)
+        listOf("SAVE", "PROJECT", "EXPORT", "DUPLICATE").any { value.contains(it) } -> Color(0xFF287BFF)
         listOf("RESET", "RELOAD", "REPLACE").any { value.contains(it) } -> Color(0xFFFFB547)
         listOf("NEXT", "PREVIOUS", "MOVE", "QUEUE").any { value.contains(it) } -> Color(0xFF287BFF)
-        listOf("IMAGE", "PHOTO", "SELECT", "ADD").any { value.contains(it) } -> Color(0xFF00CFFF)
+        listOf("IMAGE", "PHOTO", "SELECT", "ADD").any { value.contains(it) } -> Color(0xFF287BFF)
         else -> Color(0xFF20E3A2)
     }
 }
@@ -1383,7 +1383,7 @@ private fun NeonButton(text: String, onClick: () -> Unit) {
         .padding(horizontal = 10.dp), contentAlignment = Alignment.Center) {
         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             Text(uiGlyph(text), color = Color(0xFF07111D), fontSize = 16.sp, fontWeight = FontWeight.Black)
-            Text(text, color = Color(0xFF07111D), fontSize = 10.sp, fontWeight = FontWeight.ExtraBold,
+            Text(text, color = Color(0xFF07111D), fontSize = 12.sp, fontWeight = FontWeight.ExtraBold,
                 letterSpacing = .55.sp, maxLines = 1)
         }
     }
@@ -1404,7 +1404,7 @@ private fun ModeChip(text: String, selected: Boolean, modifier: Modifier = Modif
         horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(2.dp)) {
         Text(uiGlyph(text), color = accent, fontSize = 14.sp, fontWeight = FontWeight.Bold)
         Text(text, color = if (selected || pressed) accent else MaterialTheme.colorScheme.onSurface,
-            fontSize = 8.sp, fontWeight = FontWeight.Bold, maxLines = 2, lineHeight = 10.sp,
+            fontSize = 12.sp, fontWeight = FontWeight.Bold, maxLines = 2, lineHeight = 10.sp,
             textAlign = androidx.compose.ui.text.style.TextAlign.Center)
     }
 }
@@ -1421,7 +1421,7 @@ private fun SmallButton(text: String, enabled: Boolean = true, modifier: Modifie
         .padding(horizontal = 8.dp, vertical = 6.dp), contentAlignment = Alignment.Center) {
         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(4.dp)) {
             Text(uiGlyph(text), color = if (enabled) accent else Muted, fontSize = 12.sp, fontWeight = FontWeight.Bold)
-            Text(text, color = if (enabled) Color(0xFFF5FAFF) else Muted, fontSize = 8.sp,
+            Text(text, color = if (enabled) Color(0xFFF5FAFF) else Muted, fontSize = 12.sp,
                 fontWeight = FontWeight.Bold, letterSpacing = .1.sp, maxLines = 1)
         }
     }

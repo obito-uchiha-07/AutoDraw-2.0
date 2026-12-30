@@ -60,12 +60,12 @@ private enum class VyroxPage(val label: String, val icon: String) {
     DRAWING("Drawing", "✎"), TOOLS("Image Tools", "◈"), QUEUE("Image Queue", "▤")
 }
 private fun shellAccent(page: VyroxPage): Color = when (page) {
-    VyroxPage.HOME, VyroxPage.DRAWING -> Color(0xFF00CFFF)
-    VyroxPage.PROJECTS -> Color(0xFFA855F7)
+    VyroxPage.HOME, VyroxPage.DRAWING -> Color(0xFF287BFF)
+    VyroxPage.PROJECTS -> Color(0xFF287BFF)
     VyroxPage.SETTINGS -> Color(0xFFFFB547)
     VyroxPage.DRAWING_VIEW -> Color(0xFF20E3A2)
     VyroxPage.PERMISSIONS -> Color(0xFF287BFF)
-    VyroxPage.HELP -> Color(0xFF43F3FF)
+    VyroxPage.HELP -> Color(0xFF287BFF)
     VyroxPage.ABOUT -> Color(0xFFFF6B9A)
     VyroxPage.TOOLS -> Color(0xFFFFB547)
     VyroxPage.QUEUE -> Color(0xFF287BFF)
@@ -83,7 +83,7 @@ fun VyroxAppShell() {
         else -> true
     }
     val scheme = if (darkTheme) darkColorScheme(
-        primary = Color(0xFF00CFFF), secondary = Color(0xFF287BFF),
+        primary = Color(0xFF287BFF), secondary = Color(0xFF287BFF),
         background = Color(0xFF070B14), surface = Color(0xFF101A2B), surfaceVariant = Color(0xFF14263B), outlineVariant = Color(0xFF287BFF),
         onBackground = Color(0xFFF5FAFF), onSurface = Color(0xFFF5FAFF),
         onSurfaceVariant = Color(0xFF9AAEC4)
@@ -128,7 +128,7 @@ private fun VyroxAppShellContent(theme: String, onThemeChange: (String) -> Unit)
             ) {
                 Column(Modifier.padding(18.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
                     Text("VYROX", color = ShellText, fontSize = 25.sp, fontWeight = FontWeight.Black, letterSpacing = 3.sp)
-                    Text("DRAWING WORKSPACE", color = ShellBlue, fontSize = 10.sp)
+                    Text("DRAWING WORKSPACE", color = ShellBlue, fontSize = 12.sp)
                 }
                 HorizontalDivider(color = ShellViolet.copy(alpha = .48f))
                 listOf(VyroxPage.HOME, VyroxPage.DRAWING_VIEW, VyroxPage.PROJECTS, VyroxPage.SETTINGS, VyroxPage.PERMISSIONS, VyroxPage.HELP, VyroxPage.ABOUT).forEach { item ->
@@ -205,14 +205,16 @@ private fun VyroxAppShellContent(theme: String, onThemeChange: (String) -> Unit)
                             color = ShellText, fontSize = VyroxDesign.TYPE_SECTION.sp, fontWeight = FontWeight.ExtraBold,
                             letterSpacing = .7.sp, maxLines = 1, softWrap = false
                         )
-                        Text("OBITO UCHIHA", color = ShellBlue, fontSize = 9.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.5.sp, maxLines = 1)
+                        Text("OBITO UCHIHA", color = ShellBlue, fontSize = 12.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.5.sp, maxLines = 1)
                     }
                     Text("V", color = ShellBlue, fontSize = 19.sp, fontWeight = FontWeight.Black)
                 }
             },
             bottomBar = {},
         ) { padding ->
-            Box(Modifier.fillMaxSize().padding(padding)) {
+            Column(Modifier.fillMaxSize().padding(padding)) {
+            if (page == VyroxPage.HOME) VyroxSetupCard { page = VyroxPage.PERMISSIONS }
+            Box(Modifier.weight(1f).fillMaxWidth()) {
                 val dashboardPage = page in setOf(VyroxPage.HOME, VyroxPage.PROJECTS, VyroxPage.DRAWING_VIEW, VyroxPage.QUEUE)
                 VyroxDashboard(
                     page = when (page) {
@@ -249,6 +251,7 @@ private fun VyroxAppShellContent(theme: String, onThemeChange: (String) -> Unit)
                         "Back to Home"
                     ) { page = VyroxPage.HOME }
                 }
+            }
             }
         }
     }
@@ -317,15 +320,15 @@ private fun VyroxPermissionsPage() {
             OutlinedButton(onClick = { refreshStatus() }) { Text("Refresh") }
         }
         ShellCard("Accessibility Service", if (accessibility) "Enabled" else "Required for drawing automation", "✓") {
-            Text(if (accessibility) "VYROX drawing accessibility is enabled." else "Enable VYROX in Android Accessibility settings, then return here to verify.", color = ShellMuted, fontSize = 11.sp)
+            Text(if (accessibility) "VYROX drawing accessibility is enabled." else "Enable VYROX in Android Accessibility settings, then return here to verify.", color = ShellMuted, fontSize = 12.sp)
             Button(onClick = { context.startActivity(Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS)) }) { Text("Open Accessibility Settings") }
         }
         ShellCard("Display Over Other Apps", if (overlay) "Enabled" else "Required for floating controls", "▣") {
-            Text("Allows the Floating Controller and Smart Drawing Frame to appear over your drawing app.", color = ShellMuted, fontSize = 11.sp)
+            Text("Allows the Floating Controller and Smart Drawing Frame to appear over your drawing app.", color = ShellMuted, fontSize = 12.sp)
             Button(onClick = { context.startActivity(Intent(Settings.ACTION_MANAGE_OVERLAY_PERMISSION, Uri.parse("package:${context.packageName}"))) }) { Text("Open Overlay Permission") }
         }
         ShellCard("Notifications", if (notification) "Allowed" else "Not allowed", "♢") {
-            Text("Notifications help Android show foreground-service status while the floating controller is active.", color = ShellMuted, fontSize = 11.sp)
+            Text("Notifications help Android show foreground-service status while the floating controller is active.", color = ShellMuted, fontSize = 12.sp)
             if (Build.VERSION.SDK_INT >= 33 && !notification) {
                 Button(onClick = { notificationPermissionLauncher.launch(android.Manifest.permission.POST_NOTIFICATIONS) }) {
                     Text("Allow Notifications")
@@ -337,18 +340,18 @@ private fun VyroxPermissionsPage() {
             }
         }
         ShellCard("Battery Optimisation", if (batteryExempt) "Exemption granted" else "Optimisation may restrict background work", "▤") {
-            Text("Some Android versions may pause background services to save battery. Behaviour depends on the device manufacturer.", color = ShellMuted, fontSize = 11.sp)
+            Text("Some Android versions may pause background services to save battery. Behaviour depends on the device manufacturer.", color = ShellMuted, fontSize = 12.sp)
             OutlinedButton(onClick = { context.startActivity(Intent(Settings.ACTION_IGNORE_BATTERY_OPTIMIZATION_SETTINGS)) }) { Text("Open Battery Settings") }
         }
         ShellCard("Photos & Media", "Use Android's system photo picker", "◈") {
-            Text("VYROX selects images through Android's system photo picker and does not need broad access to the full media library for normal image selection.", color = ShellMuted, fontSize = 11.sp)
+            Text("VYROX selects images through Android's system photo picker and does not need broad access to the full media library for normal image selection.", color = ShellMuted, fontSize = 12.sp)
             OutlinedButton(onClick = { openAppDetails() }) { Text("Open App Settings") }
         }
         ShellCard("Background Operation", "Foreground service and device restrictions", "◉") {
-            Text("Keep VYROX and the target drawing app available during long sessions. If Android stops a service, reopen VYROX and verify these permissions.", color = ShellMuted, fontSize = 11.sp)
+            Text("Keep VYROX and the target drawing app available during long sessions. If Android stops a service, reopen VYROX and verify these permissions.", color = ShellMuted, fontSize = 12.sp)
             OutlinedButton(onClick = { openAppDetails() }) { Text("Open VYROX App Settings") }
         }
-        Text("Android requires you to approve protected permissions manually. VYROX cannot grant Accessibility or overlay access automatically.", color = ShellMuted, fontSize = 11.sp)
+        Text("Android requires you to approve protected permissions manually. VYROX cannot grant Accessibility or overlay access automatically.", color = ShellMuted, fontSize = 12.sp)
     }
 }
 @Composable
@@ -373,9 +376,9 @@ private fun ShellCard(title: String, subtitle: String, icon: String, content: @C
     ) {
         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
             val iconAccent = when (title.lowercase()) {
-                "appearance" -> Color(0xFFA855F7)
+                "appearance" -> Color(0xFF287BFF)
                 "app updates" -> Color(0xFF20E3A2)
-                "floating controller" -> Color(0xFF00CFFF)
+                "floating controller" -> Color(0xFF287BFF)
                 "smart drawing frame" -> Color(0xFF287BFF)
                 "drawing speed" -> Color(0xFFFFB547)
                 else -> ShellBlue
@@ -386,9 +389,30 @@ private fun ShellCard(title: String, subtitle: String, icon: String, content: @C
             }
             Column {
                 Text(title, color = ShellText, fontWeight = FontWeight.Bold, fontSize = 15.sp)
-                Text(subtitle, color = ShellMuted, fontSize = 11.sp)
+                Text(subtitle, color = ShellMuted, fontSize = 12.sp)
             }
         }
         content()
+    }
+}
+
+@Composable
+private fun VyroxSetupCard(onOpen: () -> Unit) {
+    val context = LocalContext.current
+    fun missing(): List<String> = buildList {
+        val services = Settings.Secure.getString(context.contentResolver, Settings.Secure.ENABLED_ACCESSIBILITY_SERVICES)
+        if (services?.contains(context.packageName, true) != true) add("Accessibility: drawing ke liye")
+        if (Build.VERSION.SDK_INT >= 23 && !Settings.canDrawOverlays(context)) add("Overlay: floating button ke liye")
+    }
+    var pending by remember { mutableStateOf(missing()) }
+    LaunchedEffect(Unit) { while (true) { pending = missing(); kotlinx.coroutines.delay(1500) } }
+    if (pending.isEmpty()) return
+    Column(
+        Modifier.fillMaxWidth().padding(14.dp).background(ShellCard, RoundedCornerShape(16.dp)).padding(16.dp),
+        verticalArrangement = Arrangement.spacedBy(8.dp)
+    ) {
+        Text("Setup poora karo (${pending.size} baaki)", color = ShellText, fontSize = 16.sp, fontWeight = FontWeight.Bold)
+        pending.forEachIndexed { i, item -> Text("${i + 1}. $item", color = ShellMuted, fontSize = 14.sp) }
+        Button(onClick = onOpen, modifier = Modifier.fillMaxWidth()) { Text("Permissions kholo") }
     }
 }
