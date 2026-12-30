@@ -595,7 +595,7 @@ fun VyroxDashboard(page: String = "DRAWING", modifier: Modifier = Modifier) {
                     verticalArrangement = Arrangement.spacedBy(10.dp)
                 ) {
                     run {
-                            if (page in setOf("DRAWING", "QUEUE", "PROJECTS")) {
+                            if (page in setOf("DRAWING", "TOOLS", "QUEUE", "PROJECTS")) {
                             PanelCard("DRAWING WORKSPACE", "EXACT STROKE-PLAN PREVIEW · SAME ROUTE USED ON THE TARGET CANVAS") {
                                 if (strokePlan != null) {
                                     // Render the actual generated strokes, not merely the source
@@ -667,6 +667,24 @@ fun VyroxDashboard(page: String = "DRAWING", modifier: Modifier = Modifier) {
                                                         queueIndex += 1
                                                     }
                                                 }
+                                            }
+                                        }
+                                    }
+                                    "TOOLS" -> {
+                                        NeonButton(if (imageUri == null) "＋  SELECT IMAGE" else "CHANGE IMAGE") {
+                                            if (!drawingActive) picker.launch("image/*")
+                                            else Toast.makeText(context, "Stop drawing before changing the image", Toast.LENGTH_SHORT).show()
+                                        }
+                                        Text(
+                                            if (imageUri == null) "Select an image to enable the adjustment preview."
+                                            else if (processing) "Applying adjustments and rebuilding the drawing preview…"
+                                            else "Adjustments are applied automatically to the selected image.",
+                                            color = Muted, fontSize = 10.sp
+                                        )
+                                        if (imageUri != null) {
+                                            SmallButton("REMOVE IMAGE") {
+                                                if (!drawingActive) resetSession("READY · SELECT AN IMAGE")
+                                                else Toast.makeText(context, "Stop drawing before removing the image", Toast.LENGTH_SHORT).show()
                                             }
                                         }
                                     }
@@ -765,21 +783,27 @@ fun VyroxDashboard(page: String = "DRAWING", modifier: Modifier = Modifier) {
                             }
                             if (page == "TOOLS") {
                             PanelCard("IMAGE ADJUSTMENTS", "TUNE THE SOURCE BEFORE BUILDING THE DRAWING PLAN") {
+                                if (imageUri == null) {
+                                    Text("No image selected. Select an image above to start editing.", color = Muted, fontSize = 11.sp)
+                                }
+                                if (drawingActive) {
+                                    Text("Image adjustments are locked while drawing is active. Stop the current session to edit.", color = Color(0xFFFFB45B), fontSize = 10.sp)
+                                }
                                 Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
                                     Text("DETAIL", color = Muted, fontSize = 10.sp, fontWeight = FontWeight.Bold)
                                     Text("${detailLevel.toInt()}%", color = Neon, fontSize = 10.sp, fontWeight = FontWeight.Bold)
                                 }
-                                Slider(value = detailLevel, onValueChange = { detailLevel = it }, valueRange = 0f..100f)
+                                Slider(value = detailLevel, onValueChange = { detailLevel = it }, valueRange = 0f..100f, enabled = imageUri != null && !drawingActive && !processing)
                                 Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
                                     Text("BRIGHTNESS", color = Muted, fontSize = 10.sp, fontWeight = FontWeight.Bold)
                                     Text("${brightness.toInt()}", color = Neon, fontSize = 10.sp, fontWeight = FontWeight.Bold)
                                 }
-                                Slider(value = brightness, onValueChange = { brightness = it }, valueRange = -100f..100f)
+                                Slider(value = brightness, onValueChange = { brightness = it }, valueRange = -100f..100f, enabled = imageUri != null && !drawingActive && !processing)
                                 Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
                                     Text("CONTRAST", color = Muted, fontSize = 10.sp, fontWeight = FontWeight.Bold)
                                     Text("%.2f".format(contrast), color = Neon, fontSize = 10.sp, fontWeight = FontWeight.Bold)
                                 }
-                                Slider(value = contrast, onValueChange = { contrast = it }, valueRange = 0.5f..2f)
+                                Slider(value = contrast, onValueChange = { contrast = it }, valueRange = 0.5f..2f, enabled = imageUri != null && !drawingActive && !processing)
                                 Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                                     SmallButton("ROTATE 90°") { rotationDegrees = (rotationDegrees + 90) % 360 }
                                     SmallButton(if (flipHorizontal) "FLIP H ✓" else "FLIP H") { flipHorizontal = !flipHorizontal }
@@ -789,7 +813,7 @@ fun VyroxDashboard(page: String = "DRAWING", modifier: Modifier = Modifier) {
                                     Text("SHARPEN", color = Muted, fontSize = 10.sp, fontWeight = FontWeight.Bold)
                                     Text("%.1f".format(sharpenAmount), color = Neon, fontSize = 10.sp, fontWeight = FontWeight.Bold)
                                 }
-                                Slider(value = sharpenAmount, onValueChange = { sharpenAmount = it }, valueRange = 0f..2f)
+                                Slider(value = sharpenAmount, onValueChange = { sharpenAmount = it }, valueRange = 0f..2f, enabled = imageUri != null && !drawingActive && !processing)
                                 Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End) {
                                     SmallButton(if (invertImage) "INVERT ON" else "INVERT OFF") { invertImage = !invertImage }
                                 }
@@ -797,7 +821,7 @@ fun VyroxDashboard(page: String = "DRAWING", modifier: Modifier = Modifier) {
                                     Text("CENTER CROP INSET", color = Muted, fontSize = 10.sp, fontWeight = FontWeight.Bold)
                                     Text("${cropInsetPercent}%", color = Neon, fontSize = 10.sp, fontWeight = FontWeight.Bold)
                                 }
-                                Slider(value = cropInsetPercent.toFloat(), onValueChange = { cropInsetPercent = it.toInt() }, valueRange = 0f..20f, steps = 19)
+                                Slider(value = cropInsetPercent.toFloat(), onValueChange = { cropInsetPercent = it.toInt() }, valueRange = 0f..20f, steps = 19, enabled = imageUri != null && !drawingActive && !processing)
                                 Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End) {
                                     SmallButton("RESET ADJUSTMENTS") {
                                         detailLevel = 70f; brightness = 0f; contrast = 1f
