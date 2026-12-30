@@ -280,7 +280,10 @@ object VyroxStrokePlanner {
                 val color = routeColor(pixels[index])
                 val start = x
                 x++
-                while (x < width && isDrawable(pixels[y * width + x], x, y)) x++
+                // Orientation spans must stop at colour boundaries too. Otherwise
+                // a long neighbouring colour can steal ownership and leave pinholes.
+                while (x < width && isDrawable(pixels[y * width + x], x, y) &&
+                    routeColor(pixels[y * width + x]) == color) x++
                 val span = x - start
                 for (column in start until x) horizontalSpan[y * width + column] = span
             }
@@ -296,7 +299,10 @@ object VyroxStrokePlanner {
                 val color = routeColor(pixels[index])
                 val start = y
                 y++
-                while (y < height && isDrawable(pixels[y * width + x], x, y)) y++
+                // Match the horizontal pass: never measure a vertical run across
+                // a palette boundary, or its pixels can be assigned incorrectly.
+                while (y < height && isDrawable(pixels[y * width + x], x, y) &&
+                    routeColor(pixels[y * width + x]) == color) y++
                 val span = y - start
                 for (row in start until y) verticalSpan[row * width + x] = span
             }
