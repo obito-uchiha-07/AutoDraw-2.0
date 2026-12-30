@@ -153,7 +153,7 @@ object ImageProcessor {
             working = sharpenGray(working, width, height, sharpen.coerceIn(0f, 2f))
         }
         // Remove only a near-uniform light background connected to the image border.
-        if (clearBackground && mode in listOf("OUTLINE", "SKETCH", "COMIC")) {
+        if (clearBackground && mode !in setOf("COLOR", "COLOR-QUANTIZATION")) {
             working = removeUniformLightBackground(working, width, height)
         }
         if (mode in listOf("OUTLINE", "BLACK & WHITE", "SKETCH", "COMIC")) {
