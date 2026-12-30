@@ -209,8 +209,7 @@ class VyroxFloatingService : Service() {
             elevation = dp(10).toFloat()
             contentDescription = "Open VYROX floating drawing controller"
         }
-        val bubbleSize = prefs.getInt("bubble_size_dp", 44).coerceIn(32, 72)
-        addOverlay(bubble, dp(bubbleSize), dp(bubbleSize), bubble, compact = true)
+        addOverlay(bubble, dp(30), dp(30), bubble, compact = true)
         bubble.setOnTouchListener { _, event ->
             val lp = params ?: return@setOnTouchListener false
             when (event.actionMasked) {
@@ -485,7 +484,7 @@ class VyroxFloatingService : Service() {
 
         val screenW = resources.displayMetrics.widthPixels
         val w = prefs.getInt("panel_width", (screenW * 0.94f).toInt()).coerceIn(dp(190), (screenW * 0.94f).toInt())
-        val h = prefs.getInt("panel_height", 0) // Zero uses content height; a saved value sets a minimum.
+        val h = -2 // Measure the expanded controller from its actual content.
         addOverlay(panel, w, h, header)
         header.setOnTouchListener { _, event ->
             val lp = params ?: return@setOnTouchListener false
@@ -568,9 +567,6 @@ class VyroxFloatingService : Service() {
             stopSelf(startId)
             return START_NOT_STICKY
         }
-        if (intent?.action == ACTION_REFRESH && root != null) {
-            if (expanded) showExpanded() else showBubble()
-        }
         return START_NOT_STICKY
     }
 
@@ -590,7 +586,6 @@ class VyroxFloatingService : Service() {
 
     companion object {
         const val ACTION_STOP = "com.obito.autodraw.STOP_FLOAT"
-        const val ACTION_REFRESH = "com.obito.autodraw.REFRESH_FLOAT"
         private const val PREFS = "vyrox_floating_position"
     }
 }

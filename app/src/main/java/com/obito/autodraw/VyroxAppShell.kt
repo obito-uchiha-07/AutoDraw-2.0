@@ -164,33 +164,133 @@ private fun VyroxHomePage(onOpen: (VyroxPage) -> Unit) {
 @Composable
 private fun VyroxSettingsPage() {
     val context = LocalContext.current
-    val prefs = remember { context.getSharedPreferences("vyrox_ui_settings", android.content.Context.MODE_PRIVATE) }
-    var theme by remember { mutableStateOf(prefs.getString("theme", "Dark") ?: "Dark") }
-    var haptics by remember { mutableStateOf(prefs.getBoolean("haptics", true)) }
+    val uiPrefs = remember { context.getSharedPreferences("vyrox_ui_settings", android.content.Context.MODE_PRIVATE) }
+    val floatingPrefs = remember { context.getSharedPreferences("vyrox_floating_position", android.content.Context.MODE_PRIVATE) }
+    val framePrefs = remember { context.getSharedPreferences(SmartDrawingFrameService.PREFS, android.content.Context.MODE_PRIVATE) }
+    val density = context.resources.displayMetrics.density
+    val screenWidth = context.resources.displayMetrics.widthPixels
+    val screenHeight = context.resources.displayMetrics.heightPixels
+    var theme by remember { mutableStateOf(uiPrefs.getString("theme", "Dark") ?: "Dark") }
+    var haptics by remember { mutableStateOf(uiPrefs.getBoolean("haptics", true)) }
+    var bubbleSize by remember { mutableIntStateOf(floatingPrefs.getInt("bubble_size_dp", 44)) }
+    var panelWidth by remember { mutableIntStateOf(floatingPrefs.getInt("panel_width", (screenWidth * .94f).toInt())) }
+    var panelHeight by remember { mutableIntStateOf(floatingPrefs.getInt("panel_height", 0)) }
+    var frameWidth by remember { mutableIntStateOf(framePrefs.getInt("width", (screenWidth * .72f).toInt())) }
+    var frameHeight by remember { mutableIntStateOf(framePrefs.getInt("height", (screenHeight * .48f).toInt())) }
+    var frameOpacity by remember { mutableFloatStateOf(framePrefs.getFloat("opacity", .88f)) }
+    var frameColor by remember { mutableIntStateOf(framePrefs.getInt("frame_color", 0xFF795CFF.toInt())) }
+
+    fun refreshFloating() {
+        if (floatingPrefs.getBoolean("enabled", false)) {
+            context.startService(Intent(context, VyroxFloatingService::class.java).setAction(VyroxFloatingService.ACTION_REFRESH))
+        }
+    }
+    fun refreshFrame() {
+        if (framePrefs.getBoolean("enabled", false)) {
+            context.startService(Intent(context, SmartDrawingFrameService::class.java).setAction(SmartDrawingFrameService.ACTION_REFRESH))
+        }
+    }
+
     Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-        ShellCard("Appearance", "Choose the preferred app appearance", "◐") {
+        ShellCard("Appearance", "Choose your preferred interface appearance", "◐") {
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 listOf("Dark", "Light", "System").forEach { option ->
                     FilterChip(selected = theme == option, onClick = {
-                        theme = option; prefs.edit().putString("theme", option).apply()
+                        theme = option
+                        uiPrefs.edit().putString("theme", option).apply()
                     }, label = { Text(option) })
                 }
             }
-            Text("Theme preference is saved. The current workspace remains on its dark palette during this redesign phase.", color = ShellMuted, fontSize = 11.sp)
+            Text("Your appearance choice is saved for the next theme pass. Dark is the current fully styled workspace.", color = ShellMuted, fontSize = 11.sp)
         }
-        ShellCard("Floating Controller", "Turn the on-screen drawing controls on or off", "◉") {
+
+        ShellCard("Floating Controller", "Controller visibility and compact launcher", "◉") {
             FloatingLauncherControls(Modifier.fillMaxWidth())
-            Text("Drag the controller to reposition it. Tap the compact bubble to expand controls.", color = ShellMuted, fontSize = 11.sp)
+            Text("Bubble size · ${bubbleSize} dp", color = Color.White, fontSize = 12.sp)
+            Slider(value = bubbleSize.toFloat(), onValueChange = {
+                bubbleSize = it.toInt()
+                floatingPrefs.edit().putInt("bubble_size_dp", bubbleSize).apply()
+                refreshFloating()
+            }, valueRange = 32f..72f, steps = 39)
+            Text("Expanded panel width · ${(panelWidth / density).toInt()} dp", color = Color.White, fontSize = 12.sp)
+            Slider(value = panelWidth.toFloat(), onValueChange = {
+                panelWidth = it.toInt()
+                floatingPrefs.edit().putInt("panel_width", panelWidth).apply()
+                refreshFloating()
+            }, valueRange = (190f * density)..(screenWidth * .94f), steps = 20)
+            Text("Panel height · ${if (panelHeight == 0) "Auto" else "${(panelHeight / density).toInt()} dp"}", color = Color.White, fontSize = 12.sp)
+            Slider(value = (if (panelHeight == 0) 220f * density else panelHeight.toFloat()),
+                onValueChange = {
+                    panelHeight = it.toInt()
+                    floatingPrefs.edit().putInt("panel_height", panelHeight).apply()
+                    refreshFloating()
+                }, valueRange = (140f * density)..(420f * density), steps = 27)
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                OutlinedButton(onClick = {
+                    panelHeight = 0
+                    floatingPrefs.edit().putInt("panel_height", 0).putInt("x", (screenWidth - panelWidth) / 2).putInt("y", (180f * density).toInt()).apply()
+                    refreshFloating()
+                }) { Text("Auto Height") }
+                OutlinedButton(onClick = {
+                    floatingPrefs.edit().putInt("x", (screenWidth - panelWidth) / 2).putInt("y", (180f * density).toInt()).apply()
+                    refreshFloating()
+                }) { Text("Reset Position") }
+            }
         }
-        ShellCard("Smart Drawing Frame", "Show, hide and position the drawing boundary", "▣") {
+
+        ShellCard("Smart Drawing Frame", "Frame size, visibility, border colour and opacity", "▣") {
             SmartDrawingFrameControl(Modifier.fillMaxWidth())
-            Text("Use the move and resize grips on the frame. Drawing touch coordinates are not changed by these settings.", color = ShellMuted, fontSize = 11.sp)
+            Text("Frame width · ${(frameWidth / density).toInt()} dp", color = Color.White, fontSize = 12.sp)
+            Slider(value = frameWidth.toFloat(), onValueChange = {
+                frameWidth = it.toInt()
+                framePrefs.edit().putInt("width", frameWidth).apply()
+                refreshFrame()
+            }, valueRange = (140f * density)..screenWidth.toFloat(), steps = 24)
+            Text("Frame height · ${(frameHeight / density).toInt()} dp", color = Color.White, fontSize = 12.sp)
+            Slider(value = frameHeight.toFloat(), onValueChange = {
+                frameHeight = it.toInt()
+                framePrefs.edit().putInt("height", frameHeight).apply()
+                refreshFrame()
+            }, valueRange = (140f * density)..screenHeight.toFloat(), steps = 24)
+            Text("Frame opacity · ${(frameOpacity * 100).toInt()}%", color = Color.White, fontSize = 12.sp)
+            Slider(value = frameOpacity, onValueChange = {
+                frameOpacity = it
+                framePrefs.edit().putFloat("opacity", frameOpacity).apply()
+                refreshFrame()
+            }, valueRange = .2f..1f, steps = 15)
+            Text("Border colour", color = Color.White, fontSize = 12.sp)
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                listOf(
+                    "Violet" to 0xFF795CFF.toInt(),
+                    "Blue" to 0xFF35A7FF.toInt(),
+                    "Green" to 0xFF28C995.toInt(),
+                    "Amber" to 0xFFFFB547.toInt()
+                ).forEach { (name, value) ->
+                    FilterChip(selected = frameColor == value, onClick = {
+                        frameColor = value
+                        framePrefs.edit().putInt("frame_color", value).apply()
+                        refreshFrame()
+                    }, label = { Text(name) })
+                }
+            }
+            OutlinedButton(onClick = {
+                frameWidth = (screenWidth * .72f).toInt()
+                frameHeight = (screenHeight * .48f).toInt()
+                frameOpacity = .88f
+                frameColor = 0xFF795CFF.toInt()
+                framePrefs.edit().putInt("width", frameWidth).putInt("height", frameHeight)
+                    .putFloat("opacity", frameOpacity).putInt("frame_color", frameColor)
+                    .putInt("x", (screenWidth - frameWidth) / 2).putInt("y", screenHeight / 3).apply()
+                refreshFrame()
+            }) { Text("Reset Frame") }
         }
+
         ShellCard("General", "Interface preferences", "⚙") {
             Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
                 Text("Haptic feedback preference", color = Color.White, modifier = Modifier.weight(1f))
                 Switch(checked = haptics, onCheckedChange = {
-                    haptics = it; prefs.edit().putBoolean("haptics", it).apply()
+                    haptics = it
+                    uiPrefs.edit().putBoolean("haptics", it).apply()
                 })
             }
         }
