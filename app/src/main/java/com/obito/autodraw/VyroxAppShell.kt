@@ -40,6 +40,17 @@ private enum class VyroxPage(val label: String, val icon: String) {
     HELP("Help & Support", "?"), ABOUT("About VYROX", "V"),
     DRAWING("Drawing", "✎"), TOOLS("Image Tools", "◈"), QUEUE("Image Queue", "▤")
 }
+private fun shellAccent(page: VyroxPage): Color = when (page) {
+    VyroxPage.HOME, VyroxPage.DRAWING -> Color(0xFF00CFFF)
+    VyroxPage.PROJECTS -> Color(0xFFA855F7)
+    VyroxPage.SETTINGS -> Color(0xFFFFB547)
+    VyroxPage.DRAWING_VIEW -> Color(0xFF20E3A2)
+    VyroxPage.PERMISSIONS -> Color(0xFF287BFF)
+    VyroxPage.HELP -> Color(0xFF43F3FF)
+    VyroxPage.ABOUT -> Color(0xFFFF6B9A)
+    VyroxPage.TOOLS -> Color(0xFFFFB547)
+    VyroxPage.QUEUE -> Color(0xFF287BFF)
+}
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -103,13 +114,14 @@ private fun VyroxAppShellContent(theme: String, onThemeChange: (String) -> Unit)
                 HorizontalDivider(color = ShellViolet.copy(alpha = .48f))
                 listOf(VyroxPage.HOME, VyroxPage.DRAWING_VIEW, VyroxPage.PROJECTS, VyroxPage.SETTINGS, VyroxPage.PERMISSIONS, VyroxPage.HELP, VyroxPage.ABOUT).forEach { item ->
                     NavigationDrawerItem(
-                        label = { Text(item.label) },
+                        label = { Text(item.label, fontWeight = if (page == item) FontWeight.Bold else FontWeight.Medium) },
+                        icon = { Text(item.icon, color = shellAccent(item), fontSize = 19.sp, fontWeight = FontWeight.Bold) },
                         selected = page == item,
                         onClick = { page = item; scope.launch { drawer.close() } },
                         modifier = Modifier.padding(horizontal = 10.dp, vertical = 2.dp),
                         colors = NavigationDrawerItemDefaults.colors(
                             selectedContainerColor = ShellViolet.copy(alpha = .22f),
-                            selectedTextColor = ShellText,
+                            selectedTextColor = shellAccent(item),
                             unselectedTextColor = ShellMuted
                         )
                     )
@@ -417,7 +429,18 @@ private fun ShellCard(title: String, subtitle: String, icon: String, content: @C
         verticalArrangement = Arrangement.spacedBy(10.dp)
     ) {
         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-            Text(icon, color = ShellBlue, fontSize = 20.sp)
+            val iconAccent = when (title.lowercase()) {
+                "appearance" -> Color(0xFFA855F7)
+                "app updates" -> Color(0xFF20E3A2)
+                "floating controller" -> Color(0xFF00CFFF)
+                "smart drawing frame" -> Color(0xFF287BFF)
+                "drawing speed" -> Color(0xFFFFB547)
+                else -> ShellBlue
+            }
+            Box(Modifier.size(30.dp).background(iconAccent.copy(alpha = .13f), RoundedCornerShape(9.dp))
+                .border(1.dp, iconAccent.copy(alpha = .55f), RoundedCornerShape(9.dp)), contentAlignment = Alignment.Center) {
+                Text(icon, color = iconAccent, fontSize = 18.sp, fontWeight = FontWeight.Bold)
+            }
             Column {
                 Text(title, color = ShellText, fontWeight = FontWeight.Bold, fontSize = 15.sp)
                 Text(subtitle, color = ShellMuted, fontSize = 11.sp)
