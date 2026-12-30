@@ -823,15 +823,15 @@ fun VyroxDashboard(page: String = "DRAWING", modifier: Modifier = Modifier) {
                                 }
                                 Slider(value = cropInsetPercent.toFloat(), onValueChange = { cropInsetPercent = it.toInt() }, valueRange = 0f..20f, steps = 19, enabled = imageUri != null && !drawingActive && !processing)
                                 Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End) {
-                                    SmallButton("RESET ADJUSTMENTS") {
+                                    SmallButton("RESET ADJUSTMENTS", enabled = imageUri != null && !drawingActive && !processing) {
                                         detailLevel = 70f; brightness = 0f; contrast = 1f
                                         rotationDegrees = 0; flipHorizontal = false; flipVertical = false
                                         cropInsetPercent = 0; invertImage = false; sharpenAmount = 0f
                                     }
-                                    SmallButton("EXPORT PREVIEW") {
+                                    SmallButton("EXPORT PREVIEW", enabled = processedPreview != null && !processing) {
                                         val bitmap = processedPreview
                                         val ok = bitmap != null && !bitmap.isRecycled && exportPreviewToGallery(context, bitmap)
-                                        Toast.makeText(context, if (ok) "Saved to Pictures/VYROX-DRAW" else "Process an image before exporting the preview", Toast.LENGTH_SHORT).show()
+                                        Toast.makeText(context, if (ok) "Saved to Pictures/VYROX-DRAW" else "Preview export failed", Toast.LENGTH_SHORT).show()
                                     }
                                 }
                             }
@@ -1088,16 +1088,16 @@ private fun ModeChip(text: String, selected: Boolean, modifier: Modifier = Modif
     }
 }
 @Composable
-private fun SmallButton(text: String, onClick: () -> Unit) {
+private fun SmallButton(text: String, enabled: Boolean = true, onClick: () -> Unit) {
     val interaction = remember { MutableInteractionSource() }
     val pressed by interaction.collectIsPressedAsState()
     Box(
-        Modifier.shadow(if (pressed) 11.dp else 0.dp, RoundedCornerShape(4.dp), ambientColor = Neon, spotColor = Neon)
-            .border(if (pressed) 2.dp else 1.dp, Neon.copy(alpha = .85f), RoundedCornerShape(4.dp))
-            .background(if (pressed) Neon.copy(alpha = .14f) else Color.Transparent, RoundedCornerShape(4.dp))
-            .clickable(interactionSource = interaction, indication = null, onClick = onClick)
+        Modifier.shadow(if (pressed && enabled) 11.dp else 0.dp, RoundedCornerShape(4.dp), ambientColor = Neon, spotColor = Neon)
+            .border(if (pressed && enabled) 2.dp else 1.dp, Neon.copy(alpha = if (enabled) .85f else .25f), RoundedCornerShape(4.dp))
+            .background(if (pressed && enabled) Neon.copy(alpha = .14f) else Color.Transparent, RoundedCornerShape(4.dp))
+            .clickable(interactionSource = interaction, indication = null, enabled = enabled, onClick = onClick)
             .padding(horizontal = 11.dp, vertical = 9.dp)
     ) {
-        Text(text, color = Neon, fontSize = 9.sp, fontWeight = FontWeight.Bold)
+        Text(text, color = if (enabled) Neon else Muted, fontSize = 9.sp, fontWeight = FontWeight.Bold)
     }
 }
