@@ -252,9 +252,19 @@ fun VyroxDashboard(page: String = "DRAWING", modifier: Modifier = Modifier) {
     val adjustmentPrefs = remember(context) {
         context.getSharedPreferences("vyrox_image_adjustments", android.content.Context.MODE_PRIVATE)
     }
-    var imageUri by remember { mutableStateOf<Uri?>(null) }
-    var queuedImages by remember { mutableStateOf<List<Uri>>(emptyList()) }
-    var queueIndex by remember { mutableIntStateOf(0) }
+    val queuePrefs = remember(context) {
+        context.getSharedPreferences("vyrox_image_queue", android.content.Context.MODE_PRIVATE)
+    }
+    val restoredQueue = remember(queuePrefs) {
+        queuePrefs.getString("items", "").orEmpty()
+            .split("\n").mapNotNull { raw -> raw.takeIf { it.isNotBlank() }?.let(Uri::parse) }
+            .distinct()
+    }
+    var queueIndex by remember(queuePrefs) {
+        mutableIntStateOf(queuePrefs.getInt("active_index", 0).coerceIn(0, (restoredQueue.size - 1).coerceAtLeast(0)))
+    }
+    var imageUri by remember { mutableStateOf(restoredQueue.getOrNull(queueIndex)) }
+    var queuedImages by remember { mutableStateOf(restoredQueue) }
     var cropInsetPercent by remember { mutableIntStateOf(adjustmentPrefs.getInt("crop_inset", 0)) }
     var invertImage by remember { mutableStateOf(adjustmentPrefs.getBoolean("invert", false)) }
     var sharpenAmount by remember { mutableFloatStateOf(adjustmentPrefs.getFloat("sharpen", 0f)) }
@@ -294,6 +304,57 @@ fun VyroxDashboard(page: String = "DRAWING", modifier: Modifier = Modifier) {
     var paused by remember { mutableStateOf(false) }
 
     fun addEvent(message: String) { events = (events + message).takeLast(80) }
+    fun activateQueuedImage(index: Int) {
+        if (drawingActive) {
+            Toast.makeText(context, "Stop drawing before changing the queued image", Toast.LENGTH_SHORT).show()
+            return
+        }
+        val target = queuedImages.getOrNull(index) ?: return
+        queueIndex = index
+        if (imageUri != target) {
+            imageUri = target
+            processedPreview = null
+            strokePlan = null
+            VyroxDrawingSession.referenceBitmap = null
+            VyroxDrawingSession.setPlan(null, mode)
+            VyroxDrawingSession.clearSavedPlan(context)
+            completedStrokes = 0
+            currentColorIndex = -1
+            completedColors = 0
+            sessionMessage = "IMAGE SELECTED · PREPARING PREVIEW"
+            addEvent("Queue image ${index + 1} selected")
+        }
+    }
+    fun removeQueuedImage(index: Int) {
+        if (drawingActive) {
+            Toast.makeText(context, "Stop drawing before editing the queue", Toast.LENGTH_SHORT).show()
+            return
+        }
+        if (index !in queuedImages.indices) return
+        val removedWasActive = index == queueIndex
+        val items = queuedImages.toMutableList().also { it.removeAt(index) }
+        queuedImages = items
+        if (items.isEmpty()) {
+            queueIndex = 0
+            imageUri = null
+            processedPreview = null
+            strokePlan = null
+            VyroxDrawingSession.referenceBitmap = null
+            VyroxDrawingSession.setPlan(null, mode)
+            VyroxDrawingSession.clearSavedPlan(context)
+            completedStrokes = 0
+            sessionMessage = "READY · QUEUE EMPTY"
+        } else {
+            val nextIndex = when {
+                index < queueIndex -> queueIndex - 1
+                removedWasActive -> index.coerceAtMost(items.lastIndex)
+                else -> queueIndex
+            }.coerceIn(0, items.lastIndex)
+            queueIndex = nextIndex
+            if (removedWasActive) activateQueuedImage(nextIndex)
+        }
+        addEvent("Removed image ${index + 1} · ${items.size} remaining")
+    }
     fun resetSession(message: String) {
         context.startService(Intent(context, VyroxReferenceOverlayService::class.java).setAction(VyroxReferenceOverlayService.ACTION_HIDE))
         VyroxDrawingSession.referenceBitmap = null
@@ -355,14 +416,31 @@ fun VyroxDashboard(page: String = "DRAWING", modifier: Modifier = Modifier) {
     val palettePicker = rememberLauncherForActivityResult(ActivityResultContracts.GetContent()) { uri ->
         paletteUri = uri
     }
-    val multiImagePicker = rememberLauncherForActivityResult(ActivityResultContracts.GetMultipleContents()) { uris ->
+    val multiImagePicker = rememberLauncherForActivityResult(ActivityResultContracts.OpenMultipleDocuments()) { uris ->
         if (uris.isNotEmpty()) {
-            val wasEmpty = queuedImages.isEmpty()
-            queuedImages = (queuedImages + uris).distinct()
-            if (wasEmpty) { queueIndex = 0; imageUri = queuedImages.first() }
-            else queueIndex = queuedImages.indexOf(imageUri).coerceAtLeast(0)
-            addEvent("Image queue updated · ${queuedImages.size} images")
+            val accepted = uris.filter { uri ->
+                runCatching {
+                    context.contentResolver.takePersistableUriPermission(uri, Intent.FLAG_GRANT_READ_URI_PERMISSION)
+                }.isSuccess
+            }
+            val additions = if (accepted.isEmpty()) uris else accepted
+            val previousActive = imageUri
+            queuedImages = (queuedImages + additions).distinct()
+            val activeIndex = queuedImages.indexOf(previousActive)
+            if (previousActive == null || activeIndex < 0) {
+                activateQueuedImage(queuedImages.lastIndex.coerceAtLeast(0))
+            } else {
+                queueIndex = activeIndex
+            }
+            addEvent("Added ${additions.size} images · queue has ${queuedImages.size}")
         }
+    }
+
+    LaunchedEffect(queuedImages, queueIndex) {
+        queuePrefs.edit()
+            .putString("items", queuedImages.joinToString("\n") { it.toString() })
+            .putInt("active_index", queueIndex.coerceIn(0, (queuedImages.size - 1).coerceAtLeast(0)))
+            .apply()
     }
 
     LaunchedEffect(detailLevel, brightness, contrast, rotationDegrees, flipHorizontal, flipVertical, cropInsetPercent, invertImage, sharpenAmount) {
@@ -633,41 +711,51 @@ fun VyroxDashboard(page: String = "DRAWING", modifier: Modifier = Modifier) {
                                     "QUEUE" -> {
                                         NeonButton("＋  ADD MORE IMAGES") { multiImagePicker.launch("image/*") }
                                         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                                            SmallButton("PREVIOUS") { if (queuedImages.isNotEmpty()) { queueIndex = (queueIndex - 1).coerceAtLeast(0); imageUri = queuedImages[queueIndex] } }
-                                            SmallButton("NEXT") { if (queuedImages.isNotEmpty()) { queueIndex = (queueIndex + 1).coerceAtMost(queuedImages.lastIndex); imageUri = queuedImages[queueIndex] } }
-                                            SmallButton("REMOVE CURRENT") {
-                                                if (queuedImages.isNotEmpty()) {
-                                                    val items = queuedImages.toMutableList()
-                                                    items.removeAt(queueIndex.coerceIn(0, items.lastIndex))
-                                                    queuedImages = items
-                                                    queueIndex = (queueIndex - 1).coerceAtLeast(0)
-                                                    imageUri = queuedImages.getOrNull(queueIndex)
-                                                }
+                                            SmallButton("PREVIOUS", enabled = queuedImages.isNotEmpty() && queueIndex > 0 && !drawingActive) {
+                                                activateQueuedImage(queueIndex - 1)
                                             }
-                                            SmallButton("CLEAR ALL") { queuedImages = emptyList(); queueIndex = 0; imageUri = null }
+                                            SmallButton("NEXT", enabled = queuedImages.isNotEmpty() && queueIndex < queuedImages.lastIndex && !drawingActive) {
+                                                activateQueuedImage(queueIndex + 1)
+                                            }
+                                            SmallButton("REMOVE CURRENT", enabled = queuedImages.isNotEmpty() && !drawingActive) {
+                                                removeQueuedImage(queueIndex)
+                                            }
+                                            SmallButton("CLEAR ALL", enabled = queuedImages.isNotEmpty() && !drawingActive) {
+                                                queuedImages = emptyList()
+                                                queueIndex = 0
+                                                imageUri = null
+                                                processedPreview = null
+                                                strokePlan = null
+                                                VyroxDrawingSession.referenceBitmap = null
+                                                VyroxDrawingSession.setPlan(null, mode)
+                                                VyroxDrawingSession.clearSavedPlan(context)
+                                                completedStrokes = 0
+                                                sessionMessage = "READY · QUEUE EMPTY"
+                                                addEvent("Image queue cleared")
+                                            }
                                         }
                                         if (queuedImages.isNotEmpty()) {
-                                            Text("CURRENT IMAGE  ${queueIndex + 1} / ${queuedImages.size}", color = Cyan, fontSize = 10.sp, fontWeight = FontWeight.Bold)
+                                            Text("CURRENT IMAGE  ${queueIndex + 1} / ${queuedImages.size}  ·  ${queuedImages.size} TOTAL",
+                                                color = Cyan, fontSize = 10.sp, fontWeight = FontWeight.Bold)
                                             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                                                SmallButton("MOVE LEFT") {
-                                                    if (queueIndex > 0) {
-                                                        val items = queuedImages.toMutableList()
-                                                        val item = items.removeAt(queueIndex)
-                                                        items.add(queueIndex - 1, item)
-                                                        queuedImages = items
-                                                        queueIndex -= 1
-                                                    }
+                                                SmallButton("MOVE LEFT", enabled = queueIndex > 0 && !drawingActive) {
+                                                    val items = queuedImages.toMutableList()
+                                                    val item = items.removeAt(queueIndex)
+                                                    items.add(queueIndex - 1, item)
+                                                    queuedImages = items
+                                                    queueIndex -= 1
                                                 }
-                                                SmallButton("MOVE RIGHT") {
-                                                    if (queueIndex < queuedImages.lastIndex) {
-                                                        val items = queuedImages.toMutableList()
-                                                        val item = items.removeAt(queueIndex)
-                                                        items.add(queueIndex + 1, item)
-                                                        queuedImages = items
-                                                        queueIndex += 1
-                                                    }
+                                                SmallButton("MOVE RIGHT", enabled = queueIndex < queuedImages.lastIndex && !drawingActive) {
+                                                    val items = queuedImages.toMutableList()
+                                                    val item = items.removeAt(queueIndex)
+                                                    items.add(queueIndex + 1, item)
+                                                    queuedImages = items
+                                                    queueIndex += 1
                                                 }
                                             }
+                                        } else {
+                                            Text("Your image queue is empty. Add images to build a drawing sequence.",
+                                                color = Muted, fontSize = 11.sp)
                                         }
                                     }
                                     "TOOLS" -> {
@@ -699,12 +787,35 @@ fun VyroxDashboard(page: String = "DRAWING", modifier: Modifier = Modifier) {
                                 }
                                 if (page == "QUEUE" && queuedImages.isNotEmpty()) {
                                     queuedImages.forEachIndexed { index, uri ->
-                                        Row(Modifier.fillMaxWidth().background(if (index == queueIndex) Panel else Background, RoundedCornerShape(10.dp))
-                                            .clickable { queueIndex = index; imageUri = uri }.padding(10.dp),
-                                            verticalAlignment = Alignment.CenterVertically) {
-                                            Text("${index + 1}", color = Cyan, fontWeight = FontWeight.Bold, modifier = Modifier.padding(end = 12.dp))
-                                            Text(if (index == queueIndex) "Selected image" else "Queued image", color = MaterialTheme.colorScheme.onSurface, modifier = Modifier.weight(1f))
-                                            if (index == queueIndex) Text("ACTIVE", color = Neon, fontSize = 9.sp)
+                                        Row(Modifier.fillMaxWidth()
+                                            .background(if (index == queueIndex) Panel else Background, RoundedCornerShape(10.dp))
+                                            .border(1.dp, if (index == queueIndex) Neon.copy(alpha = .65f) else Cyan.copy(alpha = .12f), RoundedCornerShape(10.dp))
+                                            .clickable(enabled = !drawingActive) { activateQueuedImage(index) }
+                                            .padding(horizontal = 10.dp, vertical = 8.dp),
+                                            verticalAlignment = Alignment.CenterVertically,
+                                            horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                                            Text("${index + 1}", color = Cyan, fontWeight = FontWeight.Bold)
+                                            Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                                                Text("Image ${index + 1}", color = MaterialTheme.colorScheme.onSurface, fontWeight = FontWeight.SemiBold, fontSize = 12.sp)
+                                                Text(if (index == queueIndex) "Active image" else "Tap to select",
+                                                    color = Muted, fontSize = 9.sp)
+                                            }
+                                            if (index == queueIndex) Text("ACTIVE", color = Neon, fontSize = 9.sp, fontWeight = FontWeight.Bold)
+                                            SmallButton("↑", enabled = index > 0 && !drawingActive) {
+                                                val items = queuedImages.toMutableList()
+                                                val item = items.removeAt(index)
+                                                items.add(index - 1, item)
+                                                queuedImages = items
+                                                if (queueIndex == index) queueIndex = index - 1 else if (queueIndex == index - 1) queueIndex = index
+                                            }
+                                            SmallButton("↓", enabled = index < queuedImages.lastIndex && !drawingActive) {
+                                                val items = queuedImages.toMutableList()
+                                                val item = items.removeAt(index)
+                                                items.add(index + 1, item)
+                                                queuedImages = items
+                                                if (queueIndex == index) queueIndex = index + 1 else if (queueIndex == index + 1) queueIndex = index
+                                            }
+                                            SmallButton("REMOVE", enabled = !drawingActive) { removeQueuedImage(index) }
                                         }
                                     }
                                 }
