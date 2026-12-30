@@ -60,17 +60,8 @@ private enum class VyroxPage(val label: String, val icon: String) {
     HELP("Help & Support", "?"), ABOUT("About VYROX", "V"),
     DRAWING("Drawing", "✎"), TOOLS("Image Tools", "◈"), QUEUE("Image Queue", "▤")
 }
-private fun shellAccent(page: VyroxPage): Color = when (page) {
-    VyroxPage.HOME, VyroxPage.DRAWING -> Color(0xFF00CFFF)
-    VyroxPage.PROJECTS -> Color(0xFFA855F7)
-    VyroxPage.SETTINGS -> Color(0xFFFFB547)
-    VyroxPage.DRAWING_VIEW -> Color(0xFF20E3A2)
-    VyroxPage.PERMISSIONS -> Color(0xFF287BFF)
-    VyroxPage.HELP -> Color(0xFF43F3FF)
-    VyroxPage.ABOUT -> Color(0xFFFF6B9A)
-    VyroxPage.TOOLS -> Color(0xFFFFB547)
-    VyroxPage.QUEUE -> Color(0xFF287BFF)
-}
+@Composable
+private fun shellAccent(page: VyroxPage): Color = MaterialTheme.colorScheme.primary
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -373,14 +364,7 @@ private fun ShellCard(title: String, subtitle: String, icon: String, content: @C
         verticalArrangement = Arrangement.spacedBy(VyroxDesign.SPACE_1.dp)
     ) {
         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-            val iconAccent = when (title.lowercase()) {
-                "appearance" -> Color(0xFFA855F7)
-                "app updates" -> Color(0xFF20E3A2)
-                "floating controller" -> Color(0xFF00CFFF)
-                "smart drawing frame" -> Color(0xFF287BFF)
-                "drawing speed" -> Color(0xFFFFB547)
-                else -> ShellBlue
-            }
+            val iconAccent = ShellBlue
             Box(Modifier.size(30.dp).shadow(3.dp, RoundedCornerShape(9.dp), ambientColor = iconAccent.copy(alpha = .35f), spotColor = iconAccent.copy(alpha = .25f)).background(Brush.linearGradient(listOf(iconAccent.copy(alpha = .24f), iconAccent.copy(alpha = .07f))), RoundedCornerShape(9.dp))
                 .border(1.dp, iconAccent.copy(alpha = .55f), RoundedCornerShape(9.dp)), contentAlignment = Alignment.Center) {
                 Text(icon, color = iconAccent, fontSize = 18.sp, fontWeight = FontWeight.Bold)
