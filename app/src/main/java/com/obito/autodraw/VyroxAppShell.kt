@@ -85,7 +85,7 @@ private fun VyroxAppShellContent(theme: String, onThemeChange: (String) -> Unit)
     val overlayGranted = Build.VERSION.SDK_INT < 23 || Settings.canDrawOverlays(context)
     val accessibilityGranted = Settings.Secure.getString(context.contentResolver, Settings.Secure.ENABLED_ACCESSIBILITY_SERVICES)
         ?.split(':')?.any { it.contains(context.packageName, true) } == true
-    var page by remember { mutableStateOf(if (!overlayGranted || !accessibilityGranted) VyroxPage.PERMISSIONS else VyroxPage.HOME) }
+    var page by remember { mutableStateOf(VyroxPage.HOME) }
     val drawer = rememberDrawerState(DrawerValue.Closed)
     val scope = rememberCoroutineScope()
     ModalNavigationDrawer(
@@ -146,6 +146,7 @@ private fun VyroxAppShellContent(theme: String, onThemeChange: (String) -> Unit)
                 )
                 when (page) {
                     VyroxPage.HOME, VyroxPage.PROJECTS, VyroxPage.DRAWING_VIEW, VyroxPage.QUEUE -> Unit
+                    VyroxPage.DRAWING, VyroxPage.TOOLS, VyroxPage.QUEUE -> Unit
                     VyroxPage.SETTINGS -> VyroxSettingsPage(theme, onThemeChange)
                     VyroxPage.PERMISSIONS -> VyroxPermissionsPage()
                     VyroxPage.HELP -> VyroxFeaturePage(
