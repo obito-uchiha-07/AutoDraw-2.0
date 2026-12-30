@@ -12,6 +12,8 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -40,8 +42,9 @@ fun VyroxLiveCenter(
     val status = when { processing -> "PREPARING"; drawingActive && paused -> "PAUSED"; drawingActive -> "DRAWING"; total > 0 && completed >= total -> "COMPLETE"; plan != null -> "READY"; else -> "WAITING" }
     val statusColor = when (status) { "DRAWING", "READY", "COMPLETE" -> Color(0xFF20E3A2); "PAUSED" -> Color(0xFFFFB547); "PREPARING" -> Color(0xFF287BFF); else -> LiveMuted }
 
-    Column(Modifier.fillMaxWidth().background(VyroxDesign.Glass, RoundedCornerShape(20.dp))
-        .border(1.dp, LiveNeon.copy(alpha = .42f), RoundedCornerShape(20.dp)).padding(VyroxDesign.SPACE_2.dp),
+    Column(Modifier.fillMaxWidth().shadow(12.dp, RoundedCornerShape(20.dp), ambientColor = VyroxDesign.AmbientCyan, spotColor = VyroxDesign.AmbientBlue)
+        .background(VyroxDesign.GlassBrush, RoundedCornerShape(20.dp))
+        .border(1.dp, LiveNeon.copy(alpha = .48f), RoundedCornerShape(20.dp)).padding(VyroxDesign.SPACE_2.dp),
         verticalArrangement = Arrangement.spacedBy(VyroxDesign.SPACE_1.dp)) {
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
             Text("LIVE DRAWING STUDIO", color = LiveNeon, fontSize = VyroxDesign.TYPE_SECTION.sp, fontWeight = FontWeight.Black, letterSpacing = 1.sp)
@@ -67,7 +70,7 @@ fun VyroxLiveCenter(
             }
         }
         if (paletteMode) {
-            Column(Modifier.fillMaxWidth().background(VyroxDesign.GlassRaised, RoundedCornerShape(12.dp)).padding(10.dp), verticalArrangement = Arrangement.spacedBy(7.dp)) {
+            Column(Modifier.fillMaxWidth().background(Brush.linearGradient(listOf(Color(0xD91B3048), VyroxDesign.GlassRaised)), RoundedCornerShape(12.dp)).padding(10.dp), verticalArrangement = Arrangement.spacedBy(7.dp)) {
                 Text("COLOUR SEQUENCE", color = Color(0xFFA855F7), fontSize = 10.sp, fontWeight = FontWeight.Bold)
                 Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(9.dp)) {
                     Box(Modifier.size(32.dp).background(swatch, RoundedCornerShape(8.dp)).border(1.dp, Color.White.copy(alpha = .5f), RoundedCornerShape(8.dp)))
@@ -103,8 +106,9 @@ fun VyroxLiveCenter(
 
 @Composable
 private fun MetricTile(label: String, value: String, accent: Color, modifier: Modifier = Modifier) {
-    Column(modifier.background(accent.copy(alpha = .09f), RoundedCornerShape(12.dp))
-        .border(1.dp, accent.copy(alpha = .35f), RoundedCornerShape(11.dp)).padding(8.dp),
+    Column(modifier.shadow(4.dp, RoundedCornerShape(12.dp), ambientColor = accent.copy(alpha = .18f), spotColor = Color.Black.copy(alpha = .28f))
+        .background(Brush.linearGradient(listOf(accent.copy(alpha = .16f), Color(0xB3101A2B))), RoundedCornerShape(12.dp))
+        .border(1.dp, accent.copy(alpha = .38f), RoundedCornerShape(11.dp)).padding(8.dp),
         verticalArrangement = Arrangement.spacedBy(3.dp)) {
         Text(label, color = accent, fontSize = 8.sp, fontWeight = FontWeight.Bold)
         Text(value, color = Color(0xFFF5FAFF), fontSize = VyroxDesign.TYPE_SECTION.sp, fontWeight = FontWeight.Black)
