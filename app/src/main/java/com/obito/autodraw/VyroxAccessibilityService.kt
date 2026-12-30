@@ -69,6 +69,8 @@ object VyroxDrawingSession {
         private set
     var actualBatchesPerSecond by mutableStateOf(0f)
         private set
+    var peakActualBatchesPerSecond by mutableStateOf(0f)
+        private set
     var actualStrokesPerSecond by mutableStateOf(0f)
         private set
     var lastBatchStrokeCount by mutableIntStateOf(0)
@@ -101,6 +103,7 @@ object VyroxDrawingSession {
             val interval = (startedAtMs - lastBatchStartAtMs).coerceAtLeast(1L)
             actualBatchesPerSecond = 1000f / interval.toFloat()
         }
+        peakActualBatchesPerSecond = maxOf(peakActualBatchesPerSecond, actualBatchesPerSecond)
         lastBatchStartAtMs = startedAtMs
     }
 
