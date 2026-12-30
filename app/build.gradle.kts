@@ -1,10 +1,10 @@
+import java.util.Base64
+
 plugins {
     id("com.android.application")
     id("org.jetbrains.kotlin.android")
     id("org.jetbrains.kotlin.plugin.compose")
 }
-
-import java.util.Base64
 
 android {
     namespace = "com.obito.autodraw"
@@ -14,7 +14,7 @@ android {
         applicationId = "com.obito.autodraw"
         minSdk = 30
         targetSdk = 35
-        // GitHub Actions run numbers advance only when the manually-triggered workflow runs.
+        // The workflow is manual-only; each requested build receives a new monotonic run number.
         val buildNumber = System.getenv("GITHUB_RUN_NUMBER")?.toIntOrNull() ?: 1
         versionCode = buildNumber
         versionName = "1.0.$buildNumber"
