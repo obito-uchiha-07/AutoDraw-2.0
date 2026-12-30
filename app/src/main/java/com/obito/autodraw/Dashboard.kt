@@ -805,9 +805,9 @@ fun VyroxDashboard(page: String = "DRAWING", modifier: Modifier = Modifier) {
                                 }
                                 Slider(value = contrast, onValueChange = { contrast = it }, valueRange = 0.5f..2f, enabled = imageUri != null && !drawingActive && !processing)
                                 Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                                    SmallButton("ROTATE 90°") { rotationDegrees = (rotationDegrees + 90) % 360 }
-                                    SmallButton(if (flipHorizontal) "FLIP H ✓" else "FLIP H") { flipHorizontal = !flipHorizontal }
-                                    SmallButton(if (flipVertical) "FLIP V ✓" else "FLIP V") { flipVertical = !flipVertical }
+                                    SmallButton("ROTATE 90°") { if (imageUri != null && !drawingActive) rotationDegrees = (rotationDegrees + 90) % 360 else Toast.makeText(context, "Select an image and stop drawing first", Toast.LENGTH_SHORT).show() }
+                                    SmallButton(if (flipHorizontal) "FLIP H ✓" else "FLIP H") { if (imageUri != null && !drawingActive) flipHorizontal = !flipHorizontal else Toast.makeText(context, "Select an image and stop drawing first", Toast.LENGTH_SHORT).show() }
+                                    SmallButton(if (flipVertical) "FLIP V ✓" else "FLIP V") { if (imageUri != null && !drawingActive) flipVertical = !flipVertical else Toast.makeText(context, "Select an image and stop drawing first", Toast.LENGTH_SHORT).show() }
                                 }
                                 Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
                                     Text("SHARPEN", color = Muted, fontSize = 10.sp, fontWeight = FontWeight.Bold)
@@ -815,7 +815,7 @@ fun VyroxDashboard(page: String = "DRAWING", modifier: Modifier = Modifier) {
                                 }
                                 Slider(value = sharpenAmount, onValueChange = { sharpenAmount = it }, valueRange = 0f..2f, enabled = imageUri != null && !drawingActive && !processing)
                                 Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End) {
-                                    SmallButton(if (invertImage) "INVERT ON" else "INVERT OFF") { invertImage = !invertImage }
+                                    SmallButton(if (invertImage) "INVERT ON" else "INVERT OFF") { if (imageUri != null && !drawingActive) invertImage = !invertImage else Toast.makeText(context, "Select an image and stop drawing first", Toast.LENGTH_SHORT).show() }
                                 }
                                 Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
                                     Text("CENTER CROP INSET", color = Muted, fontSize = 10.sp, fontWeight = FontWeight.Bold)
@@ -830,8 +830,8 @@ fun VyroxDashboard(page: String = "DRAWING", modifier: Modifier = Modifier) {
                                     }
                                     SmallButton("EXPORT PREVIEW") {
                                         val bitmap = processedPreview
-                                        val ok = bitmap != null && exportPreviewToGallery(context, bitmap)
-                                        Toast.makeText(context, if (ok) "Saved to Pictures/VYROX-DRAW" else "Preview export failed", Toast.LENGTH_SHORT).show()
+                                        val ok = bitmap != null && !bitmap.isRecycled && exportPreviewToGallery(context, bitmap)
+                                        Toast.makeText(context, if (ok) "Saved to Pictures/VYROX-DRAW" else "Process an image before exporting the preview", Toast.LENGTH_SHORT).show()
                                     }
                                 }
                             }
