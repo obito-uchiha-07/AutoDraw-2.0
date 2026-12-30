@@ -1165,8 +1165,11 @@ fun VyroxDashboard(page: String = "DRAWING", modifier: Modifier = Modifier) {
                                         rowProjects.forEach { project ->
                                             Column(Modifier.weight(1f).background(Panel, RoundedCornerShape(10.dp)).padding(8.dp), verticalArrangement = Arrangement.spacedBy(5.dp)) {
                                                 Checkbox(checked = project.id in selectedProjectIds, onCheckedChange = { checked -> selectedProjectIds = if (checked) selectedProjectIds + project.id else selectedProjectIds - project.id })
-                                                val thumbnail = remember(project.imagePath) { BitmapFactory.decodeFile(project.imagePath, BitmapFactory.Options().apply { inSampleSize = 8 }) }
-                                                if (thumbnail != null) Image(thumbnail.asImageBitmap(), null, Modifier.fillMaxWidth().height(82.dp), contentScale = ContentScale.Crop)
+                                                ProjectThumbnail(
+                                                    imagePath = project.imagePath,
+                                                    modifier = Modifier.fillMaxWidth().height(82.dp),
+                                                    sampleSize = 8
+                                                )
                                                 Text(project.name, fontWeight = FontWeight.Bold, maxLines = 1, fontSize = 12.sp)
                                                 Text(project.mode, color = Muted, fontSize = 10.sp)
                                                 TextButton(onClick = {
@@ -1185,8 +1188,11 @@ fun VyroxDashboard(page: String = "DRAWING", modifier: Modifier = Modifier) {
                                 filteredProjects.forEach { project ->
                                     Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
                                         Checkbox(checked = project.id in selectedProjectIds, onCheckedChange = { checked -> selectedProjectIds = if (checked) selectedProjectIds + project.id else selectedProjectIds - project.id })
-                                        val thumbnail = remember(project.imagePath) { BitmapFactory.decodeFile(project.imagePath, BitmapFactory.Options().apply { inSampleSize = 12 }) }
-                                        if (thumbnail != null) Image(thumbnail.asImageBitmap(), null, Modifier.size(52.dp), contentScale = ContentScale.Crop)
+                                        ProjectThumbnail(
+                                            imagePath = project.imagePath,
+                                            modifier = Modifier.size(52.dp),
+                                            sampleSize = 12
+                                        )
                                         Column(Modifier.weight(1f).padding(start = 8.dp)) {
                                             Text(project.name, fontWeight = FontWeight.Bold)
                                             Text("${project.mode} · ${java.text.SimpleDateFormat("dd MMM yyyy, HH:mm", java.util.Locale.getDefault()).format(java.util.Date(project.savedAt))}", fontSize = 10.sp, color = Muted)
@@ -1428,6 +1434,45 @@ private fun SmallButton(text: String, enabled: Boolean = true, modifier: Modifie
             Text(uiGlyph(text), color = if (enabled) accent else Muted, fontSize = 12.sp, fontWeight = FontWeight.Bold)
             Text(text, color = if (enabled) Color(0xFFF5FAFF) else Muted, fontSize = 8.sp,
                 fontWeight = FontWeight.Bold, letterSpacing = .1.sp, maxLines = 1)
+        }
+    }
+}
+
+@Composable
+private fun ProjectThumbnail(
+    imagePath: String,
+    modifier: Modifier = Modifier,
+    sampleSize: Int
+) {
+    val bitmap by produceState<Bitmap?>(initialValue = null, key1 = imagePath, key2 = sampleSize) {
+        value = withContext(Dispatchers.IO) {
+            BitmapFactory.decodeFile(
+                imagePath,
+                BitmapFactory.Options().apply {
+                    inSampleSize = sampleSize.coerceAtLeast(1)
+                    inPreferredConfig = Bitmap.Config.RGB_565
+                }
+            )
+        }
+    }
+    DisposableEffect(bitmap) {
+        onDispose {
+            bitmap?.takeUnless { it.isRecycled }?.recycle()
+        }
+    }
+    if (bitmap != null && !bitmap!!.isRecycled) {
+        Image(
+            bitmap = bitmap!!.asImageBitmap(),
+            contentDescription = "Saved project thumbnail",
+            modifier = modifier,
+            contentScale = ContentScale.Crop
+        )
+    } else {
+        Box(
+            modifier = modifier.background(Panel, RoundedCornerShape(8.dp)),
+            contentAlignment = Alignment.Center
+        ) {
+            Text("NO PREVIEW", color = Muted, fontSize = 8.sp, fontWeight = FontWeight.Bold)
         }
     }
 }
