@@ -177,7 +177,7 @@ fun AutoDrawApp() {
                 .fillMaxSize()
                 .background(DarkBackground)
         ) {
-            MatrixRain()
+            CyberParticles(enabled = !isDrawing)
 
             Column(
                 modifier = Modifier
