@@ -43,7 +43,7 @@ fun SmartDrawingFrameControl(modifier: Modifier = Modifier) {
             .border(1.dp, Color(0xFF00D9FF).copy(alpha = .3f), RoundedCornerShape(4.dp)).padding(10.dp),
         verticalArrangement = Arrangement.spacedBy(8.dp)
     ) {
-        Text("SMART FRAME", color = Color(0xFF00D9FF), fontSize = 10.sp, fontWeight = FontWeight.Bold)
+        Text("PRECISION FRAME", color = Color(0xFF00D9FF), fontSize = 10.sp, fontWeight = FontWeight.Bold)
         Box(
             Modifier.fillMaxWidth().shadow(if (pressed) 14.dp else 0.dp, RoundedCornerShape(4.dp), ambientColor = Color(0xFF00D9FF), spotColor = Color(0xFF00D9FF))
                 .background(if (pressed) Color(0xFF06202A) else Color(0xFF05070B), RoundedCornerShape(4.dp))
@@ -61,7 +61,7 @@ fun SmartDrawingFrameControl(modifier: Modifier = Modifier) {
                 }.padding(vertical = 14.dp),
             contentAlignment = Alignment.Center
         ) {
-            Text(if (enabled) "FRAME  ·  ON" else "FRAME  ·  OFF", color = Color(0xFF00D9FF), fontSize = 10.sp, fontWeight = FontWeight.Bold)
+            Text(if (enabled) "PRECISION FRAME  ·  ON" else "ENABLE PRECISION FRAME", color = Color(0xFF00D9FF), fontSize = 10.sp, fontWeight = FontWeight.Bold)
         }
     }
 }
