@@ -502,33 +502,6 @@ class VyroxFloatingService : Service() {
         }
         refresh.post(refreshTask)
 
-        val resize = label("↘", 13f)
-        resize.gravity = Gravity.RIGHT or Gravity.CENTER_VERTICAL
-        panel.addView(resize, LinearLayout.LayoutParams(-1, dp(20)))
-        resize.setOnTouchListener { _, event ->
-            val lp = params ?: return@setOnTouchListener false
-            when (event.actionMasked) {
-                MotionEvent.ACTION_DOWN -> {
-                    resize.setTag( intArrayOf(lp.width, lp.height, event.rawX.toInt(), event.rawY.toInt()))
-                    true
-                }
-                MotionEvent.ACTION_MOVE -> {
-                    val a = resize.getTag() as? IntArray ?: return@setOnTouchListener true
-                    val sw = resources.displayMetrics.widthPixels
-                    val sh = resources.displayMetrics.heightPixels
-                    lp.width = (a[0] + event.rawX.toInt() - a[2]).coerceIn(dp(190), max(dp(190), sw - lp.x))
-                    lp.height = (a[1] + event.rawY.toInt() - a[3]).coerceIn(dp(110), max(dp(110), sh - lp.y))
-                    runCatching { wm.updateViewLayout(panel, lp) }
-                    true
-                }
-                MotionEvent.ACTION_UP, MotionEvent.ACTION_CANCEL -> {
-                    prefs.edit().putInt("panel_width", lp.width).putInt("panel_height", lp.height).putInt("x", lp.x).putInt("y", lp.y).apply()
-                    true
-                }
-                else -> true
-            }
-        }
-
         val screenW = resources.displayMetrics.widthPixels
         val w = prefs.getInt("panel_width", (screenW * 0.94f).toInt()).coerceIn(dp(190), (screenW * 0.94f).toInt())
         val h = prefs.getInt("panel_height", 0) // Zero uses content height; saved value sets a minimum.
