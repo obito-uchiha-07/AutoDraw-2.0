@@ -1,6 +1,10 @@
 package com.obito.autodraw.overlay
 
 import android.app.Service
+import android.app.Notification
+import android.app.NotificationChannel
+import android.app.NotificationManager
+import android.app.PendingIntent
 import android.content.Intent
 import android.content.res.Configuration
 import android.graphics.Canvas
@@ -57,10 +61,22 @@ class SmartDrawingFrameService : Service() {
                     }
                     frame?.invalidate()
                 }
-                ACTION_HIDE -> setFrameVisible(false)
+                ACTION_HIDE -> {
+                    getSharedPreferences(PREFS, MODE_PRIVATE).edit().putBoolean("enabled", false).apply()
+                    setFrameVisible(false)
+                    cancelFrameNotification()
+                }
+                ACTION_SAVE_AND_OFF, ACTION_SAVE_EXIT -> {
+                    saveFrameBounds()
+                    getSharedPreferences(PREFS, MODE_PRIVATE).edit().putBoolean("enabled", false).apply()
+                    removeFrame()
+                    cancelFrameNotification()
+                    stopSelf()
+                }
                 ACTION_STOP -> {
                     getSharedPreferences(PREFS, MODE_PRIVATE).edit().putBoolean("enabled", false).apply()
                     removeFrame()
+                    cancelFrameNotification()
                     stopSelf()
                 }
             }
@@ -90,7 +106,7 @@ class SmartDrawingFrameService : Service() {
         val displayMetrics = DisplayMetrics().also { manager.defaultDisplay.getRealMetrics(it) }
         val screenW = displayMetrics.widthPixels
         val screenH = displayMetrics.heightPixels
-        val width = prefs.getInt("width", (screenW * .72f).toInt()).coerceIn((140 * density).toInt(), screenW)
+        val width = prefs.getInt("width", (screenW * .72f).toInt()).coerceIn((72 * density).toInt(), screenW)
         val height = prefs.getInt("height", (screenH * .48f).toInt()).coerceIn((140 * density).toInt(), screenH)
         val x = prefs.getInt("x", (screenW - width) / 2).coerceIn(0, max(0, screenW - width))
         val y = prefs.getInt("y", (screenH - height) / 3).coerceIn(0, max(0, screenH - height))
@@ -112,6 +128,7 @@ class SmartDrawingFrameService : Service() {
         // Only two small grips are touchable: top-left moves, bottom-right resizes.
         addFrameGrip(isMove = true)
         addFrameGrip(isMove = false)
+        showFrameNotification()
     }
 
     private fun setFrameVisible(visible: Boolean) {
@@ -128,8 +145,8 @@ class SmartDrawingFrameService : Service() {
             text = if (isMove) "✥" else "↘"
             textSize = 16f
             gravity = Gravity.CENTER
-            setTextColor(0xFFB8A8FF.toInt())
-            setBackgroundColor(0xEE171F2D.toInt())
+            setTextColor(0xFF35F4FF.toInt())
+            setBackgroundColor(0xEE071A2B.toInt())
             contentDescription = if (isMove) "Move Smart Drawing Frame" else "Resize Smart Drawing Frame"
         }
         val type = if (android.os.Build.VERSION.SDK_INT >= 26) WindowManager.LayoutParams.TYPE_APPLICATION_OVERLAY else WindowManager.LayoutParams.TYPE_PHONE
@@ -169,7 +186,7 @@ class SmartDrawingFrameService : Service() {
                     val displayMetrics = DisplayMetrics().also { manager.defaultDisplay.getRealMetrics(it) }
                     val sw = displayMetrics.widthPixels
                     val sh = displayMetrics.heightPixels
-                    val minSize = min((140f * density).toInt(), min(sw, sh)).coerceAtLeast(1)
+                    val minSize = min((72f * density).toInt(), min(sw, sh)).coerceAtLeast(1)
                     if (isMove) {
                         frameLp.x = (startX + dx).coerceIn(0, max(0, sw - frameLp.width))
                         frameLp.y = (startY + dy).coerceIn(0, max(0, sh - frameLp.height))
@@ -193,6 +210,44 @@ class SmartDrawingFrameService : Service() {
                 else -> true
             }
         }
+    }
+
+    private fun saveFrameBounds() {
+        val lp = params ?: return
+        getSharedPreferences(PREFS, MODE_PRIVATE).edit()
+            .putInt("x", lp.x).putInt("y", lp.y)
+            .putInt("width", lp.width).putInt("height", lp.height)
+            .putBoolean("has_bounds", true).apply()
+    }
+
+    private fun showFrameNotification() {
+        if (android.os.Build.VERSION.SDK_INT >= 33 &&
+            checkSelfPermission(android.Manifest.permission.POST_NOTIFICATIONS) != android.content.pm.PackageManager.PERMISSION_GRANTED) return
+        val manager = getSystemService(NOTIFICATION_SERVICE) as NotificationManager
+        val channelId = "vyrox_smart_frame"
+        if (android.os.Build.VERSION.SDK_INT >= 26) {
+            manager.createNotificationChannel(NotificationChannel(
+                channelId, "VYROX Smart Frame", NotificationManager.IMPORTANCE_LOW
+            ))
+        }
+        val actionIntent = Intent(this, SmartDrawingFrameService::class.java).setAction(ACTION_SAVE_AND_OFF)
+        val pending = PendingIntent.getService(
+            this, 7402, actionIntent,
+            PendingIntent.FLAG_UPDATE_CURRENT or if (android.os.Build.VERSION.SDK_INT >= 23) PendingIntent.FLAG_IMMUTABLE else 0
+        )
+        val builder = if (android.os.Build.VERSION.SDK_INT >= 26) Notification.Builder(this, channelId)
+            else @Suppress("DEPRECATION") Notification.Builder(this)
+        val notification = builder.setSmallIcon(android.R.drawable.ic_menu_crop)
+            .setContentTitle("VYROX · SMART FRAME")
+            .setContentText("Smart Drawing Frame is active.")
+            .setOngoing(true)
+            .addAction(Notification.Action.Builder(null, "SAVE AND OFF", pending).build())
+            .build()
+        manager.notify(FRAME_NOTIFICATION_ID, notification)
+    }
+
+    private fun cancelFrameNotification() {
+        (getSystemService(NOTIFICATION_SERVICE) as NotificationManager).cancel(FRAME_NOTIFICATION_ID)
     }
 
     private fun removeFrame() {
@@ -251,49 +306,68 @@ class SmartDrawingFrameService : Service() {
 
         override fun onDraw(canvas: Canvas) {
             super.onDraw(canvas)
-            // Read the persisted colour on every redraw so the Settings picker
-            // updates the complete frame, not only its outer perimeter.
-            val selectedColor = getSharedPreferences(PREFS, MODE_PRIVATE)
-                .getInt("frame_color", 0xFF795CFF.toInt())
-            outerPaint.color = selectedColor
-            accentPaint.color = selectedColor
-            innerPaint.color = (selectedColor and 0x00FFFFFF) or (0x66000000)
-            tickPaint.color = (selectedColor and 0x00FFFFFF) or (0xCC000000.toInt() and 0xFF000000.toInt())
-            val inset = 5f * density
+            val cyan = 0xFF20F2F2.toInt()
+            val soft = 0xAA20DCEB.toInt()
+            outerPaint.color = cyan
+            accentPaint.color = cyan
+            innerPaint.color = soft
+            tickPaint.color = soft
+            handlePaint.color = cyan
+            namePaint.color = 0xEE8BFFFF.toInt()
+            metaPaint.color = 0xAA8BFFFF.toInt()
+
+            val inset = 7f * density
             val right = width - inset
             val bottom = height - inset
-            val corner = 40f * density
-            val gap = 6f * density
-            // Full four-sided perimeter replaces the faint corner-only border.
-            canvas.drawRect(inset, inset, right, bottom, outerPaint)
-            canvas.drawRect(inset + gap, inset + gap, right - gap, bottom - gap, accentPaint)
-            canvas.drawRect(inset + 8f * density, inset + 8f * density, right - 8f * density, bottom - 8f * density, innerPaint)
-            // Strong corner brackets and calibration ticks on every edge.
-            canvas.drawLine(inset, inset, inset + corner, inset, accentPaint)
-            canvas.drawLine(inset, inset, inset, inset + corner, accentPaint)
-            canvas.drawLine(right - corner, inset, right, inset, accentPaint)
-            canvas.drawLine(right, inset, right, inset + corner, accentPaint)
-            canvas.drawLine(inset, bottom - corner, inset, bottom, accentPaint)
-            canvas.drawLine(inset, bottom, inset + corner, bottom, accentPaint)
-            canvas.drawLine(right - corner, bottom, right, bottom, accentPaint)
-            canvas.drawLine(right, bottom - corner, right, bottom, accentPaint)
-            val tick = 11f * density
-            val step = 24f * density
-            var x = inset + corner + step
-            while (x < right - corner) { canvas.drawLine(x, inset, x, inset + tick, tickPaint); canvas.drawLine(x, bottom - tick, x, bottom, tickPaint); x += step }
-            var y = inset + corner + step
-            while (y < bottom - corner) { canvas.drawLine(inset, y, inset + tick, y, tickPaint); canvas.drawLine(right - tick, y, right, y, tickPaint); y += step }
+            val cut = min(42f * density, min(width, height) * .18f)
+            val thin = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+                color = 0x6620DCEB
+                style = Paint.Style.STROKE
+                strokeWidth = 1f * density
+            }
+            // Transparent centre; angular HUD perimeter and segmented cyan details.
+            canvas.drawLine(inset + cut, inset, right - cut, inset, outerPaint)
+            canvas.drawLine(right, inset + cut, right, bottom - cut, outerPaint)
+            canvas.drawLine(right - cut, bottom, inset + cut, bottom, outerPaint)
+            canvas.drawLine(inset, bottom - cut, inset, inset + cut, outerPaint)
+            canvas.drawLine(inset + cut, inset, inset + cut * .72f, inset + cut * .72f, thin)
+            canvas.drawLine(right - cut, inset, right - cut * .72f, inset + cut * .72f, thin)
+            canvas.drawLine(inset + cut, bottom, inset + cut * .72f, bottom - cut * .72f, thin)
+            canvas.drawLine(right - cut, bottom, right - cut * .72f, bottom - cut * .72f, thin)
+
+            val bracket = min(34f * density, cut)
+            val bracketPaint = Paint(outerPaint).apply { strokeWidth = 3f * density }
+            canvas.drawLine(inset, inset + bracket, inset, inset, bracketPaint)
+            canvas.drawLine(inset, inset, inset + bracket, inset, bracketPaint)
+            canvas.drawLine(right - bracket, inset, right, inset, bracketPaint)
+            canvas.drawLine(right, inset, right, inset + bracket, bracketPaint)
+            canvas.drawLine(inset, bottom - bracket, inset, bottom, bracketPaint)
+            canvas.drawLine(inset, bottom, inset + bracket, bottom, bracketPaint)
+            canvas.drawLine(right - bracket, bottom, right, bottom, bracketPaint)
+            canvas.drawLine(right, bottom - bracket, right, bottom, bracketPaint)
+
+            val dashY = inset + 1f * density
+            var dx = inset + cut + 14f * density
+            while (dx < right - cut - 14f * density) {
+                canvas.drawLine(dx, dashY, dx + 8f * density, dashY, accentPaint)
+                dx += 15f * density
+            }
             val midX = width / 2f
             val midY = height / 2f
-            val target = 10f * density
-            canvas.drawLine(midX - target, midY, midX + target, midY, tickPaint)
-            canvas.drawLine(midX, midY - target, midX, midY + target, tickPaint)
-            canvas.drawCircle(midX, midY, 3f * density, handlePaint)
-            canvas.drawText("VYROX  /  SMART DRAWING FRAME", inset + 12f * density, inset + 19f * density, namePaint)
-            canvas.drawText("ACTIVE DRAW BOUNDARY", inset + 12f * density, inset + 31f * density, metaPaint)
-            val sizeLabel = "${width} × ${height}"
-            canvas.drawText(sizeLabel, right - namePaint.measureText(sizeLabel) - 12f * density, bottom - 13f * density, metaPaint)
-            canvas.drawCircle(right, bottom, 8f * density, handlePaint)
+            val cross = 7f * density
+            canvas.drawLine(midX - cross, midY, midX + cross, midY, tickPaint)
+            canvas.drawLine(midX, midY - cross, midX, midY + cross, tickPaint)
+            canvas.drawCircle(midX, midY, 2.2f * density, handlePaint)
+            canvas.drawCircle(inset + bracket * .45f, inset + bracket * .45f, 5f * density, bracketPaint)
+            canvas.drawCircle(inset + bracket * .45f, inset + bracket * .45f, 1.7f * density, handlePaint)
+
+            // Short segmented HUD bars, kept away from the drawing centre.
+            val barY = bottom - 1f * density
+            var barX = right - min(150f * density, width * .34f)
+            while (barX < right - cut - 8f * density) {
+                canvas.drawLine(barX, barY, barX + 8f * density, barY, bracketPaint)
+                barX += 13f * density
+            }
         }
 
         override fun onTouchEvent(event: MotionEvent): Boolean {
@@ -316,7 +390,7 @@ class SmartDrawingFrameService : Service() {
                     val displayMetrics = DisplayMetrics().also { manager.defaultDisplay.getRealMetrics(it) }
                     val sw = displayMetrics.widthPixels
                     val sh = displayMetrics.heightPixels
-                    val minSize = min((140 * density).toInt(), min(sw, sh)).coerceAtLeast(1)
+                    val minSize = min((72 * density).toInt(), min(sw, sh)).coerceAtLeast(1)
                     if (resizing) {
                         lp.width = (startW + dx).coerceIn(minSize, max(minSize, sw - startX))
                         lp.height = (startH + dy).coerceIn(minSize, max(minSize, sh - startY))
@@ -389,6 +463,9 @@ class SmartDrawingFrameService : Service() {
         const val ACTION_TOGGLE = "com.obito.autodraw.FRAME_TOGGLE"
         const val ACTION_STOP = "com.obito.autodraw.FRAME_STOP"
         const val ACTION_REFRESH = "com.obito.autodraw.FRAME_REFRESH"
+        const val ACTION_SAVE_AND_OFF = "com.obito.autodraw.FRAME_SAVE_AND_OFF"
+        const val ACTION_SAVE_EXIT = "com.obito.autodraw.FRAME_SAVE_EXIT"
+        private const val FRAME_NOTIFICATION_ID = 7402
         const val PREFS = "vyrox_frame_bounds"
     }
 }
