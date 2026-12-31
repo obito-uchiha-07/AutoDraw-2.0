@@ -344,8 +344,12 @@ class SmartDrawingFrameService : Service() {
             text = "×"
             textSize = 23f
             gravity = Gravity.CENTER
-            setTextColor(0xFF071426.toInt())
-            setBackgroundColor(0xFF20F2F2.toInt())
+            setTextColor(0xFFE1E6EB.toInt())
+            background = android.graphics.drawable.GradientDrawable().apply {
+                colors = intArrayOf(0xEE424B55.toInt(), 0xEE11161C.toInt())
+                cornerRadius = dp(6).toFloat()
+                setStroke(dp(2), 0xFF9AA4AE.toInt())
+            }
             contentDescription = "Hide Smart Drawing Frame"
             setOnClickListener {
                 getSharedPreferences(PREFS, MODE_PRIVATE).edit().putBoolean("enabled", false).apply()
