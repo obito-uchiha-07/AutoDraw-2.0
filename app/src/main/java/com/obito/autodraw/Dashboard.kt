@@ -27,6 +27,7 @@ import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.interaction.collectIsPressedAsState
 import androidx.compose.ui.draw.shadow
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
@@ -888,7 +889,7 @@ fun VyroxDashboard(page: String = "DRAWING", modifier: Modifier = Modifier) {
                                         }
                                     }
                                 }
-                                if (processing) LinearProgressIndicator(Modifier.fillMaxWidth(), color = Cyan, trackColor = Muted.copy(alpha = .2f))
+                                if (processing) ShimmerLoadingBar(Modifier.fillMaxWidth())
                             }
                             }
                             if (page == "DRAWING" && !showAdjustments) {
@@ -1388,18 +1389,35 @@ private fun PanelCard(
     }
 }
 @Composable
+private fun ShimmerLoadingBar(modifier: Modifier = Modifier) {
+    val transition = androidx.compose.animation.core.rememberInfiniteTransition(label = "loadingShimmer")
+    val shift by transition.animateFloat(
+        initialValue = -1f, targetValue = 2f,
+        animationSpec = androidx.compose.animation.core.infiniteRepeatable(tween(1050)),
+        label = "loadingShimmerShift"
+    )
+    Box(modifier.height(5.dp).clip(RoundedCornerShape(3.dp)).background(MaterialTheme.colorScheme.surfaceVariant)) {
+        Box(Modifier.fillMaxHeight().fillMaxWidth(.32f)
+            .graphicsLayer { translationX = size.width * shift * 3f }
+            .background(Brush.horizontalGradient(listOf(Color.Transparent, MaterialTheme.colorScheme.primary.copy(alpha = .8f), Color.Transparent))))
+    }
+}
+
+@Composable
 private fun NeonButton(text: String, onClick: () -> Unit) {
     val interaction = remember { MutableInteractionSource() }
     val pressed by interaction.collectIsPressedAsState()
     val accent = uiAccent(text)
     val pressScale by animateFloatAsState(if (pressed) .97f else 1f, tween(140), label = "buttonPressScale")
     val fill by animateColorAsState(if (pressed) accent.copy(alpha = .96f) else accent.copy(alpha = .88f), tween(160), label = "buttonFill")
+    val shineAlpha by animateFloatAsState(if (pressed) .32f else 0f, tween(180), label = "metallicShine")
     Box(Modifier.fillMaxWidth().height(44.dp).graphicsLayer { scaleX = pressScale; scaleY = pressScale }
         .shadow(if (pressed) 12.dp else 4.dp, RoundedCornerShape(6.dp), ambientColor = accent, spotColor = accent)
         .border(if (pressed) 2.dp else 1.dp, accent, RoundedCornerShape(6.dp))
-        .background(fill, RoundedCornerShape(6.dp))
+        .background(fill, RoundedCornerShape(6.dp)).clip(RoundedCornerShape(6.dp))
         .clickable(interactionSource = interaction, indication = null, onClick = onClick)
         .padding(horizontal = 10.dp), contentAlignment = Alignment.Center) {
+        Box(Modifier.fillMaxSize().graphicsLayer { alpha = shineAlpha }.background(Brush.linearGradient(listOf(Color.Transparent, Color.White.copy(alpha = .65f), Color.Transparent))))
         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             Text(uiGlyph(text), color = Color(0xFF07111D), fontSize = 16.sp, fontWeight = FontWeight.Black)
             Text(text, color = Color(0xFF07111D), fontSize = 10.sp, fontWeight = FontWeight.ExtraBold,
