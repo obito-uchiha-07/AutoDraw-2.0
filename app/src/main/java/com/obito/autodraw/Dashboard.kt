@@ -725,9 +725,14 @@ fun VyroxDashboard(page: String = "DRAWING", modifier: Modifier = Modifier) {
                             PanelCard("IMAGE WORKSPACE", "") {
                                 if (page == "DRAWING") {
                                     if (previewImage != null) {
+                                        var previewVisible by remember(imageUri) { mutableStateOf(false) }
+                                        LaunchedEffect(imageUri) { previewVisible = true }
+                                        val previewAlpha by animateFloatAsState(if (previewVisible) 1f else 0f, tween(260), label = "previewFade")
+                                        val previewScale by animateFloatAsState(if (previewVisible) 1f else .975f, tween(300), label = "previewZoom")
                                         Image(previewImage!!, contentDescription = "Selected drawing preview",
                                             modifier = Modifier.fillMaxWidth().heightIn(min = 220.dp, max = 300.dp)
                                                 .border(1.dp, Cyan.copy(alpha = .55f), RoundedCornerShape(7.dp))
+                                                .graphicsLayer { alpha = previewAlpha; scaleX = previewScale; scaleY = previewScale }
                                                 .clickable(enabled = !drawingActive) { picker.launch("image/*") },
                                             contentScale = ContentScale.Fit)
                                     } else {
