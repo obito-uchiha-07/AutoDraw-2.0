@@ -34,8 +34,6 @@ fun VyroxLiveCenter(
     onPreviousColor: () -> Unit, onNextColor: () -> Unit
 ) {
     val context = LocalContext.current
-    val prefs = remember(context) { context.getSharedPreferences("vyrox_drawing_settings", android.content.Context.MODE_PRIVATE) }
-    var speed by remember { mutableFloatStateOf(prefs.getFloat("default_speed", 12.5f).coerceIn(1f, 15f)) }
     val total = plan?.strokes?.size ?: 0
     val completed = maxOf(completedStrokes, VyroxDrawingSession.completed).coerceIn(0, total)
     val remaining = (total - completed).coerceAtLeast(0)
@@ -101,74 +99,6 @@ fun VyroxLiveCenter(
                 Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     OutlinedButton(onClick = onPreviousColor, modifier = Modifier.weight(1f), enabled = total > 0) { Text("‹ PREVIOUS") }
                     Button(onClick = onNextColor, modifier = Modifier.weight(1f), enabled = colorIndex >= 0) { Text("NEXT COLOUR ›") }
-                }
-            }
-        }
-        Column(
-            Modifier.fillMaxWidth()
-                .background(Brush.linearGradient(listOf(Color(0xFF14263B), Color(0xFF0B1422))), RoundedCornerShape(7.dp))
-                .border(1.dp, LiveNeon.copy(alpha = .32f), RoundedCornerShape(7.dp))
-                .padding(horizontal = 12.dp, vertical = 11.dp),
-            verticalArrangement = Arrangement.spacedBy(7.dp)
-        ) {
-            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
-                Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                    Text("DRAWING SPEED", color = LiveNeon, fontSize = 11.sp, fontWeight = FontWeight.ExtraBold, letterSpacing = .8.sp)
-                    Text("BATCH RATE · FINE CONTROL", color = LiveMuted, fontSize = 8.sp, fontWeight = FontWeight.SemiBold, letterSpacing = .5.sp)
-                }
-                Box(
-                    Modifier.background(Color(0xFF082B3A), RoundedCornerShape(9.dp))
-                        .border(1.dp, LiveNeon.copy(alpha = .65f), RoundedCornerShape(9.dp))
-                        .padding(horizontal = 11.dp, vertical = 6.dp)
-                ) {
-                    Row(verticalAlignment = Alignment.Bottom, horizontalArrangement = Arrangement.spacedBy(3.dp)) {
-                        Text("%.1f".format(speed), color = Color(0xFF43F3FF), fontSize = 19.sp, fontWeight = FontWeight.Black)
-                        Text("/ 15", color = LiveMuted, fontSize = 9.sp, fontWeight = FontWeight.Bold)
-                    }
-                }
-            }
-            Slider(
-                value = speed,
-                onValueChange = {
-                    speed = kotlin.math.round(it * 2f) / 2f
-                    prefs.edit().putFloat("default_speed", speed).apply()
-                    VyroxDrawingSession.updateMasterSpeed(speed)
-                },
-                valueRange = 1f..15f,
-                steps = 27,
-                modifier = Modifier.fillMaxWidth().heightIn(min = 38.dp),
-                colors = SliderDefaults.colors(
-                    thumbColor = Color.White,
-                    activeTrackColor = LiveNeon,
-                    inactiveTrackColor = Color(0xFF34445B),
-                    activeTickColor = Color(0xFF087B91),
-                    inactiveTickColor = LiveMuted.copy(alpha = .42f)
-                )
-            )
-            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
-                Text("1 · PRECISE", color = LiveMuted, fontSize = 8.sp, fontWeight = FontWeight.Bold)
-                Text("0.5 STEP", color = LiveNeon, fontSize = 8.sp, fontWeight = FontWeight.ExtraBold)
-                Text("15 · FAST", color = LiveMuted, fontSize = 8.sp, fontWeight = FontWeight.Bold)
-            }
-            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                listOf("SLOW" to 4f, "BALANCED" to 8f, "FAST" to 12f).forEach { (label, value) ->
-                    val selected = kotlin.math.abs(speed - value) < .01f
-                    OutlinedButton(
-                        onClick = {
-                            speed = value
-                            prefs.edit().putFloat("default_speed", speed).apply()
-                            VyroxDrawingSession.updateMasterSpeed(speed)
-                        },
-                        modifier = Modifier.weight(1f).height(32.dp),
-                        contentPadding = PaddingValues(horizontal = 4.dp, vertical = 0.dp),
-                        border = androidx.compose.foundation.BorderStroke(1.dp, if (selected) LiveNeon else Color(0xFF34445B)),
-                        colors = ButtonDefaults.outlinedButtonColors(
-                            contentColor = if (selected) LiveNeon else LiveMuted
-                        ),
-                        shape = RoundedCornerShape(5.dp)
-                    ) {
-                        Text(label, fontSize = 8.sp, fontWeight = FontWeight.ExtraBold, maxLines = 1)
-                    }
                 }
             }
         }
