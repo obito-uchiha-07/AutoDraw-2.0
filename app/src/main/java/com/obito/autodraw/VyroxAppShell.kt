@@ -212,7 +212,7 @@ private fun VyroxAppShellContent(theme: String, onThemeChange: (String) -> Unit)
                 )
                 when (page) {
                     VyroxPage.HOME, VyroxPage.DRAWING_VIEW, VyroxPage.QUEUE -> Unit
-                    VyroxPage.SMART_FRAME -> SmartDrawingFramePage()
+                    VyroxPage.SMART_FRAME -> SmartDrawingFramePage(onSaveAndExit = { page = VyroxPage.HOME })
                     VyroxPage.DRAWING, VyroxPage.TOOLS, VyroxPage.QUEUE -> Unit
                     VyroxPage.SETTINGS -> VyroxSettingsPage(theme, onThemeChange)
                     VyroxPage.PERMISSIONS -> VyroxPermissionsPage()
@@ -239,7 +239,7 @@ private fun VyroxAppShellContent(theme: String, onThemeChange: (String) -> Unit)
 }
 
 @Composable
-private fun SmartDrawingFramePage() {
+private fun SmartDrawingFramePage(onSaveAndExit: () -> Unit) {
     Column(
         Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(16.dp),
         verticalArrangement = Arrangement.spacedBy(12.dp)
@@ -254,7 +254,7 @@ private fun SmartDrawingFramePage() {
                 color = ShellMuted,
                 fontSize = 11.sp
             )
-            SmartDrawingFrameControl(Modifier.fillMaxWidth())
+            SmartDrawingFrameControl(Modifier.fillMaxWidth(), onSaveAndExit = onSaveAndExit)
         }
     }
 }
