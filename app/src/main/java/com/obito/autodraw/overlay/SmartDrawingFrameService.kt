@@ -152,8 +152,8 @@ class SmartDrawingFrameService : Service() {
             setTextColor(0xFFE1E6EB.toInt())
             background = android.graphics.drawable.GradientDrawable().apply {
                 colors = intArrayOf(0xEE424B55.toInt(), 0xEE11161C.toInt())
-                cornerRadius = dp(7).toFloat()
-                setStroke(dp(2), 0xFFD0D7DE.toInt())
+                cornerRadius = 7f * density
+                setStroke((2f * density).toInt(), 0xFFD0D7DE.toInt())
             }
             contentDescription = if (isMove) "Move Smart Drawing Frame" else "Resize Smart Drawing Frame"
         }
@@ -347,8 +347,8 @@ class SmartDrawingFrameService : Service() {
             setTextColor(0xFFE1E6EB.toInt())
             background = android.graphics.drawable.GradientDrawable().apply {
                 colors = intArrayOf(0xEE424B55.toInt(), 0xEE11161C.toInt())
-                cornerRadius = dp(6).toFloat()
-                setStroke(dp(2), 0xFF9AA4AE.toInt())
+                cornerRadius = 6f * density
+                setStroke((2f * density).toInt(), 0xFF9AA4AE.toInt())
             }
             contentDescription = "Hide Smart Drawing Frame"
             setOnClickListener {
