@@ -10,6 +10,8 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Text
+import androidx.compose.material3.Slider
+import androidx.compose.material3.SliderDefaults
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -26,6 +28,8 @@ import kotlinx.coroutines.delay
 fun SmartDrawingFrameControl(modifier: Modifier = Modifier, onSaveAndExit: () -> Unit = {}) {
     val context = LocalContext.current
     var enabled by remember { mutableStateOf(false) }
+    val framePrefs = remember(context) { context.getSharedPreferences(SmartDrawingFrameService.PREFS, android.content.Context.MODE_PRIVATE) }
+    var cursorSize by remember(framePrefs) { mutableIntStateOf(framePrefs.getInt("cursor_size_dp", 34).coerceIn(22, 58)) }
     val allowed = Build.VERSION.SDK_INT < Build.VERSION_CODES.M || Settings.canDrawOverlays(context)
 
     LaunchedEffect(Unit) {
@@ -51,6 +55,32 @@ fun SmartDrawingFrameControl(modifier: Modifier = Modifier, onSaveAndExit: () ->
                 Text("Move and resize the transparent drawing boundary", color = Color(0xFF929DA8), fontSize = 10.sp)
             }
             Text(if (enabled) "ACTIVE" else "READY", color = if (enabled) Color(0xFFB8C1CA) else Color(0xFF929DA8), fontSize = 9.sp, fontWeight = FontWeight.Bold)
+        }
+
+        Column(Modifier.fillMaxWidth().background(Color(0xFF11161C), RoundedCornerShape(5.dp))
+            .border(1.dp, Color(0xFF68737E), RoundedCornerShape(5.dp)).padding(horizontal = 10.dp, vertical = 8.dp),
+            verticalArrangement = Arrangement.spacedBy(3.dp)) {
+            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
+                Text("CURSOR SIZE", color = Color(0xFFB8C1CA), fontSize = 9.sp, fontWeight = FontWeight.Bold)
+                Text("${cursorSize} dp", color = Color(0xFFE1E6EB), fontSize = 10.sp, fontWeight = FontWeight.ExtraBold)
+            }
+            Slider(
+                value = cursorSize.toFloat(),
+                onValueChange = { value ->
+                    cursorSize = value.toInt().coerceIn(22, 58)
+                    framePrefs.edit().putInt("cursor_size_dp", cursorSize).apply()
+                    if (enabled) context.startService(Intent(context, SmartDrawingFrameService::class.java).setAction(SmartDrawingFrameService.ACTION_REFRESH))
+                },
+                valueRange = 22f..58f,
+                steps = 35,
+                colors = SliderDefaults.colors(
+                    thumbColor = Color(0xFFE1E6EB),
+                    activeTrackColor = Color(0xFF9AA4AE),
+                    inactiveTrackColor = Color(0xFF343D47),
+                    activeTickColor = Color(0xFFD0D7DE),
+                    inactiveTickColor = Color(0xFF59636E)
+                )
+            )
         }
 
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
