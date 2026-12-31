@@ -171,12 +171,20 @@ private fun VyroxAppShellContent(theme: String, onThemeChange: (String) -> Unit)
         mutableStateOf(Build.VERSION.SDK_INT < 33 ||
             context.checkSelfPermission(android.Manifest.permission.POST_NOTIFICATIONS) == android.content.pm.PackageManager.PERMISSION_GRANTED)
     }
+    var backgroundUnrestricted by remember {
+        mutableStateOf(Build.VERSION.SDK_INT < Build.VERSION_CODES.M ||
+            (context.getSystemService(android.content.Context.POWER_SERVICE) as android.os.PowerManager)
+                .isIgnoringBatteryOptimizations(context.packageName))
+    }
     fun refreshSetupPermissions() {
         overlayGranted = Build.VERSION.SDK_INT < 23 || Settings.canDrawOverlays(context)
         accessibilityGranted = Settings.Secure.getString(context.contentResolver, Settings.Secure.ENABLED_ACCESSIBILITY_SERVICES)
             ?.split(':')?.any { it.contains(context.packageName, true) } == true
         notificationGranted = Build.VERSION.SDK_INT < 33 ||
             context.checkSelfPermission(android.Manifest.permission.POST_NOTIFICATIONS) == android.content.pm.PackageManager.PERMISSION_GRANTED
+        backgroundUnrestricted = Build.VERSION.SDK_INT < Build.VERSION_CODES.M ||
+            (context.getSystemService(android.content.Context.POWER_SERVICE) as android.os.PowerManager)
+                .isIgnoringBatteryOptimizations(context.packageName)
     }
     val hostLifecycle = (context as? androidx.activity.ComponentActivity)?.lifecycle
     LaunchedEffect(Unit) { refreshSetupPermissions() }
@@ -219,6 +227,10 @@ private fun VyroxAppShellContent(theme: String, onThemeChange: (String) -> Unit)
             },
             onOpenOverlay = {
                 context.startActivity(Intent(Settings.ACTION_MANAGE_OVERLAY_PERMISSION, Uri.parse("package:${context.packageName}")))
+            },
+            backgroundUnrestricted = backgroundUnrestricted,
+            onOpenBackgroundSettings = {
+                context.startActivity(Intent(Settings.ACTION_IGNORE_BATTERY_OPTIMIZATION_SETTINGS))
             }
         )
         return
@@ -412,6 +424,8 @@ private fun VyroxFirstLaunchPermissionSetup(
     accessibilityGranted: Boolean,
     notificationGranted: Boolean,
     overlayGranted: Boolean,
+    backgroundUnrestricted: Boolean,
+    onOpenBackgroundSettings: () -> Unit,
     onOpenRestrictedSettings: () -> Unit,
     onConfirmRestrictions: () -> Unit,
     onOpenAccessibility: () -> Unit,
@@ -464,6 +478,13 @@ private fun VyroxFirstLaunchPermissionSetup(
             "Required for the Floating Controller and Smart Drawing Frame to appear over other apps.",
             overlayGranted, if (overlayGranted) "ENABLED" else "ENABLE FLOATING ACCESS",
             if (overlayGranted) ({}) else onOpenOverlay
+        )
+        PermissionSetupCard(
+            "05  ·  BACKGROUND RUNNING · OPTIONAL",
+            "Android has no separate background-running permission. VYROX uses a foreground service; battery restrictions can still delay it. Manage battery optimisation here.",
+            backgroundUnrestricted,
+            if (backgroundUnrestricted) "UNRESTRICTED" else "OPEN BATTERY SETTINGS",
+            if (backgroundUnrestricted) ({}) else onOpenBackgroundSettings
         )
         if (accessibilityGranted && overlayGranted) {
             Text("Required permissions are ready. Opening VYROX…", color = Color(0xFF35E58B), fontSize = 12.sp, fontWeight = FontWeight.Bold)
