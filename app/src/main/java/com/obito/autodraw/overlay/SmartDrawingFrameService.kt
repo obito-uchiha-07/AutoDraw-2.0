@@ -292,7 +292,7 @@ class SmartDrawingFrameService : Service() {
             lp.width = if (horizontal) p.width else thickness
             lp.height = if (horizontal) thickness else p.height
             lp.x = if (edge == 3) p.x + p.width - thickness else p.x
-            lp.y = if (edge == 2) p.y + p.height - thickness else p.y
+            lp.y = if (edge == 1) p.y + p.height - thickness else p.y
             runCatching { manager.updateViewLayout(view, lp) }
         }
     }
