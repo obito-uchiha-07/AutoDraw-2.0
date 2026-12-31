@@ -595,6 +595,7 @@ class VyroxAccessibilityService : AccessibilityService() {
             foregroundPackage = candidate
             if (VyroxDrawingSession.running) {
                 VyroxDrawingSession.stop()
+                hideFrameOverlay()
                 VyroxDrawingSession.status = "HOME SCREEN OPENED · DRAWING AUTO-STOPPED"
             }
             targetPackage = null
