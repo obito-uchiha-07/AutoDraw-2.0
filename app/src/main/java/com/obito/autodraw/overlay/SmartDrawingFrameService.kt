@@ -144,7 +144,7 @@ class SmartDrawingFrameService : Service() {
 
     private fun addFrameGrip(isMove: Boolean) {
         val density = resources.displayMetrics.density
-        val size = (40f * density).toInt()
+        val size = (getSharedPreferences(PREFS, MODE_PRIVATE).getInt("cursor_size_dp", 34).coerceIn(22, 58) * density).toInt()
         val grip = android.widget.TextView(this).apply {
             text = "◈"
             textSize = 13f
@@ -387,36 +387,36 @@ class SmartDrawingFrameService : Service() {
     private inner class FrameView : View(this@SmartDrawingFrameService) {
         private val density = resources.displayMetrics.density
         private val outerPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-            color = getSharedPreferences(PREFS, MODE_PRIVATE).getInt("frame_color", 0xFF20DDF2.toInt())
+            color = getSharedPreferences(PREFS, MODE_PRIVATE).getInt("frame_color", 0xFFB8C1CA.toInt())
             style = Paint.Style.STROKE
             strokeWidth = 4.5f * density
         }
         private val accentPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-            color = getSharedPreferences(PREFS, MODE_PRIVATE).getInt("accent_color", 0xFF20BBD4.toInt())
+            color = getSharedPreferences(PREFS, MODE_PRIVATE).getInt("accent_color", 0xFF77838F.toInt())
             style = Paint.Style.STROKE
             strokeWidth = 3.2f * density
         }
         private val innerPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-            color = 0xAA20BBD4.toInt()
+            color = 0xAA9AA4AE.toInt()
             style = Paint.Style.STROKE
             strokeWidth = 2.2f * density
         }
         private val tickPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-            color = 0xCC35A7FF.toInt()
+            color = 0xCCCBD2D9.toInt()
             style = Paint.Style.STROKE
             strokeWidth = 1.5f * density
         }
         private val handlePaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-            color = 0xFF8AF7FF.toInt()
+            color = 0xFFE1E6EB.toInt()
             style = Paint.Style.FILL
         }
         private val namePaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-            color = 0xE68AF7FF.toInt()
+            color = 0xFFE1E6EB.toInt()
             textSize = 10f * density
             typeface = Typeface.create(Typeface.MONOSPACE, Typeface.BOLD)
         }
         private val metaPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-            color = 0xAA8DA1C7.toInt()
+            color = 0xAA929DA8.toInt()
             textSize = 7f * density
             typeface = Typeface.create(Typeface.MONOSPACE, Typeface.NORMAL)
         }
@@ -430,9 +430,9 @@ class SmartDrawingFrameService : Service() {
 
         override fun onDraw(canvas: Canvas) {
             super.onDraw(canvas)
-            val cyan = 0xFF20DDF2.toInt()
-            val bright = 0xFF8AF7FF.toInt()
-            val muted = 0xAA20BBD4.toInt()
+            val cyan = 0xFF9AA4AE.toInt()
+            val bright = 0xFFE0E5EA.toInt()
+            val muted = 0xAA66717D.toInt()
             val inset = 5.5f * density
             val right = width - inset
             val bottom = height - inset
@@ -455,17 +455,19 @@ class SmartDrawingFrameService : Service() {
                 strokeWidth = 1.4f * density
             }
             val label = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-                color = 0xE68AF7FF.toInt()
+                color = 0xFFE0E5EA.toInt()
                 textSize = 9f * density
                 typeface = Typeface.create(Typeface.MONOSPACE, Typeface.BOLD)
                 letterSpacing = 0.08f
             }
             val small = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-                color = 0xAA8AF7FF.toInt()
+                color = 0xAA9AA4AE.toInt()
                 textSize = 6.5f * density
                 typeface = Typeface.create(Typeface.MONOSPACE, Typeface.NORMAL)
             }
 
+            val glassFill = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = 0x12090C10; style = Paint.Style.FILL }
+            canvas.drawRect(inset, inset, right, bottom, glassFill)
             canvas.drawRect(inset, inset, right, bottom, outer)
             val gap = 4f * density
             canvas.drawRect(inset + gap, inset + gap, right - gap, bottom - gap, inner)
