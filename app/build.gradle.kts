@@ -44,16 +44,17 @@ android {
 
     buildTypes {
         getByName("release") {
+            // CI validates all release secrets before invoking a release build.
+            // Do not fail Gradle configuration for debug-only tasks.
             val hasReleaseKey = listOf(
                 "VYROX_KEYSTORE_BASE64",
                 "VYROX_STORE_PASSWORD",
                 "VYROX_KEY_ALIAS",
                 "VYROX_KEY_PASSWORD"
             ).all { !System.getenv(it).isNullOrBlank() }
-            if (!hasReleaseKey) {
-                throw GradleException("Release signing secrets are missing. Configure all four VYROX_* GitHub Actions secrets.")
+            if (hasReleaseKey) {
+                signingConfig = signingConfigs.getByName("release")
             }
-            signingConfig = signingConfigs.getByName("release")
             isMinifyEnabled = false
         }
     }
