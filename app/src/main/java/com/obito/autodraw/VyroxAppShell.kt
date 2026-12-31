@@ -187,7 +187,6 @@ private fun VyroxAppShellContent(theme: String, onThemeChange: (String) -> Unit)
                         Box(Modifier.width(19.dp).height(2.dp).background(ShellBlue, RoundedCornerShape(2.dp)))
                         Box(Modifier.width(19.dp).height(2.dp).background(ShellBlue, RoundedCornerShape(2.dp)))
                     }
-                    if (page != VyroxPage.DRAWING_VIEW) FloatingLauncherControls(compact = true)
                     Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(1.dp)) {
                         Text(
                             if (page == VyroxPage.HOME) "VYROX-DRAW" else page.label.uppercase(),
@@ -196,7 +195,8 @@ private fun VyroxAppShellContent(theme: String, onThemeChange: (String) -> Unit)
                         )
                         Text("OBITO UCHIHA", color = ShellBlue, fontSize = 9.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.5.sp, maxLines = 1)
                     }
-                    Spacer(Modifier.width(1.dp))
+                    Spacer(Modifier.weight(1f))
+                    if (page != VyroxPage.DRAWING_VIEW) FloatingLauncherControls(compact = true)
                 }
             },
             bottomBar = {},
