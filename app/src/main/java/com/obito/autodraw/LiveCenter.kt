@@ -1,6 +1,8 @@
 package com.obito.autodraw
 
 import androidx.compose.foundation.Canvas
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.*
@@ -17,8 +19,8 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 
-private val LiveNeon = Color(0xFF00CFFF)
-private val LiveMuted = Color(0xFF9AA6BA)
+private val LiveNeon = Color(0xFFBFC7D0)
+private val LiveMuted = Color(0xFF929DA8)
 
 @Composable
 fun VyroxLiveCenter(
@@ -39,19 +41,19 @@ fun VyroxLiveCenter(
     val colorIndex = VyroxDrawingSession.requiredColorIndex
     val swatch = if (colorIndex in 0 until ColorPalette.SLOT_COUNT) Color(ColorPalette.swatchAt(colorIndex) ?: android.graphics.Color.BLACK) else LiveNeon
     val status = when { processing -> "PREPARING"; drawingActive && paused -> "PAUSED"; drawingActive -> "DRAWING"; total > 0 && completed >= total -> "COMPLETE"; plan != null -> "READY"; else -> "WAITING" }
-    val statusColor = when (status) { "DRAWING", "READY", "COMPLETE" -> Color(0xFF20E3A2); "PAUSED" -> Color(0xFFFFB547); "PREPARING" -> Color(0xFF287BFF); else -> LiveMuted }
+    val statusColor = when (status) { "DRAWING", "READY", "COMPLETE" -> Color(0xFFB8C1CA); "PAUSED" -> Color(0xFFFFB547); "PREPARING" -> Color(0xFF89939E); else -> LiveMuted }
 
-    Column(Modifier.fillMaxWidth().shadow(12.dp, RoundedCornerShape(20.dp), ambientColor = VyroxDesign.AmbientCyan, spotColor = VyroxDesign.AmbientBlue)
-        .background(VyroxDesign.GlassBrush, RoundedCornerShape(20.dp))
-        .border(1.dp, LiveNeon.copy(alpha = .48f), RoundedCornerShape(20.dp)).padding(12.dp),
+    Column(Modifier.fillMaxWidth().shadow(12.dp, RoundedCornerShape(5.dp), ambientColor = VyroxDesign.AmbientCyan, spotColor = VyroxDesign.AmbientBlue)
+        .background(VyroxDesign.GlassBrush, RoundedCornerShape(5.dp))
+        .border(1.dp, LiveNeon.copy(alpha = .48f), RoundedCornerShape(5.dp)).padding(12.dp),
         verticalArrangement = Arrangement.spacedBy(9.dp)) {
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
             Text("LIVE DRAWING STUDIO", color = LiveNeon, fontSize = VyroxDesign.TYPE_SECTION.sp, fontWeight = FontWeight.Black, letterSpacing = 1.sp)
             Text(status, color = statusColor, fontSize = VyroxDesign.TYPE_BODY.sp, fontWeight = FontWeight.ExtraBold)
         }
         Text("$currentMode  ·  $currentSubMode", color = LiveMuted, fontSize = VyroxDesign.TYPE_BODY.sp)
-        Box(Modifier.fillMaxWidth().height(210.dp).background(Color(0xFF070B14), RoundedCornerShape(14.dp))
-            .border(1.dp, LiveNeon.copy(alpha = .5f), RoundedCornerShape(14.dp)), contentAlignment = Alignment.Center) {
+        Box(Modifier.fillMaxWidth().height(210.dp).background(Color(0xFF070B14), RoundedCornerShape(7.dp))
+            .border(1.dp, LiveNeon.copy(alpha = .5f), RoundedCornerShape(7.dp)), contentAlignment = Alignment.Center) {
             if (plan != null) VyroxStrokeCanvas(plan, completed, Modifier.fillMaxSize().padding(5.dp))
             else Text(if (processing) "Preparing stroke path…" else "Select an image on Home", color = LiveMuted, fontSize = VyroxDesign.TYPE_CONTROL.sp)
             Canvas(Modifier.fillMaxSize().padding(7.dp)) {
@@ -77,15 +79,15 @@ fun VyroxLiveCenter(
             LinearProgressIndicator(progress = { completed.toFloat() / total }, modifier = Modifier.fillMaxWidth().height(7.dp), color = Color(0xFF287BFF))
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(VyroxDesign.SPACE_1.dp)) {
                 MetricTile("REMAINING", remaining.toString(), LiveNeon, Modifier.weight(1f))
-                MetricTile("TIME LEFT", if (drawingActive && !paused) "%02d:%02d".format(eta / 60, eta % 60) else "—", Color(0xFFA855F7), Modifier.weight(1f))
+                MetricTile("TIME LEFT", if (drawingActive && !paused) "%02d:%02d".format(eta / 60, eta % 60) else "—", Color(0xFF9AA4AE), Modifier.weight(1f))
                 MetricTile("DONE", "$percent%", Color(0xFF20E3A2), Modifier.weight(1f))
             }
         }
         if (paletteMode) {
-            Column(Modifier.fillMaxWidth().background(Brush.linearGradient(listOf(Color(0xD91B3048), VyroxDesign.GlassRaised)), RoundedCornerShape(12.dp)).padding(10.dp), verticalArrangement = Arrangement.spacedBy(7.dp)) {
+            Column(Modifier.fillMaxWidth().background(Brush.linearGradient(listOf(Color(0xD91B3048), VyroxDesign.GlassRaised)), RoundedCornerShape(6.dp)).padding(10.dp), verticalArrangement = Arrangement.spacedBy(7.dp)) {
                 Text("COLOUR SEQUENCE", color = Color(0xFFA855F7), fontSize = 10.sp, fontWeight = FontWeight.Bold)
                 Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(9.dp)) {
-                    Box(Modifier.size(32.dp).background(swatch, RoundedCornerShape(8.dp)).border(1.dp, Color.White.copy(alpha = .5f), RoundedCornerShape(8.dp)))
+                    Box(Modifier.size(32.dp).background(swatch, RoundedCornerShape(5.dp)).border(1.dp, Color.White.copy(alpha = .5f), RoundedCornerShape(5.dp)))
                     Column(Modifier.weight(1f)) {
                         Text(if (colorIndex >= 0) "COLOUR " + (colorIndex + 1) else "WAITING FOR COLOUR", color = LiveNeon, fontSize = 11.sp, fontWeight = FontWeight.Bold)
                         Text(if (colorIndex >= 0) (ColorPalette.hexAt(colorIndex) ?: "Palette slot") else "Colour prompt", color = LiveMuted, fontSize = 9.sp)
@@ -99,8 +101,8 @@ fun VyroxLiveCenter(
         }
         Column(
             Modifier.fillMaxWidth()
-                .background(Brush.linearGradient(listOf(Color(0xFF14263B), Color(0xFF0B1422))), RoundedCornerShape(14.dp))
-                .border(1.dp, LiveNeon.copy(alpha = .32f), RoundedCornerShape(14.dp))
+                .background(Brush.linearGradient(listOf(Color(0xFF14263B), Color(0xFF0B1422))), RoundedCornerShape(7.dp))
+                .border(1.dp, LiveNeon.copy(alpha = .32f), RoundedCornerShape(7.dp))
                 .padding(horizontal = 12.dp, vertical = 11.dp),
             verticalArrangement = Arrangement.spacedBy(7.dp)
         ) {
@@ -158,7 +160,7 @@ fun VyroxLiveCenter(
                         colors = ButtonDefaults.outlinedButtonColors(
                             contentColor = if (selected) LiveNeon else LiveMuted
                         ),
-                        shape = RoundedCornerShape(8.dp)
+                        shape = RoundedCornerShape(5.dp)
                     ) {
                         Text(label, fontSize = 8.sp, fontWeight = FontWeight.ExtraBold, maxLines = 1)
                     }
@@ -171,8 +173,8 @@ fun VyroxLiveCenter(
 
 @Composable
 private fun MetricTile(label: String, value: String, accent: Color, modifier: Modifier = Modifier) {
-    Column(modifier.shadow(4.dp, RoundedCornerShape(12.dp), ambientColor = accent.copy(alpha = .18f), spotColor = Color.Black.copy(alpha = .28f))
-        .background(Brush.linearGradient(listOf(accent.copy(alpha = .16f), Color(0xB3101A2B))), RoundedCornerShape(12.dp))
+    Column(modifier.shadow(4.dp, RoundedCornerShape(6.dp), ambientColor = accent.copy(alpha = .18f), spotColor = Color.Black.copy(alpha = .28f))
+        .background(Brush.linearGradient(listOf(accent.copy(alpha = .16f), Color(0xB3101A2B))), RoundedCornerShape(6.dp))
         .border(1.dp, accent.copy(alpha = .38f), RoundedCornerShape(11.dp)).padding(8.dp),
         verticalArrangement = Arrangement.spacedBy(3.dp)) {
         Text(label, color = accent, fontSize = 8.sp, fontWeight = FontWeight.Bold)
