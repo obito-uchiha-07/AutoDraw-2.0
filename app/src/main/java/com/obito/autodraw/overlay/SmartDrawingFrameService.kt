@@ -98,6 +98,7 @@ class SmartDrawingFrameService : Service() {
             setFrameVisible(true)
             existing.invalidate()
             getSharedPreferences(PREFS, MODE_PRIVATE).edit().putBoolean("enabled", true).apply()
+            showFrameNotification()
             return
         }
         val prefs = getSharedPreferences(PREFS, MODE_PRIVATE)
@@ -234,7 +235,7 @@ class SmartDrawingFrameService : Service() {
         val actionIntent = Intent(this, SmartDrawingFrameService::class.java).setAction(ACTION_SAVE_AND_OFF)
         val pending = PendingIntent.getService(
             this, 7402, actionIntent,
-            PendingIntent.FLAG_UPDATE_CURRENT or if (android.os.Build.VERSION.SDK_INT >= 23) PendingIntent.FLAG_IMMUTABLE else 0
+            PendingIntent.FLAG_UPDATE_CURRENT or (if (android.os.Build.VERSION.SDK_INT >= 23) PendingIntent.FLAG_IMMUTABLE else 0)
         )
         val builder = if (android.os.Build.VERSION.SDK_INT >= 26) Notification.Builder(this, channelId)
             else Notification.Builder(this)
