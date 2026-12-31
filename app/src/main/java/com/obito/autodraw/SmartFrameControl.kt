@@ -23,7 +23,7 @@ import com.obito.autodraw.overlay.SmartDrawingFrameService
 import kotlinx.coroutines.delay
 
 @Composable
-fun SmartDrawingFrameControl(modifier: Modifier = Modifier) {
+fun SmartDrawingFrameControl(modifier: Modifier = Modifier, onSaveAndExit: () -> Unit = {}) {
     val context = LocalContext.current
     var enabled by remember { mutableStateOf(false) }
     val allowed = Build.VERSION.SDK_INT < Build.VERSION_CODES.M || Settings.canDrawOverlays(context)
@@ -82,6 +82,7 @@ fun SmartDrawingFrameControl(modifier: Modifier = Modifier) {
                         } else {
                             context.startService(Intent(context, SmartDrawingFrameService::class.java).setAction(SmartDrawingFrameService.ACTION_SAVE_EXIT))
                             enabled = false
+                            onSaveAndExit()
                         }
                     },
                 contentAlignment = Alignment.Center
