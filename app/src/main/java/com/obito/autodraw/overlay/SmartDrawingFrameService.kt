@@ -235,8 +235,13 @@ class SmartDrawingFrameService : Service() {
             this, 7402, actionIntent,
             PendingIntent.FLAG_UPDATE_CURRENT or if (android.os.Build.VERSION.SDK_INT >= 23) PendingIntent.FLAG_IMMUTABLE else 0
         )
-        val builder = if (android.os.Build.VERSION.SDK_INT >= 26) Notification.Builder(this, channelId)
-            else @Suppress("DEPRECATION") Notification.Builder(this)
+        val builder: Notification.Builder
+        if (android.os.Build.VERSION.SDK_INT >= 26) {
+            builder = Notification.Builder(this, channelId)
+        } else {
+            @Suppress("DEPRECATION")
+            run { builder = Notification.Builder(this) }
+        }
         val notification = builder.setSmallIcon(android.R.drawable.ic_menu_crop)
             .setContentTitle("VYROX · SMART FRAME")
             .setContentText("Smart Drawing Frame is active.")
