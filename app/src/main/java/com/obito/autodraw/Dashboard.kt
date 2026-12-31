@@ -269,6 +269,7 @@ fun VyroxDashboard(page: String = "DRAWING", modifier: Modifier = Modifier) {
     var projectMenuTargetId by remember { mutableStateOf<String?>(null) }
     var exportTarget by remember { mutableStateOf<VyroxSavedProject?>(null) }
     val drawingPrefs = remember(context) { context.getSharedPreferences("vyrox_drawing_settings", android.content.Context.MODE_PRIVATE) }
+    var drawingSpeed by remember(drawingPrefs) { mutableFloatStateOf(drawingPrefs.getFloat("default_speed", 12.5f).coerceIn(1f, 15f)) }
     var mode by remember { mutableStateOf("") }
     var subMode by remember { mutableStateOf(defaultSubMode("OUTLINE")) }
     var detailLevel by remember { mutableFloatStateOf(adjustmentPrefs.getFloat("detail", 70f)) }
@@ -1032,6 +1033,52 @@ fun VyroxDashboard(page: String = "DRAWING", modifier: Modifier = Modifier) {
                                 }
                             }
                             if (page == "SETTINGS") {
+                                PanelCard("DRAWING SPEED", "SET THE DEFAULT BATCH PACE") {
+                                    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween,
+                                        verticalAlignment = Alignment.CenterVertically) {
+                                        Text("PRECISE", color = Muted, fontSize = 9.sp, fontWeight = FontWeight.Bold)
+                                        Text("%.1f / 15".format(drawingSpeed), color = MaterialTheme.colorScheme.onSurface,
+                                            fontSize = 18.sp, fontWeight = FontWeight.Black)
+                                        Text("FAST", color = Muted, fontSize = 9.sp, fontWeight = FontWeight.Bold)
+                                    }
+                                    Slider(
+                                        value = drawingSpeed,
+                                        onValueChange = {
+                                            drawingSpeed = kotlin.math.round(it * 2f) / 2f
+                                            drawingPrefs.edit().putFloat("default_speed", drawingSpeed).apply()
+                                            VyroxDrawingSession.updateMasterSpeed(drawingSpeed)
+                                        },
+                                        valueRange = 1f..15f,
+                                        steps = 27,
+                                        colors = SliderDefaults.colors(
+                                            thumbColor = Color(0xFFE1E6EB),
+                                            activeTrackColor = Color(0xFF929DA8),
+                                            inactiveTrackColor = Color(0xFF303943),
+                                            activeTickColor = Color(0xFFCBD2D9),
+                                            inactiveTickColor = Color(0xFF65717D)
+                                        )
+                                    )
+                                    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                                        listOf("SLOW" to 4f, "BALANCED" to 8f, "FAST" to 12f).forEach { (label, value) ->
+                                            val selected = kotlin.math.abs(drawingSpeed - value) < .01f
+                                            OutlinedButton(
+                                                onClick = {
+                                                    drawingSpeed = value
+                                                    drawingPrefs.edit().putFloat("default_speed", drawingSpeed).apply()
+                                                    VyroxDrawingSession.updateMasterSpeed(drawingSpeed)
+                                                },
+                                                modifier = Modifier.weight(1f).height(34.dp),
+                                                contentPadding = PaddingValues(horizontal = 4.dp, vertical = 0.dp),
+                                                border = androidx.compose.foundation.BorderStroke(1.dp,
+                                                    if (selected) Color(0xFFB8C1CA) else Color(0xFF46515D)),
+                                                colors = ButtonDefaults.outlinedButtonColors(
+                                                    contentColor = if (selected) Color(0xFFE0E5EA) else Muted
+                                                ),
+                                                shape = RoundedCornerShape(4.dp)
+                                            ) { Text(label, fontSize = 8.sp, fontWeight = FontWeight.Bold) }
+                                        }
+                                    }
+                                }
                                 PanelCard("SYSTEM STATUS", "LIVE DEVICE AND ENGINE STATE") {
                                     val overlayAllowed = Build.VERSION.SDK_INT < 23 || Settings.canDrawOverlays(context)
                                     val engineState = when {
