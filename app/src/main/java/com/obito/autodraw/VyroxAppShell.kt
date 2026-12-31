@@ -365,7 +365,7 @@ private fun VyroxAppShellContent(theme: String, onThemeChange: (String) -> Unit)
                             "GET STARTED · Complete the first-launch permission setup before using drawing automation.",
                             "PREPARE · Open Drawing, select an image, choose a drawing style and wait for the preview to finish.",
                             "DRAW · Open your target drawing app, position the Smart Drawing Frame and use the Floating Controller to start.",
-                            "CONTROL · Use Pause to temporarily stop execution, Resume to continue and Stop to end the current session.",
+                            "CONTROL · Use Pause to hold the current drawing, Resume to continue, and Exit App to close the floating workspace.",
                             "QUEUE · Add multiple images, select an item, move through the queue or reorder items before drawing.",
                             "IMAGE TOOLS · Adjust crop, rotation, flips, brightness, contrast, detail, sharpening and inversion before drawing.",
                             "PROJECTS · Save a project to this device and reopen it later from Saved Projects.",
