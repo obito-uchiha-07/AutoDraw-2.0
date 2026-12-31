@@ -529,8 +529,12 @@ private fun VyroxFeaturePage(title: String, description: String, details: List<S
 
 @Composable
 private fun ShellCard(title: String, subtitle: String, icon: String, content: @Composable ColumnScope.() -> Unit = {}) {
+    var entered by remember { mutableStateOf(false) }
+    LaunchedEffect(Unit) { entered = true }
+    val cardAlpha by androidx.compose.animation.core.animateFloatAsState(if (entered) 1f else 0f, tween(240), label = "cardEntranceAlpha")
+    val cardOffset by androidx.compose.animation.core.animateDpAsState(if (entered) 0.dp else 9.dp, tween(260), label = "cardEntranceOffset")
     Column(
-        Modifier.fillMaxWidth().animateContentSize()
+        Modifier.fillMaxWidth().graphicsLayer { alpha = cardAlpha }.offset(y = cardOffset).animateContentSize()
             .shadow(10.dp, RoundedCornerShape(7.dp), ambientColor = VyroxDesign.AmbientCyan, spotColor = VyroxDesign.AmbientBlue)
             .background(VyroxDesign.GlassBrush, RoundedCornerShape(7.dp))
             .border(1.dp, VyroxDesign.GlassEdge, RoundedCornerShape(7.dp))
