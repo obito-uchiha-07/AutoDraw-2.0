@@ -726,12 +726,12 @@ fun VyroxDashboard(page: String = "DRAWING", modifier: Modifier = Modifier) {
                                     if (previewImage != null) {
                                         Image(previewImage!!, contentDescription = "Selected drawing preview",
                                             modifier = Modifier.fillMaxWidth().heightIn(min = 220.dp, max = 300.dp)
-                                                .border(1.dp, Cyan.copy(alpha = .55f), RoundedCornerShape(14.dp))
+                                                .border(1.dp, Cyan.copy(alpha = .55f), RoundedCornerShape(7.dp))
                                                 .clickable(enabled = !drawingActive) { picker.launch("image/*") },
                                             contentScale = ContentScale.Fit)
                                     } else {
-                                        Box(Modifier.fillMaxWidth().height(210.dp).background(Panel, RoundedCornerShape(12.dp))
-                                            .border(1.dp, Cyan.copy(alpha = .24f), RoundedCornerShape(12.dp))
+                                        Box(Modifier.fillMaxWidth().height(210.dp).background(Panel, RoundedCornerShape(6.dp))
+                                            .border(1.dp, Cyan.copy(alpha = .24f), RoundedCornerShape(6.dp))
                                             .clickable(enabled = !drawingActive) { picker.launch("image/*") }, contentAlignment = Alignment.Center) {
                                             Row(horizontalArrangement = Arrangement.spacedBy(10.dp), verticalAlignment = Alignment.CenterVertically) {
                                                 Text("＋", color = Cyan, fontSize = 24.sp, fontWeight = FontWeight.Light)
@@ -751,11 +751,11 @@ fun VyroxDashboard(page: String = "DRAWING", modifier: Modifier = Modifier) {
                                         plan = strokePlan,
                                         completed = strokePlan?.strokes?.size ?: 0,
                                         modifier = Modifier.fillMaxWidth().height(170.dp)
-                                            .border(1.dp, Cyan.copy(alpha = .45f), RoundedCornerShape(16.dp))
+                                            .border(1.dp, Cyan.copy(alpha = .45f), RoundedCornerShape(7.dp))
                                     )
                                 } else if (page == "DRAWING_VIEW") {
-                                    Box(Modifier.fillMaxWidth().height(108.dp).background(Panel, RoundedCornerShape(14.dp))
-                                        .border(1.dp, Cyan.copy(alpha = .35f), RoundedCornerShape(14.dp)),
+                                    Box(Modifier.fillMaxWidth().height(108.dp).background(Panel, RoundedCornerShape(7.dp))
+                                        .border(1.dp, Cyan.copy(alpha = .35f), RoundedCornerShape(7.dp)),
                                         contentAlignment = Alignment.Center) {
                                         Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(5.dp)) {
                                             Text("◈", color = Cyan, fontSize = 30.sp)
@@ -857,8 +857,8 @@ fun VyroxDashboard(page: String = "DRAWING", modifier: Modifier = Modifier) {
                                 if (page == "QUEUE" && queuedImages.isNotEmpty()) {
                                     queuedImages.forEachIndexed { index, uri ->
                                         Row(Modifier.fillMaxWidth()
-                                            .background(if (index == queueIndex) Panel else Background, RoundedCornerShape(10.dp))
-                                            .border(1.dp, if (index == queueIndex) Neon.copy(alpha = .65f) else Cyan.copy(alpha = .12f), RoundedCornerShape(10.dp))
+                                            .background(if (index == queueIndex) Panel else Background, RoundedCornerShape(5.dp))
+                                            .border(1.dp, if (index == queueIndex) Neon.copy(alpha = .65f) else Cyan.copy(alpha = .12f), RoundedCornerShape(5.dp))
                                             .clickable(enabled = !drawingActive) { activateQueuedImage(index) }
                                             .padding(horizontal = 10.dp, vertical = 8.dp),
                                             verticalAlignment = Alignment.CenterVertically,
@@ -1164,7 +1164,7 @@ fun VyroxDashboard(page: String = "DRAWING", modifier: Modifier = Modifier) {
                                 filteredProjects.chunked(2).forEach { rowProjects ->
                                     Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                                         rowProjects.forEach { project ->
-                                            Column(Modifier.weight(1f).background(Panel, RoundedCornerShape(10.dp)).padding(8.dp), verticalArrangement = Arrangement.spacedBy(5.dp)) {
+                                            Column(Modifier.weight(1f).background(Panel, RoundedCornerShape(5.dp)).padding(8.dp), verticalArrangement = Arrangement.spacedBy(5.dp)) {
                                                 Checkbox(checked = project.id in selectedProjectIds, onCheckedChange = { checked -> selectedProjectIds = if (checked) selectedProjectIds + project.id else selectedProjectIds - project.id })
                                                 ProjectThumbnail(
                                                     imagePath = project.imagePath,
@@ -1369,9 +1369,9 @@ private fun PanelCard(
     content: @Composable ColumnScope.() -> Unit
 ) {
     val accent = MaterialTheme.colorScheme.primary
-    Column(Modifier.fillMaxWidth().shadow(9.dp, RoundedCornerShape(16.dp), ambientColor = VyroxDesign.AmbientCyan, spotColor = VyroxDesign.AmbientBlue)
-        .background(VyroxDesign.GlassBrush, RoundedCornerShape(16.dp))
-        .border(1.dp, accent.copy(alpha = .48f), RoundedCornerShape(16.dp)).padding(VyroxDesign.SPACE_2.dp),
+    Column(Modifier.fillMaxWidth().shadow(9.dp, RoundedCornerShape(7.dp), ambientColor = VyroxDesign.AmbientCyan, spotColor = VyroxDesign.AmbientBlue)
+        .background(VyroxDesign.GlassBrush, RoundedCornerShape(7.dp))
+        .border(1.dp, accent.copy(alpha = .48f), RoundedCornerShape(7.dp)).padding(VyroxDesign.SPACE_2.dp),
         verticalArrangement = Arrangement.spacedBy(VyroxDesign.SPACE_1.dp)) {
         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(9.dp)) {
             Box(Modifier.size(29.dp).background(accent.copy(alpha = .13f), RoundedCornerShape(9.dp))
@@ -1395,9 +1395,9 @@ private fun NeonButton(text: String, onClick: () -> Unit) {
     val pressScale by animateFloatAsState(if (pressed) .97f else 1f, tween(140), label = "buttonPressScale")
     val fill by animateColorAsState(if (pressed) accent.copy(alpha = .96f) else accent.copy(alpha = .88f), tween(160), label = "buttonFill")
     Box(Modifier.fillMaxWidth().height(44.dp).graphicsLayer { scaleX = pressScale; scaleY = pressScale }
-        .shadow(if (pressed) 12.dp else 4.dp, RoundedCornerShape(12.dp), ambientColor = accent, spotColor = accent)
-        .border(if (pressed) 2.dp else 1.dp, accent, RoundedCornerShape(12.dp))
-        .background(fill, RoundedCornerShape(12.dp))
+        .shadow(if (pressed) 12.dp else 4.dp, RoundedCornerShape(6.dp), ambientColor = accent, spotColor = accent)
+        .border(if (pressed) 2.dp else 1.dp, accent, RoundedCornerShape(6.dp))
+        .background(fill, RoundedCornerShape(6.dp))
         .clickable(interactionSource = interaction, indication = null, onClick = onClick)
         .padding(horizontal = 10.dp), contentAlignment = Alignment.Center) {
         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -1414,10 +1414,10 @@ private fun ModeChip(text: String, selected: Boolean, modifier: Modifier = Modif
     // selected chips. Selection is communicated only by the cyan outline/text.
     Column(modifier.heightIn(min = 40.dp)
         .border(if (selected) 1.6.dp else 1.dp,
-            accent.copy(alpha = if (selected) 1f else .42f), RoundedCornerShape(12.dp))
+            accent.copy(alpha = if (selected) 1f else .42f), RoundedCornerShape(6.dp))
         .background(
             if (selected) accent.copy(alpha = .10f) else MaterialTheme.colorScheme.surfaceVariant,
-            RoundedCornerShape(12.dp)
+            RoundedCornerShape(6.dp)
         )
         .clickable(onClick = onClick)
         .padding(horizontal = 3.dp, vertical = 4.dp),
@@ -1434,9 +1434,9 @@ private fun SmallButton(text: String, enabled: Boolean = true, modifier: Modifie
     val pressed by interaction.collectIsPressedAsState()
     val accent = uiAccent(text)
     Box(modifier.heightIn(min = 37.dp)
-        .shadow(if (pressed && enabled) 5.dp else 0.dp, RoundedCornerShape(10.dp), ambientColor = accent, spotColor = accent)
-        .border(if (pressed && enabled) 1.5.dp else 1.dp, accent.copy(alpha = if (enabled) .78f else .22f), RoundedCornerShape(10.dp))
-        .background(if (pressed && enabled) accent.copy(alpha = .14f) else MaterialTheme.colorScheme.surfaceVariant, RoundedCornerShape(10.dp))
+        .shadow(if (pressed && enabled) 5.dp else 0.dp, RoundedCornerShape(5.dp), ambientColor = accent, spotColor = accent)
+        .border(if (pressed && enabled) 1.5.dp else 1.dp, accent.copy(alpha = if (enabled) .78f else .22f), RoundedCornerShape(5.dp))
+        .background(if (pressed && enabled) accent.copy(alpha = .14f) else MaterialTheme.colorScheme.surfaceVariant, RoundedCornerShape(5.dp))
         .clickable(interactionSource = interaction, indication = null, enabled = enabled, onClick = onClick)
         .padding(horizontal = 8.dp, vertical = 6.dp), contentAlignment = Alignment.Center) {
         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(4.dp)) {
