@@ -352,7 +352,6 @@ class VyroxFloatingService : Service() {
         })
 
         panel.addView(controls, LinearLayout.LayoutParams(-1, dp(33)))
-        panel.addView(confirmPanel, LinearLayout.LayoutParams(-1, -2))
 
         val colourPrompt = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
