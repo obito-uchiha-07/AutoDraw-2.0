@@ -6,7 +6,13 @@ import android.os.Build
 import android.provider.Settings
 import android.widget.Toast
 import androidx.compose.foundation.background
+import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.animateContentSize
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.slideInHorizontally
+import androidx.compose.animation.slideOutHorizontally
+import androidx.compose.animation.togetherWith
 import androidx.compose.animation.core.RepeatMode
 import androidx.compose.animation.core.animateFloat
 import androidx.compose.animation.core.infiniteRepeatable
@@ -276,7 +282,15 @@ private fun VyroxAppShellContent(theme: String, onThemeChange: (String) -> Unit)
                     },
                     modifier = if (dashboardPage) Modifier.fillMaxSize() else Modifier.size(0.dp)
                 )
-                when (page) {
+                AnimatedContent(
+                    targetState = page,
+                    transitionSpec = {
+                        (slideInHorizontally(animationSpec = tween(220)) { it / 12 } + fadeIn(animationSpec = tween(220))) togetherWith
+                            (slideOutHorizontally(animationSpec = tween(180)) { -it / 18 } + fadeOut(animationSpec = tween(180)))
+                    },
+                    label = "vyrox-page-slide-fade"
+                ) { targetPage ->
+                    when (targetPage) {
                     VyroxPage.HOME, VyroxPage.DRAWING_VIEW, VyroxPage.QUEUE -> Unit
                     VyroxPage.SMART_FRAME -> SmartDrawingFramePage(onSaveAndExit = { page = VyroxPage.HOME })
                     VyroxPage.DRAWING, VyroxPage.TOOLS, VyroxPage.QUEUE -> Unit
@@ -297,6 +311,7 @@ private fun VyroxAppShellContent(theme: String, onThemeChange: (String) -> Unit)
                         ),
                         "Open Settings"
                     ) { page = VyroxPage.SETTINGS }
+                    }
                 }
             }
         }
