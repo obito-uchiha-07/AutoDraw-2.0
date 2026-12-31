@@ -310,17 +310,17 @@ class SmartDrawingFrameService : Service() {
     private inner class FrameView : View(this@SmartDrawingFrameService) {
         private val density = resources.displayMetrics.density
         private val outerPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-            color = getSharedPreferences(PREFS, MODE_PRIVATE).getInt("frame_color", 0xFF795CFF.toInt())
+            color = getSharedPreferences(PREFS, MODE_PRIVATE).getInt("frame_color", 0xFF20DDF2.toInt())
             style = Paint.Style.STROKE
             strokeWidth = 4.5f * density
         }
         private val accentPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-            color = getSharedPreferences(PREFS, MODE_PRIVATE).getInt("accent_color", 0xFF35A7FF.toInt())
+            color = getSharedPreferences(PREFS, MODE_PRIVATE).getInt("accent_color", 0xFF20BBD4.toInt())
             style = Paint.Style.STROKE
             strokeWidth = 3.2f * density
         }
         private val innerPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-            color = 0xAA795CFF.toInt()
+            color = 0xAA20BBD4.toInt()
             style = Paint.Style.STROKE
             strokeWidth = 2.2f * density
         }
@@ -330,11 +330,11 @@ class SmartDrawingFrameService : Service() {
             strokeWidth = 1.5f * density
         }
         private val handlePaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-            color = 0xEEB8A8FF.toInt()
+            color = 0xFF8AF7FF.toInt()
             style = Paint.Style.FILL
         }
         private val namePaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-            color = 0xE6B8A8FF.toInt()
+            color = 0xE68AF7FF.toInt()
             textSize = 10f * density
             typeface = Typeface.create(Typeface.MONOSPACE, Typeface.BOLD)
         }
@@ -353,68 +353,74 @@ class SmartDrawingFrameService : Service() {
 
         override fun onDraw(canvas: Canvas) {
             super.onDraw(canvas)
-            val cyan = 0xFF20F2F2.toInt()
-            val soft = 0xAA20DCEB.toInt()
-            outerPaint.color = cyan
-            accentPaint.color = cyan
-            innerPaint.color = soft
-            tickPaint.color = soft
-            handlePaint.color = cyan
-            namePaint.color = 0xEE8BFFFF.toInt()
-            metaPaint.color = 0xAA8BFFFF.toInt()
-
-            val inset = 7f * density
+            val cyan = 0xFF20DDF2.toInt()
+            val bright = 0xFF8AF7FF.toInt()
+            val muted = 0xAA20BBD4.toInt()
+            val inset = 5.5f * density
             val right = width - inset
             val bottom = height - inset
-            val cut = min(42f * density, min(width, height) * .18f)
-            val thin = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-                color = 0x6620DCEB
+
+            // Clean precision rectangle inspired by the supplied reference:
+            // double-line perimeter, restrained measurement marks and no centre fill.
+            val outer = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+                color = cyan
                 style = Paint.Style.STROKE
-                strokeWidth = 1f * density
+                strokeWidth = 2.2f * density
             }
-            // Transparent centre; angular HUD perimeter and segmented cyan details.
-            canvas.drawLine(inset + cut, inset, right - cut, inset, outerPaint)
-            canvas.drawLine(right, inset + cut, right, bottom - cut, outerPaint)
-            canvas.drawLine(right - cut, bottom, inset + cut, bottom, outerPaint)
-            canvas.drawLine(inset, bottom - cut, inset, inset + cut, outerPaint)
-            canvas.drawLine(inset + cut, inset, inset + cut * .72f, inset + cut * .72f, thin)
-            canvas.drawLine(right - cut, inset, right - cut * .72f, inset + cut * .72f, thin)
-            canvas.drawLine(inset + cut, bottom, inset + cut * .72f, bottom - cut * .72f, thin)
-            canvas.drawLine(right - cut, bottom, right - cut * .72f, bottom - cut * .72f, thin)
-
-            val bracket = min(34f * density, cut)
-            val bracketPaint = Paint(outerPaint).apply { strokeWidth = 3f * density }
-            canvas.drawLine(inset, inset + bracket, inset, inset, bracketPaint)
-            canvas.drawLine(inset, inset, inset + bracket, inset, bracketPaint)
-            canvas.drawLine(right - bracket, inset, right, inset, bracketPaint)
-            canvas.drawLine(right, inset, right, inset + bracket, bracketPaint)
-            canvas.drawLine(inset, bottom - bracket, inset, bottom, bracketPaint)
-            canvas.drawLine(inset, bottom, inset + bracket, bottom, bracketPaint)
-            canvas.drawLine(right - bracket, bottom, right, bottom, bracketPaint)
-            canvas.drawLine(right, bottom - bracket, right, bottom, bracketPaint)
-
-            val dashY = inset + 1f * density
-            var dx = inset + cut + 14f * density
-            while (dx < right - cut - 14f * density) {
-                canvas.drawLine(dx, dashY, dx + 8f * density, dashY, accentPaint)
-                dx += 15f * density
+            val inner = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+                color = muted
+                style = Paint.Style.STROKE
+                strokeWidth = 0.9f * density
             }
+            val detail = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+                color = bright
+                style = Paint.Style.STROKE
+                strokeWidth = 1.4f * density
+            }
+            val label = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+                color = 0xE68AF7FF.toInt()
+                textSize = 9f * density
+                typeface = Typeface.create(Typeface.MONOSPACE, Typeface.BOLD)
+                letterSpacing = 0.08f
+            }
+            val small = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+                color = 0xAA8AF7FF.toInt()
+                textSize = 6.5f * density
+                typeface = Typeface.create(Typeface.MONOSPACE, Typeface.NORMAL)
+            }
+
+            canvas.drawRect(inset, inset, right, bottom, outer)
+            val gap = 4f * density
+            canvas.drawRect(inset + gap, inset + gap, right - gap, bottom - gap, inner)
+
+            val corner = min(24f * density, min(width, height) * .12f)
+            // Crisp reinforced corner segments.
+            canvas.drawLine(inset, inset + corner, inset, inset, detail)
+            canvas.drawLine(inset, inset, inset + corner, inset, detail)
+            canvas.drawLine(right - corner, inset, right, inset, detail)
+            canvas.drawLine(right, inset, right, inset + corner, detail)
+            canvas.drawLine(inset, bottom - corner, inset, bottom, detail)
+            canvas.drawLine(inset, bottom, inset + corner, bottom, detail)
+            canvas.drawLine(right - corner, bottom, right, bottom, detail)
+            canvas.drawLine(right, bottom - corner, right, bottom, detail)
+
+            // Minimal calibration ticks on the long edges.
             val midX = width / 2f
             val midY = height / 2f
-            val cross = 7f * density
-            canvas.drawLine(midX - cross, midY, midX + cross, midY, tickPaint)
-            canvas.drawLine(midX, midY - cross, midX, midY + cross, tickPaint)
-            canvas.drawCircle(midX, midY, 2.2f * density, handlePaint)
-            canvas.drawCircle(inset + bracket * .45f, inset + bracket * .45f, 5f * density, bracketPaint)
-            canvas.drawCircle(inset + bracket * .45f, inset + bracket * .45f, 1.7f * density, handlePaint)
+            val tick = 5f * density
+            canvas.drawLine(midX, inset, midX, inset + tick, detail)
+            canvas.drawLine(midX, bottom - tick, midX, bottom, detail)
+            canvas.drawLine(inset, midY, inset + tick, midY, inner)
+            canvas.drawLine(right - tick, midY, right, midY, inner)
 
-            // Short segmented HUD bars, kept away from the drawing centre.
-            val barY = bottom - 1f * density
-            var barX = right - min(150f * density, width * .34f)
-            while (barX < right - cut - 8f * density) {
-                canvas.drawLine(barX, barY, barX + 8f * density, barY, bracketPaint)
-                barX += 13f * density
-            }
+            // Signature tucked into the lower-right corner, clear of the drawing area.
+            val signature = "OBITO"
+            val sigWidth = label.measureText(signature)
+            val sigX = (right - 13f * density - sigWidth).coerceAtLeast(inset + 8f * density)
+            val sigY = bottom - 10f * density
+            canvas.drawText(signature, sigX, sigY, label)
+            val underlineY = sigY + 3f * density
+            canvas.drawLine(sigX, underlineY, right - 10f * density, underlineY, small)
         }
 
         override fun onTouchEvent(event: MotionEvent): Boolean {
