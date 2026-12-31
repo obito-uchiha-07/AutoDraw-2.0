@@ -109,9 +109,6 @@ fun VyroxAppShell() {
 @Composable
 private fun VyroxAppShellContent(theme: String, onThemeChange: (String) -> Unit) {
     val context = LocalContext.current
-    val overlayGranted = Build.VERSION.SDK_INT < 23 || Settings.canDrawOverlays(context)
-    val accessibilityGranted = Settings.Secure.getString(context.contentResolver, Settings.Secure.ENABLED_ACCESSIBILITY_SERVICES)
-        ?.split(':')?.any { it.contains(context.packageName, true) } == true
     var page by rememberSaveable { mutableStateOf(VyroxPage.HOME) }
     val drawer = rememberDrawerState(DrawerValue.Closed)
     val scope = rememberCoroutineScope()
