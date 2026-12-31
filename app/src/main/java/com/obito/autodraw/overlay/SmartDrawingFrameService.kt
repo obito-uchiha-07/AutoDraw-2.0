@@ -203,6 +203,12 @@ class SmartDrawingFrameService : Service() {
                     moveLp?.let { moveParams -> moveParams.x = frameLp.x; moveParams.y = frameLp.y; moveHandle?.let { target -> runCatching { manager.updateViewLayout(target, moveParams) } } }
                     val resizeLp = (resizeHandle?.layoutParams as? WindowManager.LayoutParams)
                     resizeLp?.let { resizeParams -> resizeParams.x = frameLp.x + frameLp.width - size; resizeParams.y = frameLp.y + frameLp.height - size; resizeHandle?.let { target -> runCatching { manager.updateViewLayout(target, resizeParams) } } }
+                    val closeLp = closeHandle?.layoutParams as? WindowManager.LayoutParams
+                    closeLp?.let { closeParams ->
+                        closeParams.x = frameLp.x + frameLp.width - (34f * density).toInt()
+                        closeParams.y = frameLp.y
+                        closeHandle?.let { target -> runCatching { manager.updateViewLayout(target, closeParams) } }
+                    }
                     true
                 }
                 MotionEvent.ACTION_UP, MotionEvent.ACTION_CANCEL -> {
