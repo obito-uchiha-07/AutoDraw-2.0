@@ -86,7 +86,7 @@ class VyroxFloatingService : Service() {
 
     private fun panelBackground() = GradientDrawable().apply {
         colors = intArrayOf(Color.rgb(25, 29, 35), Color.rgb(9, 12, 16))
-        cornerRadius = dp(9).toFloat()
+        cornerRadius = dp(5).toFloat()
         setStroke(dp(1), Color.rgb(104, 116, 128))
     }
 
@@ -160,7 +160,11 @@ class VyroxFloatingService : Service() {
         params = lp
         root = view
         controllerTouchThrough = false
+        view.scaleX = 0.94f
+        view.scaleY = 0.94f
+        view.alpha = 0f
         wm.addView(view, lp)
+        view.animate().alpha(1f).scaleX(1f).scaleY(1f).setDuration(180L).start()
         makeDraggable(dragHandle)
         syncControllerTouchThrough()
     }
@@ -231,7 +235,7 @@ class VyroxFloatingService : Service() {
             }
             addView(avatar, FrameLayout.LayoutParams(-1, -1))
         }
-        val bubbleSize = prefs.getInt("bubble_size_dp", 50).coerceIn(44, 60)
+        val bubbleSize = 44
         addOverlay(bubble, dp(bubbleSize), dp(bubbleSize), bubble, compact = true)
         bubble.setOnTouchListener { _, event ->
             val lp = params ?: return@setOnTouchListener false
