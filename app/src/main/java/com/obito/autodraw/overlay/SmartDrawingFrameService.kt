@@ -127,8 +127,8 @@ class SmartDrawingFrameService : Service() {
         }
         // Keep the drawing area pass-through. Thin edge strips move the frame;
         // one compact corner cursor resizes it.
-        addFrameGrip(isMove = false)
         addFrameEdgeHandles()
+        addFrameGrip(isMove = false)
         addCloseGrip()
         showFrameNotification()
     }
@@ -442,12 +442,12 @@ class SmartDrawingFrameService : Service() {
             val outer = Paint(Paint.ANTI_ALIAS_FLAG).apply {
                 color = cyan
                 style = Paint.Style.STROKE
-                strokeWidth = 2.2f * density
+                strokeWidth = 3.4f * density
             }
             val inner = Paint(Paint.ANTI_ALIAS_FLAG).apply {
                 color = muted
                 style = Paint.Style.STROKE
-                strokeWidth = 0.9f * density
+                strokeWidth = 1.6f * density
             }
             val detail = Paint(Paint.ANTI_ALIAS_FLAG).apply {
                 color = bright
