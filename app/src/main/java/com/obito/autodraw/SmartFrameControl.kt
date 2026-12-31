@@ -7,8 +7,6 @@ import android.provider.Settings
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
-import androidx.compose.foundation.interaction.MutableInteractionSource
-import androidx.compose.foundation.interaction.collectIsPressedAsState
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Text
@@ -29,39 +27,67 @@ fun SmartDrawingFrameControl(modifier: Modifier = Modifier) {
     val context = LocalContext.current
     var enabled by remember { mutableStateOf(false) }
     val allowed = Build.VERSION.SDK_INT < Build.VERSION_CODES.M || Settings.canDrawOverlays(context)
+
     LaunchedEffect(Unit) {
         while (true) {
             enabled = context.getSharedPreferences(SmartDrawingFrameService.PREFS, android.content.Context.MODE_PRIVATE)
                 .getBoolean("enabled", false)
-            delay(350)
+            delay(300)
         }
     }
-    val interaction = remember { MutableInteractionSource() }
-    val pressed by interaction.collectIsPressedAsState()
+
+    val cyan = Color(0xFF24EAF2)
+    val navy = Color(0xFF0B192B)
     Column(
-        modifier.fillMaxWidth().background(VyroxDesign.Glass, RoundedCornerShape(12.dp))
-            .border(1.dp, VyroxDesign.GlassEdge, RoundedCornerShape(12.dp)).padding(10.dp),
-        verticalArrangement = Arrangement.spacedBy(8.dp)
+        modifier.fillMaxWidth()
+            .background(VyroxDesign.Glass, RoundedCornerShape(16.dp))
+            .border(1.dp, cyan.copy(alpha = .42f), RoundedCornerShape(16.dp))
+            .padding(12.dp),
+        verticalArrangement = Arrangement.spacedBy(10.dp)
     ) {
-        Text("PRECISION FRAME", color = Color(0xFF00CFFF), fontSize = 10.sp, fontWeight = FontWeight.Bold)
-        Box(
-            Modifier.fillMaxWidth().shadow(if (pressed) 14.dp else 0.dp, RoundedCornerShape(10.dp), ambientColor = VyroxDesign.AmbientCyan, spotColor = VyroxDesign.AmbientBlue)
-                .background(if (pressed) Color(0xFF17314A) else Color(0xFF101A2B), RoundedCornerShape(10.dp))
-                .border(if (pressed) 2.dp else 1.dp, Color(0xFF00CFFF), RoundedCornerShape(10.dp))
-                .clickable(interactionSource = interaction, indication = null) {
-                    if (!allowed) {
-                        context.startActivity(Intent(Settings.ACTION_MANAGE_OVERLAY_PERMISSION, Uri.parse("package:" + context.packageName)))
-                    } else if (enabled) {
-                        context.startService(Intent(context, SmartDrawingFrameService::class.java).setAction(SmartDrawingFrameService.ACTION_STOP))
-                        enabled = false
-                    } else {
-                        context.startService(Intent(context, SmartDrawingFrameService::class.java).setAction(SmartDrawingFrameService.ACTION_SHOW))
-                        enabled = true
-                    }
-                }.padding(vertical = 14.dp),
-            contentAlignment = Alignment.Center
-        ) {
-            Text(if (enabled) "PRECISION FRAME  ·  ON" else "ENABLE PRECISION FRAME", color = Color(0xFF00CFFF), fontSize = 10.sp, fontWeight = FontWeight.Bold)
+        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.SpaceBetween) {
+            Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                Text("SMART FRAME", color = cyan, fontSize = 12.sp, fontWeight = FontWeight.ExtraBold, letterSpacing = 1.sp)
+                Text("Move and resize the transparent drawing boundary", color = Color(0xFF9AB6C9), fontSize = 10.sp)
+            }
+            Text(if (enabled) "ACTIVE" else "READY", color = if (enabled) Color(0xFF5CF2C2) else Color(0xFF9AB6C9), fontSize = 9.sp, fontWeight = FontWeight.Bold)
+        }
+
+        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            Box(
+                Modifier.weight(1f).height(54.dp)
+                    .shadow(8.dp, RoundedCornerShape(11.dp), ambientColor = cyan.copy(alpha = .3f))
+                    .background(if (enabled) Color(0xFF12384A) else navy, RoundedCornerShape(11.dp))
+                    .border(1.dp, cyan.copy(alpha = .8f), RoundedCornerShape(11.dp))
+                    .clickable {
+                        if (!allowed) {
+                            context.startActivity(Intent(Settings.ACTION_MANAGE_OVERLAY_PERMISSION, Uri.parse("package:" + context.packageName)))
+                        } else {
+                            val action = if (enabled) SmartDrawingFrameService.ACTION_HIDE else SmartDrawingFrameService.ACTION_SHOW
+                            context.startService(Intent(context, SmartDrawingFrameService::class.java).setAction(action))
+                            enabled = !enabled
+                        }
+                    },
+                contentAlignment = Alignment.Center
+            ) {
+                Text(if (enabled) "FRAME · ON" else "FRAME · OFF", color = cyan, fontSize = 11.sp, fontWeight = FontWeight.ExtraBold)
+            }
+            Box(
+                Modifier.weight(1f).height(54.dp)
+                    .background(Color(0xFF14263B), RoundedCornerShape(11.dp))
+                    .border(1.dp, Color(0xFF58BDEB), RoundedCornerShape(11.dp))
+                    .clickable {
+                        if (!allowed) {
+                            context.startActivity(Intent(Settings.ACTION_MANAGE_OVERLAY_PERMISSION, Uri.parse("package:" + context.packageName)))
+                        } else {
+                            context.startService(Intent(context, SmartDrawingFrameService::class.java).setAction(SmartDrawingFrameService.ACTION_SAVE_EXIT))
+                            enabled = false
+                        }
+                    },
+                contentAlignment = Alignment.Center
+            ) {
+                Text("SAVE & EXIT", color = Color(0xFF8BEAFF), fontSize = 11.sp, fontWeight = FontWeight.ExtraBold)
+            }
         }
     }
 }
