@@ -7,9 +7,11 @@ import android.provider.Settings
 import android.widget.Toast
 import androidx.compose.foundation.background
 import androidx.compose.animation.AnimatedContent
+import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.animateContentSize
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
+import androidx.compose.animation.scaleOut
 import androidx.compose.animation.slideInHorizontally
 import androidx.compose.animation.slideOutHorizontally
 import androidx.compose.animation.togetherWith
@@ -104,11 +106,49 @@ fun VyroxAppShell() {
                 android.view.View.SYSTEM_UI_FLAG_LIGHT_STATUS_BAR or android.view.View.SYSTEM_UI_FLAG_LIGHT_NAVIGATION_BAR
         }
     }
+    var introVisible by rememberSaveable { mutableStateOf(true) }
+    LaunchedEffect(Unit) {
+        kotlinx.coroutines.delay(1150L)
+        introVisible = false
+    }
     MaterialTheme(colorScheme = scheme) {
-        VyroxAppShellContent(theme, onThemeChange = { selected ->
-            theme = selected
-            uiPrefs.edit().putString("theme", selected).apply()
-        })
+        Box(Modifier.fillMaxSize()) {
+            VyroxAppShellContent(theme, onThemeChange = { selected ->
+                theme = selected
+                uiPrefs.edit().putString("theme", selected).apply()
+            })
+            AnimatedVisibility(
+                visible = introVisible,
+                exit = fadeOut(tween(380)) + scaleOut(targetScale = 1.025f, animationSpec = tween(380))
+            ) {
+                VyroxCinematicIntro()
+            }
+        }
+    }
+}
+
+@Composable
+private fun VyroxCinematicIntro() {
+    val transition = rememberInfiniteTransition(label = "vyroxLogoSweep")
+    val sweep by transition.animateFloat(
+        initialValue = -180f,
+        targetValue = 360f,
+        animationSpec = androidx.compose.animation.core.infiniteRepeatable(
+            animation = tween(1050, easing = androidx.compose.animation.core.LinearEasing),
+            repeatMode = RepeatMode.Restart
+        ),
+        label = "silverLogoSweep"
+    )
+    Box(Modifier.fillMaxSize().background(Color(0xFF090C10)), contentAlignment = Alignment.Center) {
+        Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            Box(Modifier.width(210.dp).height(62.dp), contentAlignment = Alignment.Center) {
+                Text("VYROX", color = Color(0xFFE0E5EA), fontSize = 34.sp, fontWeight = FontWeight.Black, letterSpacing = 6.sp)
+                Box(Modifier.fillMaxHeight().width(46.dp).graphicsLayer { translationX = sweep }
+                    .background(Brush.horizontalGradient(listOf(Color.Transparent, Color.White.copy(alpha = .34f), Color.Transparent))))
+            }
+            Text("DRAWING WORKSPACE", color = Color(0xFF929DA8), fontSize = 9.sp, fontWeight = FontWeight.Bold, letterSpacing = 2.2.sp)
+            Box(Modifier.width(74.dp).height(1.dp).background(Color(0xFF7E8995)))
+        }
     }
 }
 
