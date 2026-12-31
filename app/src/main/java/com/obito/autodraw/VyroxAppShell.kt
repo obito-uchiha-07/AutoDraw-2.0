@@ -106,7 +106,7 @@ fun VyroxAppShell() {
                 android.view.View.SYSTEM_UI_FLAG_LIGHT_STATUS_BAR or android.view.View.SYSTEM_UI_FLAG_LIGHT_NAVIGATION_BAR
         }
     }
-    var introVisible by rememberSaveable { mutableStateOf(true) }
+    var introVisible by remember { mutableStateOf(true) }
     LaunchedEffect(Unit) {
         kotlinx.coroutines.delay(1150L)
         introVisible = false
