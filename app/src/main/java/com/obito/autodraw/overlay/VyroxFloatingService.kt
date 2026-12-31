@@ -341,41 +341,6 @@ class VyroxFloatingService : Service() {
             setMargins(0, 0, dp(4), 0)
         })
 
-        val confirmPanel = LinearLayout(this).apply {
-            orientation = LinearLayout.VERTICAL
-            visibility = View.GONE
-            setPadding(dp(5), dp(4), dp(5), dp(4))
-            background = buttonBackground()
-        }
-        confirmPanel.addView(label("STOP DRAWING?", 8f), LinearLayout.LayoutParams(-1, dp(22)))
-        val confirmActions = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL }
-        val cancelStop = controlButton("CANCEL")
-        cancelStop.setOnClickListener { confirmPanel.visibility = View.GONE }
-        val confirmStop = controlButton("STOP NOW")
-        confirmStop.setOnClickListener {
-            VyroxDrawingSession.stop()
-            syncControllerTouchThrough()
-            stats.text = progressText()
-            statusLine.text = VyroxDrawingSession.status
-            toggle.text = "CONTINUE"
-            confirmPanel.visibility = View.GONE
-        }
-        confirmActions.addView(cancelStop, LinearLayout.LayoutParams(0, dp(30), 1f).apply { setMargins(0, 0, dp(3), 0) })
-        confirmActions.addView(confirmStop, LinearLayout.LayoutParams(0, dp(30), 1f).apply { setMargins(dp(3), 0, 0, 0) })
-        confirmPanel.addView(confirmActions)
-        val stop = controlButton("STOP").apply { textSize = 8.5f }
-        stop.setOnClickListener {
-            if (getSharedPreferences("vyrox_drawing_settings", MODE_PRIVATE).getBoolean("confirm_stop", true)) {
-                confirmPanel.visibility = View.VISIBLE
-            } else {
-                VyroxDrawingSession.stop()
-                syncControllerTouchThrough()
-                stats.text = progressText()
-                statusLine.text = VyroxDrawingSession.status
-                toggle.text = "CONTINUE"
-            }
-        }
-        controls.addView(stop, LinearLayout.LayoutParams(dp(38), dp(30)))
         panel.addView(controls, LinearLayout.LayoutParams(-1, dp(33)))
         panel.addView(confirmPanel, LinearLayout.LayoutParams(-1, -2))
 
