@@ -399,13 +399,19 @@ class VyroxFloatingService : Service() {
             visibility = View.GONE
             setPadding(0, dp(3), 0, dp(2))
         }
-        val paletteCells = ArrayList<Pair<Int, View>>(ColorPalette.SLOT_COUNT)
-        // Preserve the original 120-slot artwork order: grayscale strip first,
-        // followed by the nine chromatic rows. This is a read-only preview.
-        for (row in 0 until 10) {
+        val visiblePaletteCount = if (VyroxDrawingSession.mode == "12-SHADE") 12 else ColorPalette.SLOT_COUNT
+        val paletteRows = (visiblePaletteCount + 11) / 12
+        val paletteCells = ArrayList<Pair<Int, View>>(visiblePaletteCount)
+        // Keep the source artwork order. 12-SHADE shows only its grayscale row;
+        // normal COLOR modes show the complete 120-swatch palette.
+        for (row in 0 until paletteRows) {
             val swatchRow = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL }
             for (col in 0 until 12) {
-                val index = if (row == 0) {
+                val position = row * 12 + col
+                if (position >= visiblePaletteCount) break
+                val index = if (VyroxDrawingSession.mode == "12-SHADE") {
+                    if (position == 11) ColorPalette.BLACK_FIRST_INDEX else position + 1
+                } else if (row == 0) {
                     if (col == 11) ColorPalette.BLACK_FIRST_INDEX else 1 + col
                 } else 12 + (row - 1) * 12 + col
                 val cell = View(this).apply {
@@ -419,11 +425,11 @@ class VyroxFloatingService : Service() {
                     setOnClickListener { paletteGrid.visibility = View.GONE }
                 }
                 paletteCells.add(index to cell)
-                swatchRow.addView(cell, LinearLayout.LayoutParams(0, dp(7), 1f).apply {
+                swatchRow.addView(cell, LinearLayout.LayoutParams(0, dp(10), 1f).apply {
                     setMargins(dp(1), dp(1), dp(1), dp(1))
                 })
             }
-            paletteGrid.addView(swatchRow, LinearLayout.LayoutParams(-1, dp(9)))
+            paletteGrid.addView(swatchRow, LinearLayout.LayoutParams(-1, dp(12)))
         }
         colourPrompt.addView(paletteGrid)
 

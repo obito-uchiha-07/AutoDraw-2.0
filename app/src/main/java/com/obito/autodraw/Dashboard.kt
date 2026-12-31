@@ -267,7 +267,7 @@ fun VyroxDashboard(page: String = "DRAWING", modifier: Modifier = Modifier) {
     var projectMenuTargetId by remember { mutableStateOf<String?>(null) }
     var exportTarget by remember { mutableStateOf<VyroxSavedProject?>(null) }
     val drawingPrefs = remember(context) { context.getSharedPreferences("vyrox_drawing_settings", android.content.Context.MODE_PRIVATE) }
-    var mode by remember { mutableStateOf(drawingPrefs.getString("default_mode", "OUTLINE") ?: "OUTLINE") }
+    var mode by remember { mutableStateOf("") }
     var subMode by remember { mutableStateOf(defaultSubMode("OUTLINE")) }
     var detailLevel by remember { mutableFloatStateOf(adjustmentPrefs.getFloat("detail", 70f)) }
     var brightness by remember { mutableFloatStateOf(adjustmentPrefs.getFloat("brightness", 0f)) }
@@ -298,6 +298,8 @@ fun VyroxDashboard(page: String = "DRAWING", modifier: Modifier = Modifier) {
         val target = queuedImages.getOrNull(index) ?: return
         queueIndex = index
         if (imageUri != target) {
+            mode = ""
+            subMode = defaultSubMode("OUTLINE")
             imageUri = target
             processedPreview = null
             strokePlan = null
@@ -406,6 +408,8 @@ fun VyroxDashboard(page: String = "DRAWING", modifier: Modifier = Modifier) {
             context.startService(Intent(context, VyroxReferenceOverlayService::class.java).setAction(VyroxReferenceOverlayService.ACTION_HIDE))
             VyroxDrawingSession.referenceBitmap = null
             imageUri = uri
+            mode = ""
+            subMode = defaultSubMode("OUTLINE")
             autoSavedProjectKey = ""
             queuedImages = emptyList()
             queueIndex = 0
@@ -520,6 +524,34 @@ fun VyroxDashboard(page: String = "DRAWING", modifier: Modifier = Modifier) {
 
     LaunchedEffect(imageUri, mode, subMode, paletteMessage, detailLevel, brightness, contrast, rotationDegrees, flipHorizontal, flipVertical, cropInsetPercent, invertImage, sharpenAmount) {
         val uri = imageUri ?: return@LaunchedEffect
+        if (mode.isBlank()) {
+            processing = false
+            strokePlan = null
+            completedStrokes = 0
+            VyroxDrawingSession.setPlan(null, "")
+            VyroxDrawingSession.referenceBitmap = null
+            val original = withContext(Dispatchers.IO) {
+                val bounds = BitmapFactory.Options().apply { inJustDecodeBounds = true }
+                context.contentResolver.openInputStream(uri)?.use { BitmapFactory.decodeStream(it, null, bounds) }
+                if (bounds.outWidth <= 0 || bounds.outHeight <= 0) null else {
+                    var sample = 1
+                    while (bounds.outWidth / sample > 1000 || bounds.outHeight / sample > 1000) sample *= 2
+                    decodeWorkingBitmap(
+                        context, uri, sample,
+                        (bounds.outWidth / sample).coerceAtLeast(1),
+                        (bounds.outHeight / sample).coerceAtLeast(1)
+                    )
+                }
+            }
+            if (imageUri == uri && mode.isBlank()) {
+                processedPreview = original
+                sessionMessage = "ORIGINAL PREVIEW · SELECT A DRAWING STYLE"
+                addEvent("Original image preview ready · no drawing mode selected")
+            } else {
+                original?.takeUnless { it.isRecycled }?.recycle()
+            }
+            return@LaunchedEffect
+        }
         if (mode in setOf("COLOR", "COLOR-QUANTIZATION") && !ColorPalette.isLoaded) {
             processing = false
             processedPreview = null

@@ -2,6 +2,7 @@ package com.obito.autodraw
 
 import android.content.Context
 import android.graphics.Bitmap
+import android.graphics.BitmapFactory
 import android.graphics.Color
 import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.ensureActive
@@ -39,6 +40,15 @@ object ColorPalette {
     val isLoaded: Boolean get() = swatches.size == SLOT_COUNT
 
     fun loadBundledDefault(context: Context): Boolean {
+        val reference = runCatching {
+            BitmapFactory.decodeResource(context.resources, R.drawable.vyrox_color_palette)
+        }.getOrNull()
+        if (reference != null) {
+            val loaded = try { loadFromBitmap(context, reference) } catch (_: Exception) { false }
+            if (!reference.isRecycled) reference.recycle()
+            if (loaded) return true
+        }
+        // Keep the previous exact swatch set as a fallback if a resource decode fails.
         loadExactSwatches(BUNDLED_SWATCHES)
         context.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit()
             .putString(KEY_SWATCHES, BUNDLED_SWATCHES.joinToString(",") { it.toString() })
