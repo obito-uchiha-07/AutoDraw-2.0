@@ -31,6 +31,7 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.platform.LocalContext
@@ -194,13 +195,24 @@ private fun VyroxAppShellContent(theme: String, onThemeChange: (String) -> Unit)
                     Text("DRAWING WORKSPACE", color = ShellBlue, fontSize = 10.sp)
                 }
                 HorizontalDivider(color = ShellViolet.copy(alpha = .48f))
-                listOf(VyroxPage.HOME, VyroxPage.SMART_FRAME, VyroxPage.DRAWING_VIEW, VyroxPage.SETTINGS, VyroxPage.HELP).forEach { item ->
+                listOf(VyroxPage.HOME, VyroxPage.SMART_FRAME, VyroxPage.DRAWING_VIEW, VyroxPage.SETTINGS, VyroxPage.HELP).forEachIndexed { index, item ->
+                    var rowVisible by remember(item) { mutableStateOf(false) }
+                    LaunchedEffect(drawer.isOpen, item) {
+                        if (drawer.isOpen) { kotlinx.coroutines.delay(index * 32L); rowVisible = true }
+                        else rowVisible = false
+                    }
+                    val rowAlpha by androidx.compose.animation.core.animateFloatAsState(
+                        if (rowVisible) 1f else 0f, animationSpec = tween(160), label = "drawer-row-alpha"
+                    )
+                    val rowOffset by androidx.compose.animation.core.animateDpAsState(
+                        if (rowVisible) 0.dp else 8.dp, animationSpec = tween(180), label = "drawer-row-offset"
+                    )
                     NavigationDrawerItem(
                         label = { Text(item.label, fontWeight = if (page == item) FontWeight.Bold else FontWeight.Medium) },
                         icon = { Text(item.icon, color = shellAccent(item), fontSize = 19.sp, fontWeight = FontWeight.Bold) },
                         selected = page == item,
                         onClick = { page = item; scope.launch { drawer.close() } },
-                        modifier = Modifier.padding(horizontal = 10.dp, vertical = 2.dp),
+                        modifier = Modifier.padding(horizontal = 10.dp, vertical = 2.dp).graphicsLayer { alpha = rowAlpha }.offset(y = rowOffset),
                         colors = NavigationDrawerItemDefaults.colors(
                             selectedContainerColor = ShellViolet.copy(alpha = .22f),
                             selectedTextColor = shellAccent(item),
@@ -437,8 +449,8 @@ private fun PermissionSetupCard(
     val statusColor = if (enabled) Color(0xFF31E58A) else Color(0xFFFF5368)
     Column(
         Modifier.fillMaxWidth().animateContentSize()
-            .background(VyroxDesign.GlassBrush, RoundedCornerShape(16.dp))
-            .border(1.dp, statusColor.copy(alpha = if (enabled) .7f else .55f), RoundedCornerShape(16.dp))
+            .background(VyroxDesign.GlassBrush, RoundedCornerShape(7.dp))
+            .border(1.dp, statusColor.copy(alpha = if (enabled) .7f else .55f), RoundedCornerShape(7.dp))
             .padding(14.dp),
         verticalArrangement = Arrangement.spacedBy(8.dp)
     ) {
@@ -479,9 +491,9 @@ private fun VyroxFeaturePage(title: String, description: String, details: List<S
 private fun ShellCard(title: String, subtitle: String, icon: String, content: @Composable ColumnScope.() -> Unit = {}) {
     Column(
         Modifier.fillMaxWidth().animateContentSize()
-            .shadow(10.dp, RoundedCornerShape(16.dp), ambientColor = VyroxDesign.AmbientCyan, spotColor = VyroxDesign.AmbientBlue)
-            .background(VyroxDesign.GlassBrush, RoundedCornerShape(16.dp))
-            .border(1.dp, VyroxDesign.GlassEdge, RoundedCornerShape(16.dp))
+            .shadow(10.dp, RoundedCornerShape(7.dp), ambientColor = VyroxDesign.AmbientCyan, spotColor = VyroxDesign.AmbientBlue)
+            .background(VyroxDesign.GlassBrush, RoundedCornerShape(7.dp))
+            .border(1.dp, VyroxDesign.GlassEdge, RoundedCornerShape(7.dp))
             .padding(VyroxDesign.SPACE_2.dp),
         verticalArrangement = Arrangement.spacedBy(VyroxDesign.SPACE_1.dp)
     ) {
