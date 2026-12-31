@@ -36,29 +36,29 @@ fun SmartDrawingFrameControl(modifier: Modifier = Modifier, onSaveAndExit: () ->
         }
     }
 
-    val cyan = Color(0xFF24EAF2)
-    val navy = Color(0xFF0B192B)
+    val cyan = Color(0xFFBFC7D0)
+    val navy = Color(0xFF171C22)
     Column(
         modifier.fillMaxWidth()
-            .background(VyroxDesign.Glass, RoundedCornerShape(16.dp))
-            .border(1.dp, cyan.copy(alpha = .42f), RoundedCornerShape(16.dp))
+            .background(VyroxDesign.Glass, RoundedCornerShape(7.dp))
+            .border(1.dp, cyan.copy(alpha = .42f), RoundedCornerShape(7.dp))
             .padding(12.dp),
         verticalArrangement = Arrangement.spacedBy(10.dp)
     ) {
         Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.SpaceBetween) {
             Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
                 Text("SMART FRAME", color = cyan, fontSize = 12.sp, fontWeight = FontWeight.ExtraBold, letterSpacing = 1.sp)
-                Text("Move and resize the transparent drawing boundary", color = Color(0xFF9AB6C9), fontSize = 10.sp)
+                Text("Move and resize the transparent drawing boundary", color = Color(0xFF929DA8), fontSize = 10.sp)
             }
-            Text(if (enabled) "ACTIVE" else "READY", color = if (enabled) Color(0xFF5CF2C2) else Color(0xFF9AB6C9), fontSize = 9.sp, fontWeight = FontWeight.Bold)
+            Text(if (enabled) "ACTIVE" else "READY", color = if (enabled) Color(0xFFB8C1CA) else Color(0xFF929DA8), fontSize = 9.sp, fontWeight = FontWeight.Bold)
         }
 
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             Box(
                 Modifier.weight(1f).height(54.dp)
-                    .shadow(8.dp, RoundedCornerShape(11.dp), ambientColor = cyan.copy(alpha = .3f))
-                    .background(if (enabled) Color(0xFF12384A) else navy, RoundedCornerShape(11.dp))
-                    .border(1.dp, cyan.copy(alpha = .8f), RoundedCornerShape(11.dp))
+                    .shadow(8.dp, RoundedCornerShape(6.dp), ambientColor = cyan.copy(alpha = .3f))
+                    .background(if (enabled) Color(0xFF303943) else navy, RoundedCornerShape(6.dp))
+                    .border(1.dp, cyan.copy(alpha = .8f), RoundedCornerShape(6.dp))
                     .clickable {
                         if (!allowed) {
                             context.startActivity(Intent(Settings.ACTION_MANAGE_OVERLAY_PERMISSION, Uri.parse("package:" + context.packageName)))
@@ -74,8 +74,8 @@ fun SmartDrawingFrameControl(modifier: Modifier = Modifier, onSaveAndExit: () ->
             }
             Box(
                 Modifier.weight(1f).height(54.dp)
-                    .background(Color(0xFF14263B), RoundedCornerShape(11.dp))
-                    .border(1.dp, Color(0xFF58BDEB), RoundedCornerShape(11.dp))
+                    .background(Color(0xFF252C34), RoundedCornerShape(6.dp))
+                    .border(1.dp, Color(0xFF89939E), RoundedCornerShape(6.dp))
                     .clickable {
                         if (!allowed) {
                             context.startActivity(Intent(Settings.ACTION_MANAGE_OVERLAY_PERMISSION, Uri.parse("package:" + context.packageName)))
@@ -87,7 +87,7 @@ fun SmartDrawingFrameControl(modifier: Modifier = Modifier, onSaveAndExit: () ->
                     },
                 contentAlignment = Alignment.Center
             ) {
-                Text("SAVE & EXIT", color = Color(0xFF8BEAFF), fontSize = 11.sp, fontWeight = FontWeight.ExtraBold)
+                Text("SAVE & EXIT", color = Color(0xFFE0E5EA), fontSize = 11.sp, fontWeight = FontWeight.ExtraBold)
             }
         }
     }

@@ -68,7 +68,7 @@ fun FloatingLauncherControls(modifier: Modifier = Modifier, compact: Boolean = f
         }
     }
 
-    val neon = Color(0xFF43F3FF)
+    val neon = Color(0xFFBFC7D0)
     val pulseTransition = rememberInfiniteTransition(label = "controllerGlow")
     val glowPulse by pulseTransition.animateFloat(
         initialValue = 7f, targetValue = 14f,
@@ -76,11 +76,11 @@ fun FloatingLauncherControls(modifier: Modifier = Modifier, compact: Boolean = f
         label = "controllerGlowPulse"
     )
     val trackOn by animateColorAsState(
-        targetValue = if (enabled) Color(0xFF103B55) else Color(0xFF14263B),
+        targetValue = if (enabled) Color(0xFF303943) else Color(0xFF20262D),
         label = "floatingTrack"
     )
     val borderOn by animateColorAsState(
-        targetValue = if (enabled) neon else Color(0xFF287BFF),
+        targetValue = if (enabled) neon else Color(0xFF7F8994),
         label = "floatingBorder"
     )
     val knobOffset by animateDpAsState(
@@ -132,12 +132,12 @@ fun FloatingLauncherControls(modifier: Modifier = Modifier, compact: Boolean = f
                 .height(if (compact) 26.dp else 32.dp)
                 .shadow(
                     elevation = if (enabled) glowPulse.dp else 0.dp,
-                    shape = RoundedCornerShape(50),
+                    shape = RoundedCornerShape(6.dp),
                     ambientColor = neon,
                     spotColor = neon
                 )
-                .background(trackOn, RoundedCornerShape(50))
-                .border(1.5.dp, borderOn, RoundedCornerShape(50))
+                .background(trackOn, RoundedCornerShape(6.dp))
+                .border(1.5.dp, borderOn, RoundedCornerShape(6.dp))
                 .padding(3.dp),
             contentAlignment = Alignment.CenterStart
         ) {
@@ -157,7 +157,7 @@ fun FloatingLauncherControls(modifier: Modifier = Modifier, compact: Boolean = f
                 Box(
                     Modifier
                         .size(if (compact) 6.dp else 7.dp)
-                        .background(if (enabled) Color(0xFF08AFCB) else Color(0xFF657486), CircleShape)
+                        .background(if (enabled) Color(0xFF65717D) else Color(0xFF657486), CircleShape)
                 )
             }
         }

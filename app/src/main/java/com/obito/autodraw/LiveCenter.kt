@@ -3,6 +3,10 @@ package com.obito.autodraw
 import androidx.compose.foundation.Canvas
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.tween
+import androidx.compose.animation.AnimatedContent
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.*
@@ -73,19 +77,20 @@ fun VyroxLiveCenter(
         }
         if (total > 0) {
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-                Text("$percent% COMPLETE", color = LiveNeon, fontWeight = FontWeight.Bold, fontSize = 11.sp)
-                Text("$completed / $total strokes", color = LiveMuted, fontSize = 10.sp)
+                AnimatedContent(targetState = percent, transitionSpec = { fadeIn(tween(160)) togetherWith fadeOut(tween(120)) }, label = "percentCounter") { value -> Text("$value% COMPLETE", color = LiveNeon, fontWeight = FontWeight.Bold, fontSize = 11.sp) }
+                AnimatedContent(targetState = completed, transitionSpec = { fadeIn(tween(140)) togetherWith fadeOut(tween(100)) }, label = "strokeCounter") { value -> Text("$value / $total strokes", color = LiveMuted, fontSize = 10.sp) }
             }
-            LinearProgressIndicator(progress = { completed.toFloat() / total }, modifier = Modifier.fillMaxWidth().height(7.dp), color = Color(0xFF287BFF))
+            val animatedProgress by animateFloatAsState(completed.toFloat() / total, tween(420), label = "liveProgressFill")
+            LinearProgressIndicator(progress = { animatedProgress }, modifier = Modifier.fillMaxWidth().height(5.dp), color = Color(0xFF89939E))
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(VyroxDesign.SPACE_1.dp)) {
                 MetricTile("REMAINING", remaining.toString(), LiveNeon, Modifier.weight(1f))
                 MetricTile("TIME LEFT", if (drawingActive && !paused) "%02d:%02d".format(eta / 60, eta % 60) else "—", Color(0xFF9AA4AE), Modifier.weight(1f))
-                MetricTile("DONE", "$percent%", Color(0xFF20E3A2), Modifier.weight(1f))
+                MetricTile("DONE", "$percent%", Color(0xFFB8C1CA), Modifier.weight(1f))
             }
         }
         if (paletteMode) {
             Column(Modifier.fillMaxWidth().background(Brush.linearGradient(listOf(Color(0xD91B3048), VyroxDesign.GlassRaised)), RoundedCornerShape(6.dp)).padding(10.dp), verticalArrangement = Arrangement.spacedBy(7.dp)) {
-                Text("COLOUR SEQUENCE", color = Color(0xFFA855F7), fontSize = 10.sp, fontWeight = FontWeight.Bold)
+                Text("COLOUR SEQUENCE", color = Color(0xFF9AA4AE), fontSize = 10.sp, fontWeight = FontWeight.Bold)
                 Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(9.dp)) {
                     Box(Modifier.size(32.dp).background(swatch, RoundedCornerShape(5.dp)).border(1.dp, Color.White.copy(alpha = .5f), RoundedCornerShape(5.dp)))
                     Column(Modifier.weight(1f)) {
