@@ -35,6 +35,7 @@ class VyroxFloatingService : Service() {
     private val controllerOpacity: Float
         get() = prefs.getFloat("controller_opacity", 0.94f).coerceIn(0.70f, 1f)
     private var pauseButton: TextView? = null
+    private var lastLiveColorIndex: Int = Int.MIN_VALUE
     private var controllerTouchThrough = false
     private val prefs by lazy { getSharedPreferences(PREFS, MODE_PRIVATE) }
 
@@ -503,6 +504,15 @@ class VyroxFloatingService : Service() {
                     colourPrompt.visibility = if (VyroxDrawingSession.mode in setOf("COLOR", "COLOR-QUANTIZATION", "12-SHADE")) View.VISIBLE else View.GONE
                     manualHint.visibility = if (VyroxDrawingSession.awaitingColor) View.VISIBLE else View.GONE
                     val liveIndex = VyroxDrawingSession.requiredColorIndex
+                    if (liveIndex != lastLiveColorIndex) {
+                        lastLiveColorIndex = liveIndex
+                        swatch.animate().cancel()
+                        swatch.alpha = .58f
+                        swatch.animate().alpha(1f).setDuration(220L).start()
+                        colourName.animate().cancel()
+                        colourName.alpha = .62f
+                        colourName.animate().alpha(1f).setDuration(180L).start()
+                    }
                     colourName.text = if (liveIndex >= 0) {
                         ColorPalette.slotLabel(liveIndex) + " · " +
                             (ColorPalette.colorNameAt(liveIndex) ?: "COLOUR") + "  " +
@@ -586,8 +596,8 @@ class VyroxFloatingService : Service() {
         elevation = dp(2).toFloat()
         setOnTouchListener { view, event ->
             when (event.actionMasked) {
-                MotionEvent.ACTION_DOWN -> { view.background = buttonBackground(true); view.elevation = dp(12).toFloat() }
-                MotionEvent.ACTION_UP, MotionEvent.ACTION_CANCEL -> { view.background = buttonBackground(false); view.elevation = dp(2).toFloat() }
+                MotionEvent.ACTION_DOWN -> { view.animate().scaleX(.96f).scaleY(.96f).setDuration(90L).start(); view.background = buttonBackground(true); view.elevation = dp(8).toFloat() }
+                MotionEvent.ACTION_UP, MotionEvent.ACTION_CANCEL -> { view.animate().scaleX(1f).scaleY(1f).setDuration(150L).start(); view.background = buttonBackground(false); view.elevation = dp(2).toFloat() }
             }
             false
         }
