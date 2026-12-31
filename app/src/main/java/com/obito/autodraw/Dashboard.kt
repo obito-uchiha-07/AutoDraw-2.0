@@ -955,7 +955,7 @@ fun VyroxDashboard(page: String = "DRAWING", modifier: Modifier = Modifier) {
                                     "IMAGE EDITING",
                                     if (showAdjustments) "SELECT A TOOL · CONTROL OPENS BELOW" else "EDIT TOOLS OFF · TURN ON TO ADJUST",
                                     trailing = {
-                                        SmallButton(if (showAdjustments) "EDIT TOOLS ON" else "EDIT TOOLS OFF",
+                                        SmallButton(if (showAdjustments) "EDIT TOOLS OFF" else "EDIT TOOLS ON",
                                             enabled = !drawingActive && !processing) {
                                             showAdjustments = !showAdjustments
                                             selectedAdjustment = null
