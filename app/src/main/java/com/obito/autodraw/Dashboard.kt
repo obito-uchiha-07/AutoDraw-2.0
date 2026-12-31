@@ -881,13 +881,7 @@ fun VyroxDashboard(page: String = "DRAWING", modifier: Modifier = Modifier) {
                             }
                             }
                             if (page == "DRAWING" && !showAdjustments) {
-                            PanelCard("DRAWING WORKFLOW", "", trailing = {
-                                SmallButton(if (showAdjustments) "ON · SWITCH OFF" else "OFF · SWITCH ON",
-                                    enabled = imageUri != null && !drawingActive && !processing) {
-                                    showAdjustments = !showAdjustments
-                                    selectedAdjustment = null
-                                }
-                            }) {
+                            PanelCard("DRAWING WORKFLOW", "") {
                                 Text("DRAWING STYLE", color = Neon, fontSize = 10.sp, fontWeight = FontWeight.Bold)
                                 val modes = listOf("OUTLINE", "COLOR", "COLOR-QUANTIZATION", "SHADING", "BLACK & WHITE", "12-SHADE", "SKETCH", "COMIC", "PIXEL ART", "DITHER")
                                 modes.chunked(2).forEach { rowModes ->
@@ -956,8 +950,19 @@ fun VyroxDashboard(page: String = "DRAWING", modifier: Modifier = Modifier) {
                                     }
                                 }
                             }
-                            if (page == "DRAWING" && showAdjustments && imageUri != null) {
-                                PanelCard("IMAGE EDITING", "SELECT A TOOL · CONTROL OPENS BELOW") {
+                            if (page == "DRAWING" && imageUri != null) {
+                                PanelCard(
+                                    "IMAGE EDITING",
+                                    if (showAdjustments) "SELECT A TOOL · CONTROL OPENS BELOW" else "EDIT TOOLS OFF · TURN ON TO ADJUST",
+                                    trailing = {
+                                        SmallButton(if (showAdjustments) "EDIT TOOLS ON" else "EDIT TOOLS OFF",
+                                            enabled = !drawingActive && !processing) {
+                                            showAdjustments = !showAdjustments
+                                            selectedAdjustment = null
+                                        }
+                                    }
+                                ) {
+                                    if (showAdjustments) {
                                     val tools = listOf("DETAIL", "BRIGHTNESS", "CONTRAST", "ROTATE 90°", "FLIP H", "FLIP V", "SHARPEN", "INVERT", "CENTER CROP")
                                     tools.chunked(3).forEach { toolRow ->
                                         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(7.dp)) {
@@ -1007,6 +1012,7 @@ fun VyroxDashboard(page: String = "DRAWING", modifier: Modifier = Modifier) {
                                             cropInsetPercent = 0; invertImage = false; sharpenAmount = 0f
                                             selectedAdjustment = null
                                         }
+                                    }
                                     }
                                 }
                             }
