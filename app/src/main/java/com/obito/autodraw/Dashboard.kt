@@ -943,8 +943,8 @@ fun VyroxDashboard(page: String = "DRAWING", modifier: Modifier = Modifier) {
                                 }
                             }
                             }
-                            if (page == "DRAWING" && !showAdjustments) {
-                                PanelCard("STYLE PRESET", "") {
+                            if (page == "DRAWING" && !showAdjustments && mode.isNotBlank()) {
+                                PanelCard("STYLE PRESET", "PRESETS FOR $mode") {
                                     subModesFor(mode).chunked(2).forEach { styleRow ->
                                         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                                             styleRow.forEach { style ->
