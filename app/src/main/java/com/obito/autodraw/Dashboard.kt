@@ -276,7 +276,6 @@ fun VyroxDashboard(page: String = "DRAWING", modifier: Modifier = Modifier) {
     var flipHorizontal by remember { mutableStateOf(adjustmentPrefs.getBoolean("flip_horizontal", false)) }
     var flipVertical by remember { mutableStateOf(adjustmentPrefs.getBoolean("flip_vertical", false)) }
     var accessibilityEnabled by remember { mutableStateOf(isVyroxAccessibilityEnabled(context)) }
-    var paletteUri by remember { mutableStateOf<Uri?>(null) }
     var paletteMessage by remember { mutableStateOf("120-COLOUR PALETTE NOT LOADED") }
     var processedPreview by remember { mutableStateOf<Bitmap?>(null) }
     var strokePlan by remember { mutableStateOf<VyroxStrokePlan?>(null) }
@@ -439,9 +438,6 @@ fun VyroxDashboard(page: String = "DRAWING", modifier: Modifier = Modifier) {
         exportTarget = null
     }
 
-    val palettePicker = rememberLauncherForActivityResult(ActivityResultContracts.GetContent()) { uri ->
-        paletteUri = uri
-    }
     val multiImagePicker = rememberLauncherForActivityResult(ActivityResultContracts.OpenMultipleDocuments()) { uris ->
         if (uris.isNotEmpty()) {
             val accepted = uris.filter { uri ->
@@ -521,23 +517,6 @@ fun VyroxDashboard(page: String = "DRAWING", modifier: Modifier = Modifier) {
         }
     }
 
-
-    LaunchedEffect(paletteUri) {
-        val uri = paletteUri ?: return@LaunchedEffect
-        val loaded = withContext(Dispatchers.IO) {
-            runCatching {
-                val bitmap = context.contentResolver.openInputStream(uri)?.use { BitmapFactory.decodeStream(it) }
-                    ?: error("Palette image could not be decoded")
-                try {
-                    ColorPalette.loadFromBitmap(context, bitmap)
-                } finally {
-                    if (!bitmap.isRecycled) bitmap.recycle()
-                }
-            }.getOrDefault(false)
-        }
-        paletteMessage = if (loaded) "EXACT 120-COLOUR PALETTE READY" else "PALETTE LOAD FAILED · ORIGINAL 12×10 REQUIRED"
-        if (loaded) { currentColorIndex = 0; completedColors = 0 }
-    }
 
     LaunchedEffect(imageUri, mode, subMode, paletteMessage, detailLevel, brightness, contrast, rotationDegrees, flipHorizontal, flipVertical, cropInsetPercent, invertImage, sharpenAmount) {
         val uri = imageUri ?: return@LaunchedEffect
@@ -921,9 +900,6 @@ fun VyroxDashboard(page: String = "DRAWING", modifier: Modifier = Modifier) {
                                             Text("SLOT 1 · BLACK · " + (ColorPalette.hexAt(0) ?: "#000000"),
                                                 color = MaterialTheme.colorScheme.onSurface, fontSize = 9.sp)
                                         }
-                                    }
-                                    NeonButton(if (ColorPalette.isLoaded) "REPLACE / RELOAD ORIGINAL PALETTE" else "LOAD ORIGINAL PALETTE") {
-                                        palettePicker.launch("image/*")
                                     }
                                 }
                             }
