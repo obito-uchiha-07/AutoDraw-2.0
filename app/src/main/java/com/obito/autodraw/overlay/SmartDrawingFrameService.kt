@@ -245,7 +245,7 @@ class SmartDrawingFrameService : Service() {
             ).apply {
                 gravity = Gravity.TOP or Gravity.START
                 x = if (edge == 3) p.x + p.width - thickness else p.x
-                y = if (edge == 2) p.y + p.height - thickness else p.y
+                y = if (edge == 1) p.y + p.height - thickness else p.y
             }
             var downX = 0f
             var downY = 0f
