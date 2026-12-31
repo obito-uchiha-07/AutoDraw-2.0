@@ -239,6 +239,27 @@ private fun VyroxAppShellContent(theme: String, onThemeChange: (String) -> Unit)
 }
 
 @Composable
+private fun SmartDrawingFramePage() {
+    Column(
+        Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(16.dp),
+        verticalArrangement = Arrangement.spacedBy(12.dp)
+    ) {
+        ShellCard(
+            "SMART DRAWING FRAME",
+            "Position and control the precision frame over your drawing app.",
+            "▣"
+        ) {
+            Text(
+                "Enable the frame when you are ready to align the drawing area. Overlay permission is required.",
+                color = ShellMuted,
+                fontSize = 11.sp
+            )
+            SmartDrawingFrameControl(Modifier.fillMaxWidth())
+        }
+    }
+}
+
+@Composable
 private fun VyroxSettingsPage(theme: String, onThemeChange: (String) -> Unit) {
     Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(16.dp),
         verticalArrangement = Arrangement.spacedBy(12.dp)) {
