@@ -547,9 +547,10 @@ class SmartDrawingFrameService : Service() {
     private fun syncGripPositions() {
         val frameParams = params ?: return
         val size = (getSharedPreferences(PREFS, MODE_PRIVATE).getInt("cursor_size_dp", 34).coerceIn(22, 58) * resources.displayMetrics.density).toInt()
+        val closeSize = (34f * resources.displayMetrics.density).toInt()
         val closeParams = closeHandle?.layoutParams as? WindowManager.LayoutParams
         closeParams?.let {
-            it.x = frameParams.x + frameParams.width - size
+            it.x = frameParams.x + frameParams.width - closeSize
             it.y = frameParams.y
             closeHandle?.let { view -> runCatching { manager.updateViewLayout(view, it) } }
         }
@@ -559,6 +560,7 @@ class SmartDrawingFrameService : Service() {
             it.y = frameParams.y + frameParams.height - size
             resizeHandle?.let { view -> runCatching { manager.updateViewLayout(view, it) } }
         }
+        syncEdgePositions()
     }
 
     override fun onConfigurationChanged(newConfig: Configuration) {
