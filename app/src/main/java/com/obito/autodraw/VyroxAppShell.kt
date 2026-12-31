@@ -55,8 +55,7 @@ private val ShellMuted: Color @Composable get() = MaterialTheme.colorScheme.onSu
 private val ShellText: Color @Composable get() = MaterialTheme.colorScheme.onSurface
 
 private enum class VyroxPage(val label: String, val icon: String) {
-    HOME("Home", "⌂"), SETTINGS("Settings", "⚙"),
-    DRAWING_VIEW("Drawing View", "◉"), PERMISSIONS("Permissions Center", "✓"),
+    HOME("Home", "⌂"), SMART_FRAME("Smart Drawing Frame", "▣"), DRAWING_VIEW("Drawing View", "◉"), SETTINGS("Settings", "⚙"), PERMISSIONS("Permissions Center", "✓"),
     HELP("Help & Support", "?"),
     DRAWING("Drawing", "✎"), TOOLS("Image Tools", "◈"), QUEUE("Image Queue", "▤")
 }
@@ -123,7 +122,7 @@ private fun VyroxAppShellContent(theme: String, onThemeChange: (String) -> Unit)
                     Text("DRAWING WORKSPACE", color = ShellBlue, fontSize = 10.sp)
                 }
                 HorizontalDivider(color = ShellViolet.copy(alpha = .48f))
-                listOf(VyroxPage.HOME, VyroxPage.DRAWING_VIEW, VyroxPage.SETTINGS, VyroxPage.PERMISSIONS, VyroxPage.HELP).forEach { item ->
+                listOf(VyroxPage.HOME, VyroxPage.SMART_FRAME, VyroxPage.DRAWING_VIEW, VyroxPage.SETTINGS, VyroxPage.PERMISSIONS, VyroxPage.HELP).forEach { item ->
                     NavigationDrawerItem(
                         label = { Text(item.label, fontWeight = if (page == item) FontWeight.Bold else FontWeight.Medium) },
                         icon = { Text(item.icon, color = shellAccent(item), fontSize = 19.sp, fontWeight = FontWeight.Bold) },
@@ -213,6 +212,7 @@ private fun VyroxAppShellContent(theme: String, onThemeChange: (String) -> Unit)
                 )
                 when (page) {
                     VyroxPage.HOME, VyroxPage.DRAWING_VIEW, VyroxPage.QUEUE -> Unit
+                    VyroxPage.SMART_FRAME -> SmartDrawingFramePage()
                     VyroxPage.DRAWING, VyroxPage.TOOLS, VyroxPage.QUEUE -> Unit
                     VyroxPage.SETTINGS -> VyroxSettingsPage(theme, onThemeChange)
                     VyroxPage.PERMISSIONS -> VyroxPermissionsPage()
