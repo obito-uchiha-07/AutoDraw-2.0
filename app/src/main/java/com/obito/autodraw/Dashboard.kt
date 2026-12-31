@@ -28,7 +28,6 @@ import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.interaction.collectIsPressedAsState
 import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
@@ -1416,15 +1415,13 @@ private fun NeonButton(text: String, onClick: () -> Unit) {
     val accent = uiAccent(text)
     val pressScale by animateFloatAsState(if (pressed) .97f else 1f, tween(140), label = "buttonPressScale")
     val fill by animateColorAsState(if (pressed) accent.copy(alpha = .96f) else accent.copy(alpha = .88f), tween(160), label = "buttonFill")
-    val shineAlpha by animateFloatAsState(if (pressed) .30f else 0f, tween(180), label = "metallicShine")
     val shineAlpha by animateFloatAsState(if (pressed) .32f else 0f, tween(180), label = "metallicShine")
     Box(Modifier.fillMaxWidth().height(44.dp).graphicsLayer { scaleX = pressScale; scaleY = pressScale }
         .shadow(if (pressed) 12.dp else 4.dp, RoundedCornerShape(6.dp), ambientColor = accent, spotColor = accent)
         .border(if (pressed) 2.dp else 1.dp, accent, RoundedCornerShape(6.dp))
-        .background(fill, RoundedCornerShape(6.dp)).clip(RoundedCornerShape(6.dp)).clip(RoundedCornerShape(6.dp))
+        .background(fill, RoundedCornerShape(6.dp)).clip(RoundedCornerShape(6.dp))
         .clickable(interactionSource = interaction, indication = null, onClick = onClick)
         .padding(horizontal = 10.dp), contentAlignment = Alignment.Center) {
-        Box(Modifier.fillMaxSize().graphicsLayer { alpha = shineAlpha }.background(Brush.linearGradient(listOf(Color.Transparent, Color.White.copy(alpha = .65f), Color.Transparent))))
         Box(Modifier.fillMaxSize().graphicsLayer { alpha = shineAlpha }
             .background(Brush.linearGradient(listOf(Color.Transparent, Color.White.copy(alpha = .7f), Color.Transparent))))
         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
