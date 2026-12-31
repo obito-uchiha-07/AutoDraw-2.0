@@ -30,6 +30,7 @@ class SmartDrawingFrameService : Service() {
     private var params: WindowManager.LayoutParams? = null
     private var moveHandle: View? = null
     private var resizeHandle: View? = null
+    private var closeHandle: View? = null
 
     override fun onCreate() {
         super.onCreate()
@@ -129,6 +130,7 @@ class SmartDrawingFrameService : Service() {
         // Only two small grips are touchable: top-left moves, bottom-right resizes.
         addFrameGrip(isMove = true)
         addFrameGrip(isMove = false)
+        addCloseGrip()
         showFrameNotification()
     }
 
@@ -137,6 +139,7 @@ class SmartDrawingFrameService : Service() {
         frame?.visibility = visibility
         moveHandle?.visibility = visibility
         resizeHandle?.visibility = visibility
+        closeHandle?.visibility = visibility
     }
 
     private fun addFrameGrip(isMove: Boolean) {
@@ -252,7 +255,43 @@ class SmartDrawingFrameService : Service() {
         (getSystemService(NOTIFICATION_SERVICE) as NotificationManager).cancel(FRAME_NOTIFICATION_ID)
     }
 
+    private fun addCloseGrip() {
+        val density = resources.displayMetrics.density
+        val size = (34f * density).toInt()
+        val grip = android.widget.TextView(this).apply {
+            text = "×"
+            textSize = 23f
+            gravity = Gravity.CENTER
+            setTextColor(0xFF071426.toInt())
+            setBackgroundColor(0xFF20F2F2.toInt())
+            contentDescription = "Hide Smart Drawing Frame"
+            setOnClickListener {
+                getSharedPreferences(PREFS, MODE_PRIVATE).edit().putBoolean("enabled", false).apply()
+                setFrameVisible(false)
+                cancelFrameNotification()
+            }
+        }
+        val type = if (android.os.Build.VERSION.SDK_INT >= 26) WindowManager.LayoutParams.TYPE_APPLICATION_OVERLAY else WindowManager.LayoutParams.TYPE_PHONE
+        val lp = WindowManager.LayoutParams(
+            size, size, type,
+            WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE or WindowManager.LayoutParams.FLAG_LAYOUT_IN_SCREEN,
+            PixelFormat.TRANSLUCENT
+        ).apply {
+            gravity = Gravity.TOP or Gravity.START
+            val p = params
+            x = if (p == null) 0 else p.x + p.width - size
+            y = if (p == null) 0 else p.y
+        }
+        closeHandle = grip
+        try { manager.addView(grip, lp) } catch (error: Exception) {
+            closeHandle = null
+            throw error
+        }
+    }
+
     private fun removeFrame() {
+        closeHandle?.let { runCatching { manager.removeView(it) } }
+        closeHandle = null
         moveHandle?.let { runCatching { manager.removeView(it) } }
         resizeHandle?.let { runCatching { manager.removeView(it) } }
         moveHandle = null
@@ -423,6 +462,12 @@ class SmartDrawingFrameService : Service() {
             it.y = frameParams.y
             moveHandle?.let { view -> runCatching { manager.updateViewLayout(view, it) } }
         }
+        val closeParams = closeHandle?.layoutParams as? WindowManager.LayoutParams
+        closeParams?.let {
+            it.x = frameParams.x + frameParams.width - size
+            it.y = frameParams.y
+            closeHandle?.let { view -> runCatching { manager.updateViewLayout(view, it) } }
+        }
         val resizeParams = resizeHandle?.layoutParams as? WindowManager.LayoutParams
         resizeParams?.let {
             it.x = frameParams.x + frameParams.width - size
@@ -453,6 +498,7 @@ class SmartDrawingFrameService : Service() {
     }
 
     override fun onDestroy() {
+        cancelFrameNotification()
         removeFrame()
         super.onDestroy()
     }
