@@ -880,20 +880,14 @@ fun VyroxDashboard(page: String = "DRAWING", modifier: Modifier = Modifier) {
                                 if (processing) LinearProgressIndicator(Modifier.fillMaxWidth(), color = Cyan, trackColor = Muted.copy(alpha = .2f))
                             }
                             }
-                            if (page == "DRAWING") {
-                                Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically,
-                                    horizontalArrangement = Arrangement.SpaceBetween) {
-                                    Text("EDIT TOOLS", color = Neon, fontSize = 10.sp, fontWeight = FontWeight.Bold)
-                                    SmallButton(if (showAdjustments) "ON · SWITCH OFF" else "OFF · SWITCH ON",
-                                        enabled = imageUri != null && !drawingActive && !processing) {
-                                        showAdjustments = !showAdjustments
-                                        selectedAdjustment = null
-                                    }
-                                }
-                            }
                             if (page == "DRAWING" && !showAdjustments) {
-
-                            PanelCard("DRAWING WORKFLOW", "") {
+                            PanelCard("DRAWING WORKFLOW", "", trailing = {
+                                SmallButton(if (showAdjustments) "ON · SWITCH OFF" else "OFF · SWITCH ON",
+                                    enabled = imageUri != null && !drawingActive && !processing) {
+                                    showAdjustments = !showAdjustments
+                                    selectedAdjustment = null
+                                }
+                            }) {
                                 Text("DRAWING STYLE", color = Neon, fontSize = 10.sp, fontWeight = FontWeight.Bold)
                                 val modes = listOf("OUTLINE", "COLOR", "COLOR-QUANTIZATION", "SHADING", "BLACK & WHITE", "12-SHADE", "SKETCH", "COMIC", "PIXEL ART", "DITHER")
                                 modes.chunked(2).forEach { rowModes ->
@@ -1354,7 +1348,12 @@ private fun uiGlyph(label: String): String {
     }
 }
 @Composable
-private fun PanelCard(title: String, subtitle: String, content: @Composable ColumnScope.() -> Unit) {
+private fun PanelCard(
+    title: String,
+    subtitle: String,
+    trailing: (@Composable RowScope.() -> Unit)? = null,
+    content: @Composable ColumnScope.() -> Unit
+) {
     val accent = MaterialTheme.colorScheme.primary
     Column(Modifier.fillMaxWidth().shadow(9.dp, RoundedCornerShape(16.dp), ambientColor = VyroxDesign.AmbientCyan, spotColor = VyroxDesign.AmbientBlue)
         .background(VyroxDesign.GlassBrush, RoundedCornerShape(16.dp))
@@ -1365,10 +1364,11 @@ private fun PanelCard(title: String, subtitle: String, content: @Composable Colu
                 .border(1.dp, accent.copy(alpha = .55f), RoundedCornerShape(9.dp)), contentAlignment = Alignment.Center) {
                 Text(uiGlyph(title), color = accent, fontSize = 16.sp, fontWeight = FontWeight.Bold)
             }
-            Column(verticalArrangement = Arrangement.spacedBy(1.dp)) {
+            Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(1.dp)) {
                 Text(title, color = accent, fontSize = VyroxDesign.TYPE_CONTROL.sp, fontWeight = FontWeight.ExtraBold, letterSpacing = .6.sp)
                 if (subtitle.isNotBlank()) Text(subtitle, color = Muted, fontSize = VyroxDesign.TYPE_BODY.sp)
             }
+            trailing?.invoke(this)
         }
         content()
     }
