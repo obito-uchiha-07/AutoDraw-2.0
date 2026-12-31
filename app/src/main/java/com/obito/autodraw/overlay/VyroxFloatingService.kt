@@ -71,16 +71,25 @@ class VyroxFloatingService : Service() {
         if (Build.VERSION.SDK_INT >= 26) nm.createNotificationChannel(
             NotificationChannel(channelId, "VYROX Floating Control", NotificationManager.IMPORTANCE_LOW)
         )
-        val notification = if (Build.VERSION.SDK_INT >= 26) {
-            Notification.Builder(this, channelId).setContentTitle("VYROX Drawing Controls")
-                .setContentText("Floating drawing controls active")
-                .setSmallIcon(android.R.drawable.ic_menu_view).setOngoing(true).build()
-        } else {
-            @Suppress("DEPRECATION")
-            Notification.Builder(this).setContentTitle("VYROX Drawing Controls")
-                .setContentText("Floating drawing controls active")
-                .setSmallIcon(android.R.drawable.ic_menu_view).setOngoing(true).build()
-        }
+        val toggleIntent = Intent(this, VyroxFloatingService::class.java).setAction(ACTION_TOGGLE_VISIBILITY)
+        val togglePending = PendingIntent.getService(
+            this, 4101, toggleIntent,
+            PendingIntent.FLAG_UPDATE_CURRENT or (if (Build.VERSION.SDK_INT >= 23) PendingIntent.FLAG_IMMUTABLE else 0)
+        )
+        val exitIntent = Intent(this, VyroxFloatingService::class.java).setAction(ACTION_EXIT_APP)
+        val exitPending = PendingIntent.getService(
+            this, 4102, exitIntent,
+            PendingIntent.FLAG_UPDATE_CURRENT or (if (Build.VERSION.SDK_INT >= 23) PendingIntent.FLAG_IMMUTABLE else 0)
+        )
+        val visible = prefs.getBoolean("controller_visible", true)
+        val builder = if (Build.VERSION.SDK_INT >= 26) Notification.Builder(this, channelId) else Notification.Builder(this)
+        val notification = builder.setContentTitle("VYROX Drawing Controls")
+            .setContentText(if (visible) "Floating controller is ON" else "Floating controller is OFF")
+            .setSmallIcon(android.R.drawable.ic_menu_view)
+            .setOngoing(true)
+            .addAction(Notification.Action.Builder(null, if (visible) "FLOATING · OFF" else "FLOATING · ON", togglePending).build())
+            .addAction(Notification.Action.Builder(null, "EXIT APP", exitPending).build())
+            .build()
         if (Build.VERSION.SDK_INT >= 34) startForeground(41, notification, android.content.pm.ServiceInfo.FOREGROUND_SERVICE_TYPE_SPECIAL_USE)
         else startForeground(41, notification)
     }
@@ -600,8 +609,27 @@ class VyroxFloatingService : Service() {
             stopSelf(startId)
             return START_NOT_STICKY
         }
-        if (intent?.action == ACTION_REFRESH && root != null) {
-            if (expanded) showExpanded() else showBubble()
+        when (intent?.action) {
+            ACTION_REFRESH -> if (root != null) { if (expanded) showExpanded() else showBubble() }
+            ACTION_TOGGLE_VISIBILITY -> {
+                if (root != null) {
+                    removeCurrent()
+                    prefs.edit().putBoolean("controller_visible", false).apply()
+                } else {
+                    showBubble()
+                    prefs.edit().putBoolean("controller_visible", true).apply()
+                }
+                startAsForeground()
+            }
+            ACTION_EXIT_APP -> {
+                VyroxDrawingSession.pause()
+                prefs.edit().putBoolean("enabled", false).putBoolean("controller_visible", false).apply()
+                getSharedPreferences("vyrox_frame_bounds", MODE_PRIVATE).edit().putBoolean("enabled", false).apply()
+                runCatching { startService(Intent(this, VyroxReferenceOverlayService::class.java).setAction(VyroxReferenceOverlayService.ACTION_HIDE)) }
+                runCatching { stopService(Intent(this, SmartDrawingFrameService::class.java)) }
+                runCatching { (getSystemService(ACTIVITY_SERVICE) as android.app.ActivityManager).appTasks.forEach { it.finishAndRemoveTask() } }
+                stopSelf(startId)
+            }
         }
         return START_NOT_STICKY
     }
@@ -623,6 +651,8 @@ class VyroxFloatingService : Service() {
     companion object {
         const val ACTION_STOP = "com.obito.autodraw.STOP_FLOAT"
         const val ACTION_REFRESH = "com.obito.autodraw.REFRESH_FLOAT"
+        const val ACTION_TOGGLE_VISIBILITY = "com.obito.autodraw.TOGGLE_FLOAT_VISIBILITY"
+        const val ACTION_EXIT_APP = "com.obito.autodraw.EXIT_APP"
         private const val PREFS = "vyrox_floating_position"
     }
 }
