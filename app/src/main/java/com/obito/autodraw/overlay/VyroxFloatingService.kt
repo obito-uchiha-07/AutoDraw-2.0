@@ -30,8 +30,8 @@ class VyroxFloatingService : Service() {
     private var root: View? = null
     private var expanded = false
     private var params: WindowManager.LayoutParams? = null
-    private val neon: Int get() = prefs.getInt("controller_accent", Color.rgb(121, 92, 255))
-    private val cyan = Color.rgb(53, 167, 255)
+    private val neon: Int get() = Color.rgb(184, 194, 204)
+    private val cyan = Color.rgb(126, 140, 154)
     private val controllerOpacity: Float
         get() = prefs.getFloat("controller_opacity", 0.94f).coerceIn(0.70f, 1f)
     private var pauseButton: TextView? = null
@@ -85,15 +85,15 @@ class VyroxFloatingService : Service() {
     }
 
     private fun panelBackground() = GradientDrawable().apply {
-        colors = intArrayOf(Color.rgb(35, 27, 69), Color.rgb(12, 17, 28))
-        cornerRadius = dp(18).toFloat()
-        setStroke(dp(1), neon)
+        colors = intArrayOf(Color.rgb(25, 29, 35), Color.rgb(9, 12, 16))
+        cornerRadius = dp(9).toFloat()
+        setStroke(dp(1), Color.rgb(104, 116, 128))
     }
 
     private fun buttonBackground(pressed: Boolean = false) = GradientDrawable().apply {
-        colors = if (pressed) intArrayOf(Color.rgb(67, 48, 126), Color.rgb(35, 27, 69)) else intArrayOf(Color.rgb(32, 43, 59), Color.rgb(20, 28, 42))
-        cornerRadius = dp(12).toFloat()
-        setStroke(dp(if (pressed) 2 else 1), if (pressed) cyan else neon)
+        colors = if (pressed) intArrayOf(Color.rgb(62, 70, 79), Color.rgb(34, 40, 47)) else intArrayOf(Color.rgb(37, 43, 50), Color.rgb(19, 24, 30))
+        cornerRadius = dp(6).toFloat()
+        setStroke(dp(if (pressed) 2 else 1), if (pressed) Color.rgb(210, 218, 226) else Color.rgb(105, 117, 129))
     }
 
     private fun label(text: String, size: Float = 12f): TextView = TextView(this).apply {
@@ -134,7 +134,7 @@ class VyroxFloatingService : Service() {
         val screenW = resources.displayMetrics.widthPixels
         val screenH = resources.displayMetrics.heightPixels
         val minW = if (compact) dp(30) else dp(164)
-        val minH = if (compact) dp(30) else dp(150)
+        val minH = if (compact) dp(30) else dp(132)
         val w = width.coerceAtMost((screenW * 0.88f).toInt()).coerceAtLeast(minW)
         val usableH = (screenH - dp(48)).coerceAtLeast(dp(180))
         view.measure(
@@ -210,7 +210,7 @@ class VyroxFloatingService : Service() {
             setPadding(dp(3), dp(3), dp(3), dp(3))
             background = GradientDrawable().apply {
                 shape = GradientDrawable.RECTANGLE
-                cornerRadius = dp(11).toFloat()
+                cornerRadius = dp(7).toFloat()
                 setColor(Color.rgb(3, 18, 26))
                 setStroke(dp(2), cyan)
             }
@@ -223,7 +223,7 @@ class VyroxFloatingService : Service() {
                 scaleType = ImageView.ScaleType.CENTER_CROP
                 background = GradientDrawable().apply {
                     shape = GradientDrawable.RECTANGLE
-                    cornerRadius = dp(8).toFloat()
+                    cornerRadius = dp(5).toFloat()
                     setColor(Color.rgb(3, 18, 26))
                 }
                 clipToOutline = true
@@ -266,7 +266,7 @@ class VyroxFloatingService : Service() {
         val panel = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
             background = panelBackground()
-            setPadding(dp(6), dp(5), dp(6), dp(5))
+            setPadding(dp(5), dp(3), dp(5), dp(3))
         }
         val header = LinearLayout(this).apply {
             orientation = LinearLayout.HORIZONTAL
@@ -275,20 +275,27 @@ class VyroxFloatingService : Service() {
         val title = label("VYROX DRAW", 10f).apply {
             typeface = android.graphics.Typeface.DEFAULT_BOLD
         }
-        header.addView(title, LinearLayout.LayoutParams(0, dp(26), 1f))
+        header.addView(title, LinearLayout.LayoutParams(0, dp(22), 1f))
         val collapse = label("—", 16f)
         collapse.setOnClickListener { showBubble() }
-        header.addView(collapse, LinearLayout.LayoutParams(dp(30), dp(28)))
+        header.addView(collapse, LinearLayout.LayoutParams(dp(26), dp(23)))
         panel.addView(header)
 
-        val stats = label(progressText(), 9f)
-        stats.setTextColor(Color.WHITE)
-        panel.addView(stats, LinearLayout.LayoutParams(-1, dp(18)))
-        val statusLine = label(VyroxDrawingSession.status, 8f).apply {
-            maxLines = 2
-            setTextColor(Color.rgb(151, 190, 207))
+        val stats = label(progressText(), 8f).apply {
+            setTextColor(Color.rgb(224, 230, 236))
+            isSingleLine = true
+            ellipsize = android.text.TextUtils.TruncateAt.END
+            setPadding(dp(3), 0, dp(3), 0)
         }
-        panel.addView(statusLine, LinearLayout.LayoutParams(-1, dp(20)))
+        panel.addView(stats, LinearLayout.LayoutParams(-1, dp(16)))
+        val statusLine = label(VyroxDrawingSession.status, 8f).apply {
+            maxLines = 1
+            isSingleLine = true
+            ellipsize = android.text.TextUtils.TruncateAt.END
+            setTextColor(Color.rgb(145, 155, 166))
+            setPadding(dp(3), 0, dp(3), 0)
+        }
+        panel.addView(statusLine, LinearLayout.LayoutParams(-1, dp(14)))
 
         val controls = LinearLayout(this).apply {
             orientation = LinearLayout.HORIZONTAL
@@ -317,15 +324,15 @@ class VyroxFloatingService : Service() {
                 Toast.makeText(this@VyroxFloatingService, VyroxDrawingSession.status, Toast.LENGTH_LONG).show()
             }
         }
-        controls.addView(toggle, LinearLayout.LayoutParams(0, dp(34), 1.25f).apply {
+        controls.addView(toggle, LinearLayout.LayoutParams(0, dp(30), 1.2f).apply {
             setMargins(0, 0, dp(4), 0)
         })
 
         val showPalette = controlButton("SHOW COLORS").apply {
-            textSize = 8.5f
+            textSize = 8f
             visibility = if (paletteMode) View.VISIBLE else View.GONE
         }
-        controls.addView(showPalette, LinearLayout.LayoutParams(0, dp(34), 1f).apply {
+        controls.addView(showPalette, LinearLayout.LayoutParams(0, dp(30), 1f).apply {
             setMargins(0, 0, dp(4), 0)
         })
 
@@ -363,14 +370,14 @@ class VyroxFloatingService : Service() {
                 toggle.text = "CONTINUE"
             }
         }
-        controls.addView(stop, LinearLayout.LayoutParams(dp(43), dp(34)))
-        panel.addView(controls, LinearLayout.LayoutParams(-1, dp(38)))
+        controls.addView(stop, LinearLayout.LayoutParams(dp(38), dp(30)))
+        panel.addView(controls, LinearLayout.LayoutParams(-1, dp(33)))
         panel.addView(confirmPanel, LinearLayout.LayoutParams(-1, -2))
 
         val colourPrompt = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
             visibility = if (paletteMode) View.VISIBLE else View.GONE
-            setPadding(dp(2), dp(2), dp(2), dp(1))
+            setPadding(dp(2), dp(1), dp(2), 0)
         }
         val colourHeader = LinearLayout(this).apply {
             orientation = LinearLayout.HORIZONTAL
@@ -380,19 +387,25 @@ class VyroxFloatingService : Service() {
             text = " "
             background = GradientDrawable().apply {
                 setColor(ColorPalette.swatchAt(VyroxDrawingSession.requiredColorIndex) ?: Color.BLACK)
-                cornerRadius = dp(3).toFloat()
-                setStroke(dp(1), Color.WHITE)
+                cornerRadius = dp(2).toFloat()
+                setStroke(dp(1), Color.rgb(175, 185, 195))
             }
         }
-        colourHeader.addView(swatch, LinearLayout.LayoutParams(dp(24), dp(22)))
-        val colourName = label("WAITING FOR COLOUR", 8f)
+        colourHeader.addView(swatch, LinearLayout.LayoutParams(dp(22), dp(22)).apply { setMargins(dp(2), 0, dp(7), 0) })
+        val colourName = label("WAITING FOR COLOUR", 8f).apply {
+            gravity = Gravity.CENTER_VERTICAL or Gravity.START
+            isSingleLine = true
+            ellipsize = android.text.TextUtils.TruncateAt.END
+            setTextColor(Color.rgb(225, 230, 235))
+            setPadding(0, 0, dp(2), 0)
+        }
         colourHeader.addView(colourName, LinearLayout.LayoutParams(0, dp(24), 1f))
         colourPrompt.addView(colourHeader)
         val manualHint = label("MATCH THE SHOWN SWATCH IN YOUR DRAWING APP", 7f).apply {
             setTextColor(Color.WHITE)
             visibility = if (VyroxDrawingSession.awaitingColor) View.VISIBLE else View.GONE
         }
-        colourPrompt.addView(manualHint, LinearLayout.LayoutParams(-1, dp(17)))
+        colourPrompt.addView(manualHint, LinearLayout.LayoutParams(-1, dp(13)))
 
         val paletteGrid = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
@@ -468,9 +481,9 @@ class VyroxFloatingService : Service() {
                 statusLine.text = VyroxDrawingSession.status
             }
         }
-        colourActions.addView(backColour, LinearLayout.LayoutParams(0, dp(29), 1f).apply { setMargins(0, 0, dp(3), 0) })
-        colourActions.addView(nextColour, LinearLayout.LayoutParams(0, dp(29), 1f).apply { setMargins(dp(3), 0, 0, 0) })
-        colourPrompt.addView(colourActions, LinearLayout.LayoutParams(-1, dp(31)))
+        colourActions.addView(backColour, LinearLayout.LayoutParams(0, dp(25), 1f).apply { setMargins(0, 0, dp(3), 0) })
+        colourActions.addView(nextColour, LinearLayout.LayoutParams(0, dp(25), 1f).apply { setMargins(dp(3), 0, 0, 0) })
+        colourPrompt.addView(colourActions, LinearLayout.LayoutParams(-1, dp(27)))
         panel.addView(colourPrompt, LinearLayout.LayoutParams(-1, -2))
 
         val refresh = android.os.Handler(android.os.Looper.getMainLooper())
@@ -524,8 +537,8 @@ class VyroxFloatingService : Service() {
         refresh.post(refreshTask)
 
         val screenW = resources.displayMetrics.widthPixels
-        val maxWidth = (screenW * 0.86f).toInt()
-        val w = (screenW * 0.82f).toInt().coerceIn(dp(164), maxWidth)
+        val maxWidth = (screenW * 0.76f).toInt()
+        val w = (screenW * 0.72f).toInt().coerceIn(dp(164), maxWidth)
         addOverlay(panel, w, -2, header)
         header.setOnTouchListener { _, event ->
             val lp = params ?: return@setOnTouchListener false
