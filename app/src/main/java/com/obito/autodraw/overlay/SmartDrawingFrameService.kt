@@ -213,6 +213,7 @@ class SmartDrawingFrameService : Service() {
                         closeParams.y = frameLp.y
                         closeHandle?.let { target -> runCatching { manager.updateViewLayout(target, closeParams) } }
                     }
+                    syncEdgePositions()
                     true
                 }
                 MotionEvent.ACTION_UP, MotionEvent.ACTION_CANCEL -> {
