@@ -44,13 +44,13 @@ object VyroxDesign {
     const val TYPE_CONTROL = 14
     const val TYPE_SECTION = 18
     const val TYPE_HERO = 24
-    val Glass = Color(0xCC101A2B)
-    val GlassRaised = Color(0xB314263B)
-    val GlassEdge = Color(0x5543F3FF)
-    val AmbientCyan = Color(0x3300CFFF)
-    val AmbientBlue = Color(0x22287BFF)
-    val GlassBrush get() = Brush.linearGradient(listOf(Color(0xE61A2B42), Color(0xCC101A2B), Color(0xD914263B)))
-    val GlassHighlight = Color(0x2243F3FF)
+    val Glass = Color(0xE6171C22)
+    val GlassRaised = Color(0xF0212730)
+    val GlassEdge = Color(0x667E8995)
+    val AmbientCyan = Color(0x18000000)
+    val AmbientBlue = Color(0x12000000)
+    val GlassBrush get() = Brush.linearGradient(listOf(Color(0xF0222830), Color(0xE612171D), Color(0xF01A2027)))
+    val GlassHighlight = Color(0x227E8995)
 }
 private val ShellBg: Color @Composable get() = MaterialTheme.colorScheme.background
 private val ShellCard: Color @Composable get() = MaterialTheme.colorScheme.surface
@@ -79,20 +79,20 @@ fun VyroxAppShell() {
         else -> true
     }
     val scheme = if (darkTheme) darkColorScheme(
-        primary = Color(0xFF00CFFF), secondary = Color(0xFF287BFF),
-        background = Color(0xFF070B14), surface = Color(0xFF101A2B), surfaceVariant = Color(0xFF14263B), outlineVariant = Color(0xFF287BFF),
-        onBackground = Color(0xFFF5FAFF), onSurface = Color(0xFFF5FAFF),
-        onSurfaceVariant = Color(0xFF9AAEC4)
+        primary = Color(0xFFBFC7D0), secondary = Color(0xFF858F9A),
+        background = Color(0xFF090C10), surface = Color(0xFF171C22), surfaceVariant = Color(0xFF222932), outlineVariant = Color(0xFF626D78),
+        onBackground = Color(0xFFF0F2F4), onSurface = Color(0xFFF0F2F4),
+        onSurfaceVariant = Color(0xFFA5AFB9)
     ) else lightColorScheme(
-        primary = Color(0xFF087BDF), secondary = Color(0xFF009FC7),
-        background = Color(0xFFF4F6FB), surface = Color(0xFFFFFFFF),
-        onBackground = Color(0xFF172033), onSurface = Color(0xFF172033),
-        onSurfaceVariant = Color(0xFF5D687A)
+        primary = Color(0xFF424B55), secondary = Color(0xFF68737E),
+        background = Color(0xFFF1F3F5), surface = Color(0xFFFFFFFF), surfaceVariant = Color(0xFFE4E8EC), outlineVariant = Color(0xFF9AA4AE),
+        onBackground = Color(0xFF171C22), onSurface = Color(0xFF171C22),
+        onSurfaceVariant = Color(0xFF59636E)
     )
     androidx.compose.runtime.SideEffect {
         (context as? android.app.Activity)?.window?.let { window ->
-            window.statusBarColor = if (darkTheme) android.graphics.Color.rgb(7, 11, 20) else android.graphics.Color.rgb(244, 246, 251)
-            window.navigationBarColor = if (darkTheme) android.graphics.Color.rgb(11, 14, 20) else android.graphics.Color.rgb(244, 246, 251)
+            window.statusBarColor = if (darkTheme) android.graphics.Color.rgb(9, 12, 16) else android.graphics.Color.rgb(241, 243, 245)
+            window.navigationBarColor = if (darkTheme) android.graphics.Color.rgb(9, 12, 16) else android.graphics.Color.rgb(241, 243, 245)
             window.decorView.systemUiVisibility = if (darkTheme) 0 else
                 android.view.View.SYSTEM_UI_FLAG_LIGHT_STATUS_BAR or android.view.View.SYSTEM_UI_FLAG_LIGHT_NAVIGATION_BAR
         }
@@ -225,8 +225,8 @@ private fun VyroxAppShellContent(theme: String, onThemeChange: (String) -> Unit)
                     verticalAlignment = Alignment.CenterVertically,
                     horizontalArrangement = Arrangement.spacedBy(14.dp)
                 ) {
-                    Text("⏻", color = Color(0xFFFF647C), fontSize = 20.sp, fontWeight = FontWeight.Bold)
-                    Text("EXIT APP", color = Color(0xFFFF8795), fontSize = 14.sp, fontWeight = FontWeight.Bold)
+                    Text("⏻", color = Color(0xFFB56A73), fontSize = 20.sp, fontWeight = FontWeight.Bold)
+                    Text("EXIT APP", color = Color(0xFFD08A92), fontSize = 14.sp, fontWeight = FontWeight.Bold)
                 }
             }
         }
