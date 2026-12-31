@@ -1,5 +1,6 @@
 package com.obito.autodraw
 
+import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.*
@@ -42,17 +43,30 @@ fun VyroxLiveCenter(
 
     Column(Modifier.fillMaxWidth().shadow(12.dp, RoundedCornerShape(20.dp), ambientColor = VyroxDesign.AmbientCyan, spotColor = VyroxDesign.AmbientBlue)
         .background(VyroxDesign.GlassBrush, RoundedCornerShape(20.dp))
-        .border(1.dp, LiveNeon.copy(alpha = .48f), RoundedCornerShape(20.dp)).padding(VyroxDesign.SPACE_2.dp),
-        verticalArrangement = Arrangement.spacedBy(VyroxDesign.SPACE_1.dp)) {
+        .border(1.dp, LiveNeon.copy(alpha = .48f), RoundedCornerShape(20.dp)).padding(12.dp),
+        verticalArrangement = Arrangement.spacedBy(9.dp)) {
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
             Text("LIVE DRAWING STUDIO", color = LiveNeon, fontSize = VyroxDesign.TYPE_SECTION.sp, fontWeight = FontWeight.Black, letterSpacing = 1.sp)
             Text(status, color = statusColor, fontSize = VyroxDesign.TYPE_BODY.sp, fontWeight = FontWeight.ExtraBold)
         }
         Text("$currentMode  ·  $currentSubMode", color = LiveMuted, fontSize = VyroxDesign.TYPE_BODY.sp)
-        Box(Modifier.fillMaxWidth().height(250.dp).background(Color(0xFF070B14), RoundedCornerShape(14.dp))
-            .border(1.dp, LiveNeon.copy(alpha = .4f), RoundedCornerShape(14.dp)), contentAlignment = Alignment.Center) {
+        Box(Modifier.fillMaxWidth().height(210.dp).background(Color(0xFF070B14), RoundedCornerShape(14.dp))
+            .border(1.dp, LiveNeon.copy(alpha = .5f), RoundedCornerShape(14.dp)), contentAlignment = Alignment.Center) {
             if (plan != null) VyroxStrokeCanvas(plan, completed, Modifier.fillMaxSize().padding(5.dp))
             else Text(if (processing) "Preparing stroke path…" else "Select an image on Home", color = LiveMuted, fontSize = VyroxDesign.TYPE_CONTROL.sp)
+            Canvas(Modifier.fillMaxSize().padding(7.dp)) {
+                val guide = LiveNeon.copy(alpha = .16f)
+                val arm = size.minDimension * .07f
+                val stroke = androidx.compose.ui.graphics.drawscope.Stroke(width = 1.5.dp.toPx())
+                listOf(0f to 0f, size.width to 0f, 0f to size.height, size.width to size.height).forEach { (x, y) ->
+                    val sx = if (x == 0f) 1f else -1f
+                    val sy = if (y == 0f) 1f else -1f
+                    drawLine(guide, androidx.compose.ui.geometry.Offset(x, y + sy * arm), androidx.compose.ui.geometry.Offset(x, y), strokeWidth = stroke.width)
+                    drawLine(guide, androidx.compose.ui.geometry.Offset(x + sx * arm, y), androidx.compose.ui.geometry.Offset(x, y), strokeWidth = stroke.width)
+                }
+                drawLine(guide.copy(alpha = .07f), androidx.compose.ui.geometry.Offset(size.width / 2f, 0f), androidx.compose.ui.geometry.Offset(size.width / 2f, size.height), 1.dp.toPx())
+                drawLine(guide.copy(alpha = .07f), androidx.compose.ui.geometry.Offset(0f, size.height / 2f), androidx.compose.ui.geometry.Offset(size.width, size.height / 2f), 1.dp.toPx())
+            }
             if (processing) LinearProgressIndicator(Modifier.align(Alignment.BottomCenter).fillMaxWidth(), color = LiveNeon)
         }
         if (total > 0) {
@@ -88,17 +102,14 @@ fun VyroxLiveCenter(
                 Text("DRAWING PACE", color = Color(0xFFFFB547), fontSize = 10.sp, fontWeight = FontWeight.Bold)
                 Text("%.1f / 15 batches".format(speed), color = Color(0xFFFFB547), fontSize = 11.sp, fontWeight = FontWeight.Bold)
             }
-            Slider(value = speed, onValueChange = { speed = kotlin.math.round(it * 2f) / 2f; prefs.edit().putFloat("default_speed", speed).apply(); VyroxDrawingSession.updateMasterSpeed(speed) }, valueRange = 1f..15f, steps = 27)
-            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) { Text("1 · PRECISE", color = LiveMuted, fontSize = VyroxDesign.TYPE_BODY.sp); Text("15 · FAST", color = LiveMuted, fontSize = 8.sp) }
+            Slider(value = speed, onValueChange = { speed = kotlin.math.round(it * 2f) / 2f; prefs.edit().putFloat("default_speed", speed).apply(); VyroxDrawingSession.updateMasterSpeed(speed) }, valueRange = 1f..15f, steps = 27,
+                colors = SliderDefaults.colors(thumbColor = LiveNeon, activeTrackColor = LiveNeon, inactiveTrackColor = Color(0xFF34445B), activeTickColor = Color(0xFF07111F), inactiveTickColor = LiveNeon.copy(alpha = .35f)))
+            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+                (1..15).forEach { tick -> Box(Modifier.size(if (tick % 2 == 1) 4.dp else 3.dp).background(if (speed >= tick) LiveNeon.copy(alpha = .85f) else LiveMuted.copy(alpha = .45f), RoundedCornerShape(50))) }
+            }
+            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) { Text("PRECISE", color = LiveMuted, fontSize = 8.sp, fontWeight = FontWeight.SemiBold); Text("0.5 STEP CONTROL", color = LiveNeon.copy(alpha = .8f), fontSize = 8.sp); Text("FAST", color = LiveMuted, fontSize = 8.sp, fontWeight = FontWeight.SemiBold) }
         }
-        FloatingLauncherControls(Modifier.fillMaxWidth())
-        Text("PRECISION FRAME", color = Color(0xFF287BFF), fontSize = 10.sp, fontWeight = FontWeight.Bold)
-        SmartDrawingFrameControl(Modifier.fillMaxWidth())
-        if (sessionMessage.isNotBlank()) Text(sessionMessage, color = LiveMuted, fontSize = 9.sp)
-        if (events.isNotEmpty()) {
-            Text("SESSION ACTIVITY", color = Color(0xFF287BFF), fontSize = 10.sp, fontWeight = FontWeight.Bold)
-            events.takeLast(4).asReversed().forEach { Text("•  $it", color = LiveMuted, fontSize = 9.sp, maxLines = 2) }
-        }
+        if (sessionMessage.isNotBlank()) Text(sessionMessage, color = LiveMuted, fontSize = 9.sp, maxLines = 1)
     }
 }
 
