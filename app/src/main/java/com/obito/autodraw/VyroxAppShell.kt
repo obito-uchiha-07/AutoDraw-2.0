@@ -114,6 +114,7 @@ private fun VyroxAppShellContent(theme: String, onThemeChange: (String) -> Unit)
     val scope = rememberCoroutineScope()
     val setupPrefs = remember(context) { context.getSharedPreferences("vyrox_permission_setup", android.content.Context.MODE_PRIVATE) }
     var restrictionsConfirmed by remember(setupPrefs) { mutableStateOf(setupPrefs.getBoolean("restricted_settings_confirmed", false)) }
+    var restrictionsVisible by remember(setupPrefs) { mutableStateOf(setupPrefs.getBoolean("accessibility_settings_opened", false)) }
     var overlayGranted by remember { mutableStateOf(Build.VERSION.SDK_INT < 23 || Settings.canDrawOverlays(context)) }
     var accessibilityGranted by remember {
         mutableStateOf(Settings.Secure.getString(context.contentResolver, Settings.Secure.ENABLED_ACCESSIBILITY_SERVICES)
@@ -146,9 +147,10 @@ private fun VyroxAppShellContent(theme: String, onThemeChange: (String) -> Unit)
     // First-run gate: only Accessibility and overlay are mandatory for the drawing workflow.
     // Notifications remain optional; Android's restricted-settings state is confirmed manually
     // because there is no public API to reliably read that toggle.
-    if (!restrictionsConfirmed || !accessibilityGranted || !overlayGranted) {
+    if (!accessibilityGranted || !overlayGranted) {
         VyroxFirstLaunchPermissionSetup(
             restrictionsConfirmed = restrictionsConfirmed,
+            restrictionsVisible = restrictionsVisible,
             accessibilityGranted = accessibilityGranted,
             notificationGranted = notificationGranted,
             overlayGranted = overlayGranted,
@@ -159,7 +161,11 @@ private fun VyroxAppShellContent(theme: String, onThemeChange: (String) -> Unit)
                 setupPrefs.edit().putBoolean("restricted_settings_confirmed", true).apply()
                 restrictionsConfirmed = true
             },
-            onOpenAccessibility = { context.startActivity(Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS)) },
+            onOpenAccessibility = {
+                setupPrefs.edit().putBoolean("accessibility_settings_opened", true).apply()
+                restrictionsVisible = true
+                context.startActivity(Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS))
+            },
             onRequestNotification = {
                 if (Build.VERSION.SDK_INT >= 33) notificationPermissionLauncher.launch(android.Manifest.permission.POST_NOTIFICATIONS)
                 else context.startActivity(Intent(Settings.ACTION_APP_NOTIFICATION_SETTINGS).putExtra(Settings.EXTRA_APP_PACKAGE, context.packageName))
@@ -335,6 +341,7 @@ private fun VyroxSettingsPage(theme: String, onThemeChange: (String) -> Unit) {
 @Composable
 private fun VyroxFirstLaunchPermissionSetup(
     restrictionsConfirmed: Boolean,
+    restrictionsVisible: Boolean,
     accessibilityGranted: Boolean,
     notificationGranted: Boolean,
     overlayGranted: Boolean,
@@ -352,34 +359,47 @@ private fun VyroxFirstLaunchPermissionSetup(
         Text("VYROX-DRAW", color = ShellText, fontSize = 25.sp, fontWeight = FontWeight.Black, letterSpacing = 2.sp)
         Text("INITIAL PERMISSION SETUP", color = ShellBlue, fontSize = 11.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.4.sp)
         Text("Enable the required access once. VYROX will remember the setup and verify permissions automatically.", color = ShellMuted, fontSize = 12.sp)
-        if (!restrictionsConfirmed) {
-            PermissionSetupCard("01  ·  RESTRICTED SETTINGS", "Open Android App Info and allow restricted settings if Android shows that option.", false, "OPEN APP INFO", onOpenRestrictedSettings)
-            OutlinedButton(onClick = onConfirmRestrictions, modifier = Modifier.fillMaxWidth()) {
-                Text("I'VE CHECKED RESTRICTED SETTINGS")
+
+        PermissionSetupCard(
+            "01  ·  ACCESSIBILITY",
+            "Required for VYROX drawing automation. Enable VYROX Drawing Automation in Android Accessibility settings.",
+            accessibilityGranted, if (accessibilityGranted) "ENABLED" else "ENABLE ACCESSIBILITY",
+            if (accessibilityGranted) ({}) else onOpenAccessibility
+        )
+
+        if (restrictionsVisible) {
+            if (!restrictionsConfirmed) {
+                PermissionSetupCard(
+                    "02  ·  RESTRICTED SETTINGS",
+                    "Open Android App Info and allow restricted settings if Android shows that option. Android does not expose a reliable status API, so this is a manual check.",
+                    false, "OPEN APP INFO", onOpenRestrictedSettings
+                )
+                OutlinedButton(onClick = onConfirmRestrictions, modifier = Modifier.fillMaxWidth()) {
+                    Text("I'VE CHECKED RESTRICTED SETTINGS")
+                }
+            } else {
+                PermissionSetupCard(
+                    "02  ·  RESTRICTED SETTINGS",
+                    "Manually checked by you. Android does not expose this setting for automatic verification.",
+                    true, "MANUALLY CHECKED", {}
+                )
             }
-        } else {
-            PermissionSetupCard("01  ·  RESTRICTED SETTINGS", "Setup confirmation saved.", true, "CONFIRMED", {})
-            PermissionSetupCard(
-                "02  ·  ACCESSIBILITY",
-                "Required for VYROX drawing automation. Enable VYROX Drawing Automation in Android Accessibility settings.",
-                accessibilityGranted, if (accessibilityGranted) "ENABLED" else "ENABLE ACCESSIBILITY",
-                if (accessibilityGranted) ({}) else onOpenAccessibility
-            )
-            PermissionSetupCard(
-                "03  ·  NOTIFICATIONS",
-                "Optional. Used for drawing status and foreground-service notifications. This does not block the app.",
-                notificationGranted, if (notificationGranted) "ALLOWED" else "ALLOW NOTIFICATIONS",
-                if (notificationGranted) ({}) else onRequestNotification
-            )
-            PermissionSetupCard(
-                "04  ·  FLOATING / OVERLAY",
-                "Required for the Floating Controller and Smart Drawing Frame to appear over other apps.",
-                overlayGranted, if (overlayGranted) "ENABLED" else "ENABLE FLOATING ACCESS",
-                if (overlayGranted) ({}) else onOpenOverlay
-            )
-            if (accessibilityGranted && overlayGranted) {
-                Text("Required permissions are ready. Opening VYROX…", color = Color(0xFF35E58B), fontSize = 12.sp, fontWeight = FontWeight.Bold)
-            }
+        }
+
+        PermissionSetupCard(
+            "03  ·  NOTIFICATIONS",
+            "Optional. Used for drawing status and foreground-service notifications. This does not block the app.",
+            notificationGranted, if (notificationGranted) "ALLOWED" else "ALLOW NOTIFICATIONS",
+            if (notificationGranted) ({}) else onRequestNotification
+        )
+        PermissionSetupCard(
+            "04  ·  FLOATING / OVERLAY",
+            "Required for the Floating Controller and Smart Drawing Frame to appear over other apps.",
+            overlayGranted, if (overlayGranted) "ENABLED" else "ENABLE FLOATING ACCESS",
+            if (overlayGranted) ({}) else onOpenOverlay
+        )
+        if (accessibilityGranted && overlayGranted) {
+            Text("Required permissions are ready. Opening VYROX…", color = Color(0xFF35E58B), fontSize = 12.sp, fontWeight = FontWeight.Bold)
         }
     }
 }
