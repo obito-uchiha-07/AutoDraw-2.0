@@ -31,6 +31,7 @@ class SmartDrawingFrameService : Service() {
     private var moveHandle: View? = null
     private var resizeHandle: View? = null
     private var closeHandle: View? = null
+    private val edgeHandles = mutableListOf<View>()
 
     override fun onCreate() {
         super.onCreate()
@@ -93,9 +94,7 @@ class SmartDrawingFrameService : Service() {
     private fun showFrame() {
         val existing = frame
         if (existing != null) {
-            // Restore the frame and both touchable grips together after drawing
-            // temporarily hides the overlay; otherwise the frame can reappear
-            // without its move/resize handles.
+            // Restore the frame, single resize cursor and draggable border strips together.
             setFrameVisible(true)
             existing.invalidate()
             getSharedPreferences(PREFS, MODE_PRIVATE).edit().putBoolean("enabled", true).apply()
@@ -126,10 +125,10 @@ class SmartDrawingFrameService : Service() {
             frame = null; params = null
             throw error
         }
-        // The large transparent frame must never consume drawing touches.
-        // Only two small grips are touchable: top-left moves, bottom-right resizes.
-        addFrameGrip(isMove = true)
+        // Keep the drawing area pass-through. Thin edge strips move the frame;
+        // one compact corner cursor resizes it.
         addFrameGrip(isMove = false)
+        addFrameEdgeHandles()
         addCloseGrip()
         showFrameNotification()
     }
@@ -137,8 +136,9 @@ class SmartDrawingFrameService : Service() {
     private fun setFrameVisible(visible: Boolean) {
         val visibility = if (visible) View.VISIBLE else View.GONE
         frame?.visibility = visibility
-        moveHandle?.visibility = visibility
+        moveHandle?.visibility = View.GONE
         resizeHandle?.visibility = visibility
+        edgeHandles.forEach { it.visibility = visibility }
         closeHandle?.visibility = visibility
     }
 
@@ -146,11 +146,15 @@ class SmartDrawingFrameService : Service() {
         val density = resources.displayMetrics.density
         val size = (40f * density).toInt()
         val grip = android.widget.TextView(this).apply {
-            text = if (isMove) "✥" else "↘"
-            textSize = 16f
+            text = "◈"
+            textSize = 13f
             gravity = Gravity.CENTER
-            setTextColor(0xFF35F4FF.toInt())
-            setBackgroundColor(0xEE071A2B.toInt())
+            setTextColor(0xFFE1E6EB.toInt())
+            background = android.graphics.drawable.GradientDrawable().apply {
+                colors = intArrayOf(0xEE424B55.toInt(), 0xEE11161C.toInt())
+                cornerRadius = dp(7).toFloat()
+                setStroke(dp(2), 0xFFD0D7DE.toInt())
+            }
             contentDescription = if (isMove) "Move Smart Drawing Frame" else "Resize Smart Drawing Frame"
         }
         val type = if (android.os.Build.VERSION.SDK_INT >= 26) WindowManager.LayoutParams.TYPE_APPLICATION_OVERLAY else WindowManager.LayoutParams.TYPE_PHONE
@@ -219,6 +223,77 @@ class SmartDrawingFrameService : Service() {
                 }
                 else -> true
             }
+        }
+    }
+
+    private fun addFrameEdgeHandles() {
+        val type = if (android.os.Build.VERSION.SDK_INT >= 26) WindowManager.LayoutParams.TYPE_APPLICATION_OVERLAY else WindowManager.LayoutParams.TYPE_PHONE
+        val thickness = (14f * resources.displayMetrics.density).toInt().coerceAtLeast(8)
+        repeat(4) { edge ->
+            val view = View(this).apply {
+                setBackgroundColor(0x1AADB7C2)
+                contentDescription = "Drag Smart Drawing Frame border to move"
+            }
+            val p = params ?: return
+            val horizontal = edge < 2
+            val lp = WindowManager.LayoutParams(
+                if (horizontal) p.width else thickness,
+                if (horizontal) thickness else p.height,
+                type,
+                WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE or WindowManager.LayoutParams.FLAG_LAYOUT_IN_SCREEN,
+                PixelFormat.TRANSLUCENT
+            ).apply {
+                gravity = Gravity.TOP or Gravity.START
+                x = if (edge == 3) p.x + p.width - thickness else p.x
+                y = if (edge == 2) p.y + p.height - thickness else p.y
+            }
+            var downX = 0f
+            var downY = 0f
+            var startX = 0
+            var startY = 0
+            view.setOnTouchListener { _, event ->
+                val frameLp = params ?: return@setOnTouchListener false
+                when (event.actionMasked) {
+                    MotionEvent.ACTION_DOWN -> {
+                        downX = event.rawX
+                        downY = event.rawY
+                        startX = frameLp.x
+                        startY = frameLp.y
+                        true
+                    }
+                    MotionEvent.ACTION_MOVE -> {
+                        val metrics = DisplayMetrics().also { manager.defaultDisplay.getRealMetrics(it) }
+                        frameLp.x = (startX + (event.rawX - downX).toInt()).coerceIn(0, max(0, metrics.widthPixels - frameLp.width))
+                        frameLp.y = (startY + (event.rawY - downY).toInt()).coerceIn(0, max(0, metrics.heightPixels - frameLp.height))
+                        frame?.let { runCatching { manager.updateViewLayout(it, frameLp) } }
+                        syncGripPositions()
+                        true
+                    }
+                    MotionEvent.ACTION_UP, MotionEvent.ACTION_CANCEL -> {
+                        getSharedPreferences(PREFS, MODE_PRIVATE).edit()
+                            .putInt("x", frameLp.x).putInt("y", frameLp.y).apply()
+                        true
+                    }
+                    else -> true
+                }
+            }
+            edgeHandles.add(view)
+            manager.addView(view, lp)
+        }
+        syncEdgePositions()
+    }
+
+    private fun syncEdgePositions() {
+        val p = params ?: return
+        val thickness = (14f * resources.displayMetrics.density).toInt().coerceAtLeast(8)
+        edgeHandles.forEachIndexed { edge, view ->
+            val lp = view.layoutParams as? WindowManager.LayoutParams ?: return@forEachIndexed
+            val horizontal = edge < 2
+            lp.width = if (horizontal) p.width else thickness
+            lp.height = if (horizontal) thickness else p.height
+            lp.x = if (edge == 3) p.x + p.width - thickness else p.x
+            lp.y = if (edge == 2) p.y + p.height - thickness else p.y
+            runCatching { manager.updateViewLayout(view, lp) }
         }
     }
 
@@ -298,6 +373,8 @@ class SmartDrawingFrameService : Service() {
     private fun removeFrame() {
         closeHandle?.let { runCatching { manager.removeView(it) } }
         closeHandle = null
+        edgeHandles.forEach { runCatching { manager.removeView(it) } }
+        edgeHandles.clear()
         moveHandle?.let { runCatching { manager.removeView(it) } }
         resizeHandle?.let { runCatching { manager.removeView(it) } }
         moveHandle = null
@@ -468,12 +545,6 @@ class SmartDrawingFrameService : Service() {
     private fun syncGripPositions() {
         val frameParams = params ?: return
         val size = (40f * resources.displayMetrics.density).toInt()
-        val moveParams = moveHandle?.layoutParams as? WindowManager.LayoutParams
-        moveParams?.let {
-            it.x = frameParams.x
-            it.y = frameParams.y
-            moveHandle?.let { view -> runCatching { manager.updateViewLayout(view, it) } }
-        }
         val closeParams = closeHandle?.layoutParams as? WindowManager.LayoutParams
         closeParams?.let {
             it.x = frameParams.x + frameParams.width - size
