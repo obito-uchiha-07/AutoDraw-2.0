@@ -34,6 +34,7 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.draw.drawBehind
@@ -339,7 +340,7 @@ private fun VyroxAppShellContent(theme: String, onThemeChange: (String) -> Unit)
                     verticalAlignment = Alignment.CenterVertically,
                     horizontalArrangement = Arrangement.spacedBy(14.dp)
                 ) {
-                    Text("⏻", color = Color(0xFF858F9A), fontSize = 20.sp, fontWeight = FontWeight.Bold)
+                    Text("🚪", color = Color(0xFF858F9A), fontSize = 20.sp, fontWeight = FontWeight.Bold)
                     Text("EXIT APP", color = Color(0xFFBFC7D0), fontSize = 14.sp, fontWeight = FontWeight.Bold)
                 }
             }
