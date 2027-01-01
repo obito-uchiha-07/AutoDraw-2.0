@@ -232,7 +232,7 @@ class SmartDrawingFrameService : Service() {
         val thickness = (14f * resources.displayMetrics.density).toInt().coerceAtLeast(8)
         repeat(4) { edge ->
             val view = View(this).apply {
-                setBackgroundColor(0x2600CFFF)
+                setBackgroundColor(0x26BFC7D0)
                 contentDescription = "Drag Smart Drawing Frame border to move"
             }
             val p = params ?: return
@@ -393,12 +393,12 @@ class SmartDrawingFrameService : Service() {
         init { setLayerType(View.LAYER_TYPE_SOFTWARE, null) }
         private val density = resources.displayMetrics.density
         private val outerPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-            color = getSharedPreferences(PREFS, MODE_PRIVATE).getInt("frame_color", 0xFFB8C1CA.toInt())
+            color = 0xFFBFC7D0.toInt()
             style = Paint.Style.STROKE
             strokeWidth = 4.5f * density
         }
         private val accentPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-            color = getSharedPreferences(PREFS, MODE_PRIVATE).getInt("accent_color", 0xFF77838F.toInt())
+            color = 0xFF858F9A.toInt()
             style = Paint.Style.STROKE
             strokeWidth = 3.2f * density
         }
@@ -488,7 +488,7 @@ class SmartDrawingFrameService : Service() {
                 color = bright
                 style = Paint.Style.STROKE
                 strokeWidth = 1.65f * density
-                setShadowLayer(6f * density, 0f, 0f, 0xCC00CFFF.toInt())
+                setShadowLayer(6f * density, 0f, 0f, 0xCCBFC7D0.toInt())
             }
             val fine = Paint(Paint.ANTI_ALIAS_FLAG).apply {
                 color = muted
@@ -502,7 +502,7 @@ class SmartDrawingFrameService : Service() {
                 letterSpacing = .08f
             }
             val small = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-                color = 0xAA7EDFFF.toInt()
+                color = 0xAA929DA8.toInt()
                 textSize = 6.5f * density
                 typeface = Typeface.create(Typeface.MONOSPACE, Typeface.NORMAL)
             }
@@ -544,7 +544,7 @@ class SmartDrawingFrameService : Service() {
                 strokeWidth = 4f * density
                 shader = android.graphics.LinearGradient(
                     sweepX - 24f * density, inset, sweepX + 24f * density, inset,
-                    intArrayOf(0x0000CFFF, bright, 0x0000CFFF),
+                    intArrayOf(0x00BFC7D0, bright, 0x0000CFFF),
                     null, android.graphics.Shader.TileMode.CLAMP
                 )
                 setShadowLayer(7f * density, 0f, 0f, cyan)
