@@ -343,6 +343,30 @@ class VyroxFloatingService : Service() {
             setMargins(0, 0, dp(4), 0)
         })
 
+        // Keep STOP available in the floating controller. Confirmation prevents
+        // accidental termination while preserving the last confirmed checkpoint.
+        val stop = controlButton("STOP").apply {
+            textSize = 8f
+            setOnClickListener {
+                android.app.AlertDialog.Builder(this@VyroxFloatingService)
+                    .setTitle("Stop drawing?")
+                    .setMessage("Stop the current drawing session? The last confirmed progress will be kept.")
+                    .setNegativeButton("CANCEL", null)
+                    .setPositiveButton("STOP NOW") { _, _ ->
+                        VyroxDrawingSession.stop()
+                        syncControllerTouchThrough(false)
+                        toggle.text = "START"
+                        stats.text = progressText()
+                        statusLine.text = VyroxDrawingSession.status
+                        Toast.makeText(this@VyroxFloatingService, "DRAWING STOPPED", Toast.LENGTH_SHORT).show()
+                    }
+                    .show()
+            }
+        }
+        controls.addView(stop, LinearLayout.LayoutParams(0, dp(30), 0.8f).apply {
+            setMargins(0, 0, dp(4), 0)
+        })
+
         val showPalette = controlButton("SHOW COLORS").apply {
             textSize = 8f
             visibility = if (paletteMode) View.VISIBLE else View.GONE
