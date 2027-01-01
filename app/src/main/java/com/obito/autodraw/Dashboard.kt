@@ -701,7 +701,12 @@ fun VyroxDashboard(page: String = "DRAWING", modifier: Modifier = Modifier) {
         }
     }
 
-     // Studio playback is an isolated visual preview. It never calls the drawing service.
+     LaunchedEffect(strokePlan) {
+        studioPlaying = false
+        studioProgress = 0
+    }
+
+    // Studio playback is an isolated visual preview. It never calls the drawing service.
     LaunchedEffect(studioPlaying, strokePlan, studioPreviewVisible) {
         if (!studioPlaying || !studioPreviewVisible) return@LaunchedEffect
         val total = strokePlan?.strokes?.size ?: 0
@@ -1035,7 +1040,11 @@ fun VyroxDashboard(page: String = "DRAWING", modifier: Modifier = Modifier) {
                                                         slots.forEach { slot ->
                                                             val swatch = Color(ColorPalette.swatchAt(slot) ?: android.graphics.Color.BLACK)
                                                             val isSelected = selectedPalettePreviewIndex == slot
-                                                            val markerColor = if (swatch.luminance() > .55f) Color.Black else Color.White
+                                                            val rawSwatch = ColorPalette.swatchAt(slot) ?: android.graphics.Color.BLACK
+                                                            val brightness = (android.graphics.Color.red(rawSwatch) * 299 +
+                                                                android.graphics.Color.green(rawSwatch) * 587 +
+                                                                android.graphics.Color.blue(rawSwatch) * 114) / 1000
+                                                            val markerColor = if (brightness > 140) Color.Black else Color.White
                                                             Box(
                                                                 Modifier.weight(1f).aspectRatio(1f)
                                                                     .clip(RoundedCornerShape(3.dp))
