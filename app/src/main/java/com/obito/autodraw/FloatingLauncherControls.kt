@@ -81,33 +81,38 @@ fun FloatingLauncherControls(modifier: Modifier = Modifier, compact: Boolean = f
     val neon = Color(0xFFBFC7D0)
     val interaction = remember { MutableInteractionSource() }
     val pressed by interaction.collectIsPressedAsState()
+    val motionScale = vyroxMotionDuration(context, 1000)
+    val motionEnabled = motionScale > 0
     val pressScale by animateFloatAsState(
         targetValue = if (pressed) 0.965f else 1f,
-        animationSpec = spring(dampingRatio = 0.72f, stiffness = 520f),
+        animationSpec = if (motionEnabled) spring(dampingRatio = 0.72f, stiffness = 520f)
+            else tween(0),
         label = "floating-switch-press"
     )
     val pulseTransition = rememberInfiniteTransition(label = "controllerGlow")
     val glowPulse by pulseTransition.animateFloat(
         initialValue = 7f, targetValue = 14f,
-        animationSpec = infiniteRepeatable(tween(1100), RepeatMode.Reverse),
+        animationSpec = infiniteRepeatable(tween(vyroxMotionDuration(context, 1100).coerceAtLeast(1)), RepeatMode.Reverse),
         label = "controllerGlowPulse"
     )
     val shineOffset by pulseTransition.animateFloat(
         initialValue = -72f, targetValue = 72f,
-        animationSpec = infiniteRepeatable(tween(1650), RepeatMode.Restart),
+        animationSpec = infiniteRepeatable(tween(vyroxMotionDuration(context, 1650).coerceAtLeast(1)), RepeatMode.Restart),
         label = "floatingMetallicShine"
     )
     val trackOn by animateColorAsState(
         targetValue = if (enabled) Color(0xFF303943) else Color(0xFF20262D),
+        animationSpec = tween(vyroxMotionDuration(context, 170)),
         label = "floatingTrack"
     )
     val borderOn by animateColorAsState(
         targetValue = if (enabled) neon else Color(0xFF7F8994),
+        animationSpec = tween(vyroxMotionDuration(context, 170)),
         label = "floatingBorder"
     )
     val knobOffset by animateDpAsState(
         targetValue = if (enabled) (if (compact) 21.dp else 31.dp) else 0.dp,
-        animationSpec = spring(dampingRatio = 0.78f, stiffness = 420f),
+        animationSpec = if (motionEnabled) spring(dampingRatio = 0.78f, stiffness = 420f) else tween(0),
         label = "floatingKnob"
     )
 
