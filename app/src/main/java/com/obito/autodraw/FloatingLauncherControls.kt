@@ -77,7 +77,7 @@ fun FloatingLauncherControls(modifier: Modifier = Modifier, compact: Boolean = f
         }
     }
 
-    val neon = Color(0xFF00CFFF)
+    val neon = Color(0xFFBFC7D0)
     val interaction = remember { MutableInteractionSource() }
     val pressed by interaction.collectIsPressedAsState()
     val motionScale = vyroxMotionDuration(context, 1000)
@@ -111,12 +111,12 @@ fun FloatingLauncherControls(modifier: Modifier = Modifier, compact: Boolean = f
     val glowPulse = if (motionEnabled) animatedGlow else 7f
     val shineOffset = if (motionEnabled) animatedShine else 0f
     val trackOn by animateColorAsState(
-        targetValue = if (enabled) Color(0xFF123044) else Color(0xFF101A2B),
+        targetValue = if (enabled) Color(0xFF303943) else Color(0xFF20262D),
         animationSpec = tween(vyroxMotionDuration(context, 170)),
         label = "floatingTrack"
     )
     val borderOn by animateColorAsState(
-        targetValue = if (enabled) neon else Color(0xFF287BFF),
+        targetValue = if (enabled) neon else Color(0xFF858F9A),
         animationSpec = tween(vyroxMotionDuration(context, 170)),
         label = "floatingBorder"
     )
@@ -159,7 +159,7 @@ fun FloatingLauncherControls(modifier: Modifier = Modifier, compact: Boolean = f
     ) {
         Text(
             text = if (compact) (if (enabled) "FLOATING ON" else "FLOATING OFF") else if (enabled) "DRAW OVERLAY ON" else "ENABLE DRAW OVERLAY",
-            color = if (enabled) neon else Color(0xFF9AA9BA),
+            color = if (enabled) neon else Color(0xFF929DA8),
             fontSize = if (compact) 8.sp else 8.sp,
             fontWeight = FontWeight.ExtraBold,
             letterSpacing = 1.1.sp,
@@ -199,7 +199,7 @@ fun FloatingLauncherControls(modifier: Modifier = Modifier, compact: Boolean = f
                         ambientColor = neon,
                         spotColor = neon
                     )
-                    .background(if (enabled) Color.White else Color(0xFF7EDFFF), CircleShape),
+                    .background(if (enabled) Color.White else Color(0xFFBFC7D0), CircleShape),
                 contentAlignment = Alignment.Center
             ) {
                 Box(
