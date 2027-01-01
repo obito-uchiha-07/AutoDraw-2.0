@@ -301,6 +301,9 @@ fun VyroxDashboard(page: String = "DRAWING", modifier: Modifier = Modifier) {
     var currentColorIndex by remember { mutableIntStateOf(-1) }
     var showPaletteColors by remember { mutableStateOf(false) }
     var selectedPalettePreviewIndex by remember { mutableIntStateOf(0) }
+    var studioPreviewVisible by remember { mutableStateOf(false) }
+    var studioPlaying by remember { mutableStateOf(false) }
+    var studioProgress by remember { mutableIntStateOf(0) }
     var completedColors by remember { mutableIntStateOf(0) }
     var paused by remember { mutableStateOf(false) }
 
@@ -698,7 +701,18 @@ fun VyroxDashboard(page: String = "DRAWING", modifier: Modifier = Modifier) {
         }
     }
 
-     // Mirror the real Accessibility service checkpoint. Never simulate drawing
+     // Studio playback is an isolated visual preview. It never calls the drawing service.
+    LaunchedEffect(studioPlaying, strokePlan, studioPreviewVisible) {
+        if (!studioPlaying || !studioPreviewVisible) return@LaunchedEffect
+        val total = strokePlan?.strokes?.size ?: 0
+        while (studioProgress < total) {
+            delay(24)
+            studioProgress = (studioProgress + maxOf(1, total / 900)).coerceAtMost(total)
+        }
+        studioPlaying = false
+    }
+
+    // Mirror the real Accessibility service checkpoint. Never simulate drawing
     // progress locally: the UI must only advance after Android confirms a gesture.
     LaunchedEffect(strokePlan) {
         while (true) {
@@ -1071,6 +1085,71 @@ fun VyroxDashboard(page: String = "DRAWING", modifier: Modifier = Modifier) {
                                                 }
                                             }
                                             repeat(2 - styleRow.size) { Spacer(Modifier.weight(1f)) }
+                                        }
+                                    }
+                                }
+                            }
+                            if (page == "DRAWING" && mode.isNotBlank() && strokePlan != null) {
+                                PanelCard("LIVE DRAWING STUDIO", "VISUAL PREVIEW · DOES NOT EXECUTE DRAWING") {
+                                    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(7.dp)) {
+                                        SmallButton(if (studioPreviewVisible) "CLOSE STUDIO" else "OPEN STUDIO",
+                                            enabled = !processing, modifier = Modifier.weight(1f)) {
+                                            studioPreviewVisible = !studioPreviewVisible
+                                            studioPlaying = false
+                                            studioProgress = 0
+                                        }
+                                        SmallButton("NORMAL PREVIEW", enabled = studioPreviewVisible,
+                                            modifier = Modifier.weight(1f)) {
+                                            studioPlaying = false
+                                            studioPreviewVisible = false
+                                            studioProgress = 0
+                                        }
+                                    }
+                                    if (studioPreviewVisible) {
+                                        val studioPlan = strokePlan
+                                        val total = studioPlan?.strokes?.size ?: 0
+                                        val currentStroke = studioPlan?.strokes?.getOrNull(
+                                            (studioProgress - 1).coerceAtLeast(0)
+                                        )
+                                        val currentColor = currentStroke?.color ?: android.graphics.Color.WHITE
+                                        val nextColor = studioPlan?.strokes?.drop(studioProgress.coerceAtMost(total))
+                                            ?.firstOrNull { it.color != currentColor }?.color ?: currentColor
+                                        VyroxStrokeCanvas(
+                                            plan = studioPlan,
+                                            completed = studioProgress,
+                                            modifier = Modifier.fillMaxWidth().height(190.dp)
+                                                .border(1.dp, Cyan.copy(alpha = .5f), RoundedCornerShape(7.dp))
+                                        )
+                                        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp),
+                                            verticalAlignment = Alignment.CenterVertically) {
+                                            Box(Modifier.size(22.dp).background(Color(currentColor), RoundedCornerShape(3.dp))
+                                                .border(1.dp, MaterialTheme.colorScheme.outline, RoundedCornerShape(3.dp)))
+                                            Text("CURRENT", color = Muted, fontSize = 8.sp, fontWeight = FontWeight.Bold)
+                                            Box(Modifier.size(22.dp).background(Color(nextColor), RoundedCornerShape(3.dp))
+                                                .border(1.dp, MaterialTheme.colorScheme.outline, RoundedCornerShape(3.dp)))
+                                            Text("NEXT", color = Muted, fontSize = 8.sp, fontWeight = FontWeight.Bold)
+                                            Spacer(Modifier.weight(1f))
+                                            Text("$studioProgress / $total", color = Cyan, fontSize = 9.sp,
+                                                fontWeight = FontWeight.Bold)
+                                        }
+                                        LinearProgressIndicator(
+                                            progress = { if (total == 0) 0f else studioProgress.toFloat() / total },
+                                            modifier = Modifier.fillMaxWidth().height(4.dp)
+                                        )
+                                        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(7.dp)) {
+                                            SmallButton(if (studioPlaying) "PLAYING" else "START",
+                                                enabled = !studioPlaying && total > 0,
+                                                modifier = Modifier.weight(1f)) {
+                                                if (studioProgress >= total) studioProgress = 0
+                                                studioPlaying = true
+                                            }
+                                            SmallButton("PAUSE", enabled = studioPlaying,
+                                                modifier = Modifier.weight(1f)) { studioPlaying = false }
+                                            SmallButton("RESTART", enabled = total > 0,
+                                                modifier = Modifier.weight(1f)) {
+                                                studioPlaying = false
+                                                studioProgress = 0
+                                            }
                                         }
                                     }
                                 }
