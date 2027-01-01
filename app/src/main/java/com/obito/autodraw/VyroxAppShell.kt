@@ -137,12 +137,35 @@ fun VyroxAppShell() {
                 runCatching { VyroxTelemetry.track(context, "heartbeat") }
             }
         }
+        var serverOff by remember { mutableStateOf(false) }
+        LaunchedEffect(Unit) {
+            while (true) {
+                VyroxTelemetry.checkMaintenance(context)?.let { serverOff = it }
+                kotlinx.coroutines.delay(30_000)
+            }
+        }
         Box(Modifier.fillMaxSize()) {
             VyroxAppShellContent(theme, onThemeChange = { selected ->
                 theme = selected
                 uiPrefs.edit().putString("theme", selected).apply()
             })
             VyroxAnimatedNoticeHost()
+            if (serverOff) {
+                Surface(
+                    color = Color(0xFF252A30),
+                    shape = RoundedCornerShape(12.dp),
+                    modifier = Modifier.align(Alignment.TopCenter).fillMaxWidth(.94f).padding(top = 8.dp)
+                ) {
+                    Text(
+                        "VYROX SERVER OFF",
+                        color = Color(0xFFE2E6EA),
+                        fontSize = 12.sp,
+                        fontWeight = FontWeight.Bold,
+                        letterSpacing = 1.2.sp,
+                        modifier = Modifier.padding(horizontal = 14.dp, vertical = 11.dp)
+                    )
+                }
+            }
             if (showCinematicIntro) {
                 Box(Modifier.fillMaxSize()) { VyroxCinematicIntro() }
             }

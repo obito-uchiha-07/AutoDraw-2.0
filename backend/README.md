@@ -17,6 +17,7 @@ Never commit owner keys, token secrets, signing keys or passwords.
 
 ## Routes
 - GET /health
+- GET /v1/status (public maintenance-state check used by the VYROX app)
 - POST /v1/owner/session {owner_key}
 - POST /v1/install/register {installation_id,app_version,android_version,device_model,telemetry_consent:true}
 - POST /v1/events (Bearer user token; allowlisted event_type)

@@ -38,6 +38,21 @@ object VyroxTelemetry {
         }
     }
 
+    suspend fun checkMaintenance(context: Context): Boolean? = withContext(Dispatchers.IO) {
+        val base = apiUrl(context)
+        if (!base.startsWith("https://")) return@withContext null
+        val connection = runCatching { (URL(base.trimEnd('/') + "/v1/status").openConnection() as HttpURLConnection).apply {
+            requestMethod = "GET"
+            connectTimeout = 5000
+            readTimeout = 6000
+        } }.getOrNull() ?: return@withContext null
+        try {
+            val code = connection.responseCode
+            if (code !in 200..299) null
+            else connection.inputStream.bufferedReader().use { JSONObject(it.readText()).optBoolean("maintenance") }
+        } catch (_: Exception) { null } finally { connection.disconnect() }
+    }
+
     suspend fun track(context: Context, eventType: String, detail: String = "") = withContext(Dispatchers.IO) {
         if (!consent(context)) return@withContext
         trackInternal(context, eventType, detail)
