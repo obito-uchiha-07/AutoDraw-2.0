@@ -11,6 +11,7 @@ import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.animateContentSize
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
+import androidx.compose.animation.scaleIn
 import androidx.compose.animation.scaleOut
 import androidx.compose.animation.slideInHorizontally
 import androidx.compose.animation.slideOutHorizontally
@@ -437,8 +438,12 @@ private fun VyroxAppShellContent(theme: String, onThemeChange: (String) -> Unit)
                     AnimatedContent(
                         targetState = page,
                         transitionSpec = {
-                            (slideInHorizontally(animationSpec = tween(vyroxMotionDuration(context, 220))) { it / 12 } + fadeIn(animationSpec = tween(vyroxMotionDuration(context, 220)))) togetherWith
-                                (slideOutHorizontally(animationSpec = tween(vyroxMotionDuration(context, 180))) { -it / 18 } + fadeOut(animationSpec = tween(vyroxMotionDuration(context, 180))))
+                            (slideInHorizontally(animationSpec = tween(vyroxMotionDuration(context, 220))) { it / 12 } +
+                                fadeIn(animationSpec = tween(vyroxMotionDuration(context, 220))) +
+                                scaleIn(initialScale = .985f, animationSpec = tween(vyroxMotionDuration(context, 220)))) togetherWith
+                                (slideOutHorizontally(animationSpec = tween(vyroxMotionDuration(context, 180))) { -it / 18 } +
+                                    fadeOut(animationSpec = tween(vyroxMotionDuration(context, 180))) +
+                                    androidx.compose.animation.scaleOut(targetScale = .985f, animationSpec = tween(vyroxMotionDuration(context, 180))))
                         },
                         label = "vyrox-page-slide-fade"
                     ) { targetPage ->
