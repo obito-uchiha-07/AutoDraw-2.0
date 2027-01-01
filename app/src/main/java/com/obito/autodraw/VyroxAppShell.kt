@@ -467,6 +467,29 @@ private fun VyroxSettingsPage(theme: String, onThemeChange: (String) -> Unit) {
     var keepScreenOn by remember(uiPrefs) {
         mutableStateOf(uiPrefs.getBoolean("keep_screen_on", false))
     }
+    val permissionPrefs = remember(context) {
+        context.getSharedPreferences("vyrox_permission_setup", android.content.Context.MODE_PRIVATE)
+    }
+    var accessibilityEnabled by remember {
+        mutableStateOf(Settings.Secure.getString(context.contentResolver, Settings.Secure.ENABLED_ACCESSIBILITY_SERVICES)
+            ?.split(':')?.any { it.contains(context.packageName, true) } == true)
+    }
+    var restrictionsVisible by remember(permissionPrefs) {
+        mutableStateOf(permissionPrefs.getBoolean("accessibility_settings_opened", false))
+    }
+    val settingsLifecycle = (context as? androidx.activity.ComponentActivity)?.lifecycle
+    fun refreshAccessibilityStatus() {
+        accessibilityEnabled = Settings.Secure.getString(context.contentResolver, Settings.Secure.ENABLED_ACCESSIBILITY_SERVICES)
+            ?.split(':')?.any { it.contains(context.packageName, true) } == true
+    }
+    LaunchedEffect(Unit) { refreshAccessibilityStatus() }
+    DisposableEffect(settingsLifecycle) {
+        val observer = androidx.lifecycle.LifecycleEventObserver { _, event ->
+            if (event == androidx.lifecycle.Lifecycle.Event.ON_RESUME) refreshAccessibilityStatus()
+        }
+        settingsLifecycle?.addObserver(observer)
+        onDispose { settingsLifecycle?.removeObserver(observer) }
+    }
     SideEffect {
         (context as? android.app.Activity)?.window?.let { window ->
             if (keepScreenOn) window.addFlags(android.view.WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
@@ -475,6 +498,38 @@ private fun VyroxSettingsPage(theme: String, onThemeChange: (String) -> Unit) {
     }
     Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(16.dp),
         verticalArrangement = Arrangement.spacedBy(12.dp)) {
+        ShellCard("Accessibility", "Drawing automation access", "◎") {
+            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically) {
+                Column(Modifier.weight(1f)) {
+                    Text("Accessibility service", color = ShellText, fontSize = 12.sp, fontWeight = FontWeight.Bold)
+                    Text(if (accessibilityEnabled) "ENABLED" else "OFF · ENABLE WHEN NEEDED",
+                        color = if (accessibilityEnabled) Color(0xFF00CFFF) else ShellMuted, fontSize = 10.sp)
+                }
+                Switch(checked = accessibilityEnabled, onCheckedChange = {
+                    permissionPrefs.edit().putBoolean("accessibility_settings_opened", true).apply()
+                    restrictionsVisible = true
+                    context.startActivity(Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS))
+                })
+            }
+            Text("Android controls this service. The switch opens system settings; VYROX cannot enable Accessibility automatically.",
+                color = ShellMuted, fontSize = 10.sp)
+            OutlinedButton(onClick = {
+                permissionPrefs.edit().putBoolean("accessibility_settings_opened", true).apply()
+                restrictionsVisible = true
+                context.startActivity(Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS))
+            }, modifier = Modifier.fillMaxWidth()) { Text("OPEN ACCESSIBILITY SETTINGS") }
+        }
+        if (restrictionsVisible) {
+            ShellCard("Restrictions", "Shown after opening Accessibility settings", "◇") {
+                Text("If Android blocks the service, open App Info and check whether Android offers an Allow restricted settings option.",
+                    color = ShellMuted, fontSize = 10.sp)
+                OutlinedButton(onClick = {
+                    context.startActivity(Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS,
+                        Uri.parse("package:${context.packageName}")))
+                }, modifier = Modifier.fillMaxWidth()) { Text("OPEN APP INFO") }
+            }
+        }
         ShellCard("Appearance", "Interface appearance", "◐") {
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 listOf("Dark", "Light", "System").forEach { option ->
@@ -486,14 +541,14 @@ private fun VyroxSettingsPage(theme: String, onThemeChange: (String) -> Unit) {
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween,
                 verticalAlignment = Alignment.CenterVertically) {
                 Text("PRECISE", color = ShellMuted, fontSize = 9.sp, fontWeight = FontWeight.Bold)
-                Text("%.1f / 15".format(drawingSpeed), color = ShellText, fontSize = 18.sp, fontWeight = FontWeight.Black)
+                Text("${drawingSpeed.toInt()} / 15", color = ShellText, fontSize = 18.sp, fontWeight = FontWeight.Black)
                 Text("FAST", color = ShellMuted, fontSize = 9.sp, fontWeight = FontWeight.Bold)
             }
             Slider(value = drawingSpeed, onValueChange = {
-                drawingSpeed = kotlin.math.round(it * 2f) / 2f
+                drawingSpeed = kotlin.math.round(it).coerceIn(1f, 15f)
                 drawingPrefs.edit().putFloat("default_speed", drawingSpeed).apply()
                 VyroxDrawingSession.updateMasterSpeed(drawingSpeed)
-            }, valueRange = 1f..15f, steps = 27)
+            }, valueRange = 1f..15f, steps = 13)
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                 listOf("SLOW" to 4f, "BALANCED" to 8f, "FAST" to 12f).forEach { (label, value) ->
                     OutlinedButton(onClick = {
