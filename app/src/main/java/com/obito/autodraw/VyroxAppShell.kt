@@ -147,14 +147,28 @@ fun VyroxAppShell() {
 @Composable
 private fun VyroxCinematicIntro() {
     val context = LocalContext.current
-    val introMotion = vyroxMotionDuration(context, 1050)
-    val sweep = if (introMotion > 0) {
+    val motion = vyroxMotionDuration(context, 720)
+    val entrance by androidx.compose.animation.core.animateFloatAsState(
+        targetValue = 1f,
+        animationSpec = tween(motion, easing = androidx.compose.animation.core.FastOutSlowInEasing),
+        label = "vyroxLogoEntrance"
+    )
+    val subtitle by androidx.compose.animation.core.animateFloatAsState(
+        targetValue = 1f,
+        animationSpec = tween(vyroxMotionDuration(context, 560), delayMillis = if (motion == 0) 0 else 180),
+        label = "vyroxSubtitleReveal"
+    )
+    val lineReveal by androidx.compose.animation.core.animateFloatAsState(
+        targetValue = 1f,
+        animationSpec = tween(vyroxMotionDuration(context, 520), delayMillis = if (motion == 0) 0 else 260),
+        label = "vyroxIntroLine"
+    )
+    val sweep = if (motion > 0) {
         val transition = rememberInfiniteTransition(label = "vyroxLogoSweep")
         transition.animateFloat(
-            initialValue = -180f,
-            targetValue = 360f,
+            initialValue = -190f, targetValue = 390f,
             animationSpec = androidx.compose.animation.core.infiniteRepeatable(
-                animation = tween(introMotion, easing = androidx.compose.animation.core.LinearEasing),
+                animation = tween(vyroxMotionDuration(context, 1250), easing = androidx.compose.animation.core.LinearEasing),
                 repeatMode = RepeatMode.Restart
             ),
             label = "silverLogoSweep"
@@ -162,13 +176,26 @@ private fun VyroxCinematicIntro() {
     } else 0f
     Box(Modifier.fillMaxSize().background(Color(0xFF090C10)), contentAlignment = Alignment.Center) {
         Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(8.dp)) {
-            Box(Modifier.width(210.dp).height(62.dp), contentAlignment = Alignment.Center) {
-                Text("VYROX", color = Color(0xFFE0E5EA), fontSize = 34.sp, fontWeight = FontWeight.Black, letterSpacing = 6.sp)
+            Box(Modifier.width(220.dp).height(70.dp), contentAlignment = Alignment.Center) {
+                Text(
+                    "VYROX", color = Color(0xFFE0E5EA), fontSize = 36.sp,
+                    fontWeight = FontWeight.Black, letterSpacing = 6.sp,
+                    modifier = Modifier.graphicsLayer {
+                        alpha = entrance
+                        scaleX = .78f + .22f * entrance
+                        scaleY = .78f + .22f * entrance
+                        translationY = (1f - entrance) * 18f
+                    }
+                )
                 Box(Modifier.fillMaxHeight().width(46.dp).graphicsLayer { translationX = sweep }
-                    .background(Brush.horizontalGradient(listOf(Color.Transparent, Color.White.copy(alpha = .34f), Color.Transparent))))
+                    .background(Brush.horizontalGradient(listOf(Color.Transparent, Color.White.copy(alpha = .38f), Color.Transparent))))
             }
-            Text("DRAWING WORKSPACE", color = Color(0xFF929DA8), fontSize = 9.sp, fontWeight = FontWeight.Bold, letterSpacing = 2.2.sp)
-            Box(Modifier.width(74.dp).height(1.dp).background(Color(0xFF7E8995)))
+            Text(
+                "DRAWING WORKSPACE", color = Color(0xFF929DA8), fontSize = 9.sp,
+                fontWeight = FontWeight.Bold, letterSpacing = 2.2.sp,
+                modifier = Modifier.graphicsLayer { alpha = subtitle; translationY = (1f - subtitle) * 7f }
+            )
+            Box(Modifier.width(74.dp * lineReveal).height(1.dp).background(Color(0xFF7E8995)))
         }
     }
 }
@@ -486,10 +513,24 @@ private fun VyroxSettingsPage(theme: String, onThemeChange: (String) -> Unit) {
                     Text("Keep screen on", color = ShellText, fontSize = 12.sp, fontWeight = FontWeight.Bold)
                     Text("Prevents the display from sleeping while VYROX is open.", color = ShellMuted, fontSize = 10.sp)
                 }
-                Switch(checked = keepScreenOn, onCheckedChange = {
-                    keepScreenOn = it
-                    uiPrefs.edit().putBoolean("keep_screen_on", it).apply()
-                })
+                val switchScale by androidx.compose.animation.core.animateFloatAsState(
+                    targetValue = if (keepScreenOn) 1f else .96f,
+                    animationSpec = androidx.compose.animation.core.spring(
+                        dampingRatio = .62f, stiffness = 620f
+                    ),
+                    label = "keepScreenSpring"
+                )
+                Switch(
+                    checked = keepScreenOn,
+                    onCheckedChange = {
+                        keepScreenOn = it
+                        uiPrefs.edit().putBoolean("keep_screen_on", it).apply()
+                    },
+                    modifier = Modifier.graphicsLayer {
+                        scaleX = if (vyroxMotionDuration(context, 1) == 0) 1f else switchScale
+                        scaleY = if (vyroxMotionDuration(context, 1) == 0) 1f else switchScale
+                    }
+                )
             }
         }
         ShellCard("Device Permissions", "Manage optional background and notification access", "⚙") {
