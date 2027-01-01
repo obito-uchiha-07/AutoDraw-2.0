@@ -4,12 +4,6 @@ import android.content.Intent
 import android.net.Uri
 import android.os.Build
 import android.provider.Settings
-import androidx.compose.animation.core.FastOutSlowInEasing
-import androidx.compose.animation.core.RepeatMode
-import androidx.compose.animation.core.animateFloat
-import androidx.compose.animation.core.infiniteRepeatable
-import androidx.compose.animation.core.rememberInfiniteTransition
-import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -44,24 +38,6 @@ fun SmartDrawingFrameControl(modifier: Modifier = Modifier, onSaveAndExit: () ->
         mutableIntStateOf(framePrefs.getInt("cursor_size_dp", 34).coerceIn(22, 58))
     }
     val allowed = Build.VERSION.SDK_INT < Build.VERSION_CODES.M || Settings.canDrawOverlays(context)
-    val motionEnabled = remember(context) {
-        runCatching {
-            android.provider.Settings.Global.getFloat(
-                context.contentResolver, android.provider.Settings.Global.ANIMATOR_DURATION_SCALE, 1f
-            ) > 0f
-        }.getOrDefault(true)
-    }
-    val transition = rememberInfiniteTransition(label = "smart-frame-card-sweep")
-    val sweep by transition.animateFloat(
-        initialValue = -0.55f,
-        targetValue = 1.55f,
-        animationSpec = infiniteRepeatable(
-            animation = tween(if (motionEnabled) 2600 else 0, easing = FastOutSlowInEasing),
-            repeatMode = RepeatMode.Restart
-        ),
-        label = "smart-frame-card-sweep-position"
-    )
-
     LaunchedEffect(Unit) {
         while (true) {
             enabled = framePrefs.getBoolean("enabled", false)
@@ -86,15 +62,7 @@ fun SmartDrawingFrameControl(modifier: Modifier = Modifier, onSaveAndExit: () ->
         verticalArrangement = Arrangement.spacedBy(11.dp)
     ) {
         Box(Modifier.fillMaxWidth().height(2.dp).clip(RoundedCornerShape(2.dp))
-            .background(Color(0xFF10283B))) {
-            if (motionEnabled) {
-                Box(
-                    Modifier.fillMaxHeight().fillMaxWidth(.28f)
-                        .graphicsLayer { translationX = sweep * 280f }
-                        .background(Brush.horizontalGradient(listOf(Color.Transparent, cyan.copy(alpha = .95f), Color.Transparent)))
-                )
-            }
-        }
+            .background(Brush.horizontalGradient(listOf(Color(0xFF10283B), cyan.copy(alpha = .82f), Color(0xFF10283B)))))
         Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.SpaceBetween) {
             Column(verticalArrangement = Arrangement.spacedBy(3.dp)) {
                 Text("VYROX  /  SMART FRAME", color = cyan, fontSize = 12.sp, fontWeight = FontWeight.ExtraBold, letterSpacing = 1.1.sp)
