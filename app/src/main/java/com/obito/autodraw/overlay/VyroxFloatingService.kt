@@ -343,35 +343,6 @@ class VyroxFloatingService : Service() {
             setMargins(0, 0, dp(4), 0)
         })
 
-        // Keep STOP available in the floating controller. Confirmation prevents
-        // accidental termination while preserving the last confirmed checkpoint.
-        val stop = controlButton("STOP").apply {
-            textSize = 8f
-            setOnClickListener {
-                val confirmation = android.app.AlertDialog.Builder(this@VyroxFloatingService)
-                    .setTitle("Stop drawing?")
-                    .setMessage("Stop the current drawing session? The last confirmed progress will be kept.")
-                    .setNegativeButton("CANCEL", null)
-                    .setPositiveButton("STOP NOW") { _, _ ->
-                        VyroxDrawingSession.stop()
-                        syncControllerTouchThrough(false)
-                        toggle.text = "START"
-                        stats.text = progressText()
-                        statusLine.text = VyroxDrawingSession.status
-                        Toast.makeText(this@VyroxFloatingService, "DRAWING STOPPED", Toast.LENGTH_SHORT).show()
-                    }
-                    .create()
-                confirmation.window?.setType(
-                    if (Build.VERSION.SDK_INT >= 26) WindowManager.LayoutParams.TYPE_APPLICATION_OVERLAY
-                    else WindowManager.LayoutParams.TYPE_PHONE
-                )
-                confirmation.show()
-            }
-        }
-        controls.addView(stop, LinearLayout.LayoutParams(0, dp(30), 0.8f).apply {
-            setMargins(0, 0, dp(4), 0)
-        })
-
         val showPalette = controlButton("SHOW COLORS").apply {
             textSize = 8f
             visibility = if (paletteMode) View.VISIBLE else View.GONE
@@ -678,7 +649,6 @@ class VyroxFloatingService : Service() {
     override fun onBind(intent: Intent?): IBinder? = null
 
     companion object {
-        const val ACTION_STOP = "com.obito.autodraw.STOP_FLOAT"
         const val ACTION_REFRESH = "com.obito.autodraw.REFRESH_FLOAT"
         const val ACTION_TOGGLE_VISIBILITY = "com.obito.autodraw.TOGGLE_FLOAT_VISIBILITY"
         const val ACTION_EXIT_APP = "com.obito.autodraw.EXIT_APP"
