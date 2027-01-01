@@ -15,6 +15,8 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
+import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.TextButton
 import androidx.compose.material3.Divider
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.IconButton
@@ -76,6 +78,9 @@ fun OwnerApp() {
     var loading by remember { mutableStateOf(false) }
     var apiConnected by remember { mutableStateOf(false) }
     var userQuery by rememberSaveable { mutableStateOf("") }
+    var pendingAction by remember { mutableStateOf<(() -> Unit)?>(null) }
+    var pendingTitle by remember { mutableStateOf("") }
+    var pendingMessage by remember { mutableStateOf("") }
     var refreshKey by remember { mutableIntStateOf(0) }
     var dashboard by remember { mutableStateOf<OwnerDashboardData?>(null) }
     var users by remember { mutableStateOf<List<OwnerUserData>>(emptyList()) }
@@ -109,6 +114,26 @@ fun OwnerApp() {
         onPrimary = OwnerBg, onBackground = OwnerText, onSurface = OwnerText,
         onSurfaceVariant = OwnerMuted, outline = OwnerEdge
     )) {
+        if (pendingAction != null) {
+            AlertDialog(
+                onDismissRequest = { pendingAction = null },
+                title = { Text(pendingTitle) },
+                text = { Text(pendingMessage) },
+                confirmButton = {
+                    TextButton(onClick = {
+                        val action = pendingAction
+                        pendingAction = null
+                        action?.invoke()
+                    }) { Text("CONFIRM") }
+                },
+                dismissButton = {
+                    TextButton(onClick = { pendingAction = null }) { Text("CANCEL") }
+                },
+                containerColor = OwnerPanel,
+                titleContentColor = OwnerText,
+                textContentColor = OwnerMuted
+            )
+        }
         if (token.isBlank()) {
             OwnerLoginScreen(
                 baseUrl = baseUrl,
@@ -187,18 +212,34 @@ fun OwnerApp() {
                         when (selectedPage) {
                             OwnerPage.OVERVIEW -> OverviewPage(dashboard)
                             OwnerPage.USERS -> UsersPage(users, loading, userQuery, { userQuery = it }) { user, blocked ->
-                                scope.launch {
-                                    try { OwnerApi.setBlocked(baseUrl, token, user.id, blocked); refreshKey++ }
-                                    catch (e: Exception) { message = e.message ?: "User action failed" }
+                                pendingTitle = if (blocked) "Block this installation?" else "Unblock this installation?"
+                                pendingMessage = if (blocked) {
+                                    "This will revoke this installation's server access. Local drawing on the device is not remotely disabled."
+                                } else {
+                                    "This will restore this installation's server access."
+                                }
+                                pendingAction = {
+                                    scope.launch {
+                                        try { OwnerApi.setBlocked(baseUrl, token, user.id, blocked); refreshKey++ }
+                                        catch (e: Exception) { message = e.message ?: "User action failed" }
+                                    }
                                 }
                             }
                             OwnerPage.DEVICES -> DevicesPage(users, userQuery, { userQuery = it })
                             OwnerPage.ACTIVITY -> ActivityPage(events)
                             OwnerPage.AUDIT -> ActivityPage(events.filter { it.installationId == "OWNER" })
                             OwnerPage.SERVER -> ServerPage(dashboard, loading) { enabled ->
-                                scope.launch {
-                                    try { OwnerApi.setMaintenance(baseUrl, token, enabled); refreshKey++ }
-                                    catch (e: Exception) { message = e.message ?: "Server action failed" }
+                                pendingTitle = if (enabled) "Enable maintenance?" else "Disable maintenance?"
+                                pendingMessage = if (enabled) {
+                                    "Server-dependent VYROX services will be gated. Offline drawing on users' phones will remain available."
+                                } else {
+                                    "Server-dependent VYROX services will become available again."
+                                }
+                                pendingAction = {
+                                    scope.launch {
+                                        try { OwnerApi.setMaintenance(baseUrl, token, enabled); refreshKey++ }
+                                        catch (e: Exception) { message = e.message ?: "Server action failed" }
+                                    }
                                 }
                             }
                             OwnerPage.SETTINGS -> SettingsPage(baseUrl, { baseUrl = it }, {
