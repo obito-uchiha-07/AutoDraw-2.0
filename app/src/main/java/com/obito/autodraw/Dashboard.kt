@@ -1662,18 +1662,41 @@ fun VyroxDashboard(page: String = "DRAWING", modifier: Modifier = Modifier) {
 }
 
 @Composable
-private fun uiAccent(label: String): Color = MaterialTheme.colorScheme.primary
+private fun uiAccent(label: String): Color {
+    val value = label.uppercase()
+    return when {
+        listOf("DELETE", "REMOVE", "CLEAR ALL", "STOP", "EXIT", "CANCEL").any { value.contains(it) } -> Color(0xFFE36B73)
+        listOf("START", "RESUME", "SAVE", "APPLY", "ENABLE", "ALLOW").any { value.contains(it) } -> Color(0xFF62C995)
+        listOf("PAUSE", "RESTART", "RESET").any { value.contains(it) } -> Color(0xFFE2A95C)
+        listOf("EXPORT", "SHARE").any { value.contains(it) } -> Color(0xFF6FA9E8)
+        listOf("OPEN", "PREVIEW", "STUDIO", "PROJECT").any { value.contains(it) } -> Color(0xFFAD91E8)
+        listOf("NEXT", "PREVIOUS", "MOVE", "QUEUE").any { value.contains(it) } -> Color(0xFF71B8D8)
+        listOf("IMAGE", "PHOTO", "SELECT", "ADD", "CHANGE").any { value.contains(it) } -> Color(0xFF65C4C8)
+        listOf("SHOW COLORS", "HIDE COLORS", "COLOR").any { value.contains(it) } -> Color(0xFFE0BD68)
+        listOf("OUTLINE").any { value.contains(it) } -> Color(0xFFB7C6D8)
+        listOf("SHADING", "DITHER").any { value.contains(it) } -> Color(0xFF9C9FE5)
+        listOf("SKETCH").any { value.contains(it) } -> Color(0xFFB5A18C)
+        listOf("COMIC").any { value.contains(it) } -> Color(0xFFE58D63)
+        listOf("PIXEL").any { value.contains(it) } -> Color(0xFF7FCB9C)
+        listOf("BRIGHTNESS", "CONTRAST").any { value.contains(it) } -> Color(0xFFE0BD68)
+        listOf("ROTATE", "FLIP", "CROP").any { value.contains(it) } -> Color(0xFF71B8D8)
+        listOf("DETAIL", "SHARPEN", "INVERT").any { value.contains(it) } -> Color(0xFFAD91E8)
+        else -> MaterialTheme.colorScheme.primary
+    }
+}
 private fun uiGlyph(label: String): String {
     val value = label.uppercase()
     return when {
-        listOf("REMOVE", "CLEAR", "DELETE", "STOP", "EXIT").any { value.contains(it) } -> "×"
+        listOf("DELETE", "REMOVE", "CLEAR ALL", "STOP", "EXIT", "CANCEL").any { value.contains(it) } -> "×"
+        listOf("START", "RESUME").any { value.contains(it) } -> "▶"
+        listOf("PAUSE").any { value.contains(it) } -> "Ⅱ"
         listOf("SAVE", "PROJECT").any { value.contains(it) } -> "▣"
-        listOf("EXPORT").any { value.contains(it) } -> "⇧"
-        listOf("RESET").any { value.contains(it) } -> "↺"
+        listOf("EXPORT", "SHARE").any { value.contains(it) } -> "⇧"
+        listOf("RESET", "RESTART").any { value.contains(it) } -> "↺"
         listOf("NEXT").any { value.contains(it) } -> "→"
         listOf("PREVIOUS").any { value.contains(it) } -> "←"
         listOf("MOVE").any { value.contains(it) } -> "↕"
-        listOf("IMAGE", "PHOTO", "SELECT", "ADD").any { value.contains(it) } -> "▧"
+        listOf("IMAGE", "PHOTO", "SELECT", "ADD", "CHANGE").any { value.contains(it) } -> "▧"
         listOf("OUTLINE").any { value.contains(it) } -> "◇"
         listOf("COLOR").any { value.contains(it) } -> "◉"
         listOf("SHADING").any { value.contains(it) } -> "◐"
