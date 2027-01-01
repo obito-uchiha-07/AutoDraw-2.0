@@ -1075,15 +1075,16 @@ private fun VyroxWePlayRegistrationPage(
 
         lookupJob = lookupScope.launch {
             try {
-                var host = webView
+                var attachedWebView = webView
                 repeat(60) {
-                    if (host != null) return@repeat
-                    kotlinx.coroutines.delay(50L)
-                    host = webView
+                    if (attachedWebView == null) {
+                        kotlinx.coroutines.delay(50L)
+                        attachedWebView = webView
+                    }
                 }
-                val attachedWebView = host
+                val host = attachedWebView
                     ?: throw IllegalStateException("Profile checker is not ready. Please try again.")
-                val data = WePlayWebViewScraper.lookup(uid, attachedWebView)
+                val data = WePlayWebViewScraper.lookup(uid, host)
                 profileCache[uid] = android.os.SystemClock.elapsedRealtime() to data
                 profileState = WePlayProfileState.Verified(
                     data.uid, data.nickname, data.charm, data.profilePicUrl
