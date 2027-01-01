@@ -975,7 +975,7 @@ private fun HelpSupportPage() {
                 }
             }
             Text(
-                "OFFICIAL OWNER CONTACT ID · WEPLAY",
+                "OFFICIAL WEPLAY OWNER CONTACT",
                 color = ShellMuted, fontSize = 11.sp
             )
         }
