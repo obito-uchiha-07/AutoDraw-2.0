@@ -1330,8 +1330,7 @@ fun VyroxDashboard(page: String = "DRAWING", modifier: Modifier = Modifier) {
                     confirmButton = {
                         TextButton(onClick = {
                             runCatching {
-                                savedProjects.filter { it.id in selectedProjectIds }
-                                    .forEach { VyroxProjectStore.delete(context, it) }
+                                VyroxProjectStore.deleteMany(context, selectedProjectIds)
                             }.onSuccess {
                                 savedProjects = VyroxProjectStore.list(context)
                                 selectedProjectIds = emptySet()
