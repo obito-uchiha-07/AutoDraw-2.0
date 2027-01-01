@@ -17,7 +17,7 @@ android {
         // GitHub Actions run numbers provide monotonic version codes for CI builds.
         val buildNumber = System.getenv("GITHUB_RUN_NUMBER")?.toIntOrNull() ?: 1
         versionCode = buildNumber
-        versionName = "1.0.$buildNumber"
+        versionName = "1.1.1.1"
     }
 
     signingConfigs {
