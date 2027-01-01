@@ -1032,28 +1032,28 @@ fun VyroxDashboard(page: String = "DRAWING", modifier: Modifier = Modifier) {
                                 }
                             }
                             if (page == "SETTINGS") {
-                                PanelCard("DRAWING SPEED", "SET THE DEFAULT BATCH PACE") {
+                                PanelCard("DRAWING SPEED", "SET THE DEFAULT BATCH RATE") {
                                     Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween,
                                         verticalAlignment = Alignment.CenterVertically) {
                                         Text("PRECISE", color = Muted, fontSize = 9.sp, fontWeight = FontWeight.Bold)
-                                        Text("%.1f / 15".format(drawingSpeed), color = MaterialTheme.colorScheme.onSurface,
+                                        Text("${drawingSpeed.toInt()} / 15", color = MaterialTheme.colorScheme.onSurface,
                                             fontSize = 18.sp, fontWeight = FontWeight.Black)
                                         Text("FAST", color = Muted, fontSize = 9.sp, fontWeight = FontWeight.Bold)
                                     }
                                     Slider(
                                         value = drawingSpeed,
                                         onValueChange = {
-                                            drawingSpeed = kotlin.math.round(it * 2f) / 2f
+                                            drawingSpeed = kotlin.math.round(it).coerceIn(1f, 15f)
                                             drawingPrefs.edit().putFloat("default_speed", drawingSpeed).apply()
                                             VyroxDrawingSession.updateMasterSpeed(drawingSpeed)
                                         },
                                         valueRange = 1f..15f,
-                                        steps = 27,
+                                        steps = 13,
                                         colors = SliderDefaults.colors(
-                                            thumbColor = Color(0xFFE1E6EB),
-                                            activeTrackColor = Color(0xFF929DA8),
+                                            thumbColor = Color(0xFF00CFFF),
+                                            activeTrackColor = Color(0xFF00CFFF),
                                             inactiveTrackColor = Color(0xFF303943),
-                                            activeTickColor = Color(0xFFCBD2D9),
+                                            activeTickColor = Color(0xFF7EDFFF),
                                             inactiveTickColor = Color(0xFF65717D)
                                         )
                                     )
@@ -1069,9 +1069,9 @@ fun VyroxDashboard(page: String = "DRAWING", modifier: Modifier = Modifier) {
                                                 modifier = Modifier.weight(1f).height(34.dp),
                                                 contentPadding = PaddingValues(horizontal = 4.dp, vertical = 0.dp),
                                                 border = androidx.compose.foundation.BorderStroke(1.dp,
-                                                    if (selected) Color(0xFFB8C1CA) else Color(0xFF46515D)),
+                                                    if (selected) Color(0xFF00CFFF) else Color(0xFF46515D)),
                                                 colors = ButtonDefaults.outlinedButtonColors(
-                                                    contentColor = if (selected) Color(0xFFE0E5EA) else Muted
+                                                    contentColor = if (selected) Color(0xFF7EDFFF) else Muted
                                                 ),
                                                 shape = RoundedCornerShape(4.dp)
                                             ) { Text(label, fontSize = 8.sp, fontWeight = FontWeight.Bold) }
