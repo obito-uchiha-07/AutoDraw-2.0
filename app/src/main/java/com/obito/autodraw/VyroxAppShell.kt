@@ -293,7 +293,7 @@ private fun VyroxAppShellContent(theme: String, onThemeChange: (String) -> Unit)
             ) {
                 Column(Modifier.padding(18.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
                     Text("VYROX", color = ShellText, fontSize = 25.sp, fontWeight = FontWeight.Black, letterSpacing = 3.sp)
-                    Text("DRAWING WORKSPACE", color = ShellBlue, fontSize = 10.sp)
+                    
                 }
                 HorizontalDivider(color = ShellViolet.copy(alpha = .48f))
                 listOf(VyroxPage.HOME, VyroxPage.SMART_FRAME, VyroxPage.DRAWING_VIEW, VyroxPage.SETTINGS, VyroxPage.HELP).forEachIndexed { index, item ->
@@ -596,7 +596,7 @@ private fun VyroxSettingsPage(theme: String, onThemeChange: (String) -> Unit) {
         verticalArrangement = Arrangement.spacedBy(12.dp)) {
         ShellCard("Appearance", "Fixed monochrome interface", "◐") {
             Text("BLACK & GREY  ·  DARK MODE", color = ShellText, fontSize = 12.sp, fontWeight = FontWeight.Bold)
-            Text("VYROX uses a consistent black, charcoal and silver palette across every screen.", color = ShellMuted, fontSize = 10.sp)
+            
         }
         ShellCard("Drawing Speed", "Default pace used for new drawing sessions", "↗") {
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween,
@@ -633,7 +633,7 @@ private fun VyroxSettingsPage(theme: String, onThemeChange: (String) -> Unit) {
                 verticalAlignment = Alignment.CenterVertically) {
                 Column(Modifier.weight(1f)) {
                     Text("Keep screen on", color = ShellText, fontSize = 12.sp, fontWeight = FontWeight.Bold)
-                    Text("Prevents the display from sleeping while VYROX is open.", color = ShellMuted, fontSize = 10.sp)
+                    
                 }
                 val switchScale by androidx.compose.animation.core.animateFloatAsState(
                     targetValue = if (keepScreenOn) 1f else .96f,
@@ -688,7 +688,7 @@ private fun VyroxFirstLaunchPermissionSetup(
         }
         Spacer(Modifier.height(8.dp))
         Text("APP PERMISSIONS", color = Color(0xFFBFC2C8), fontSize = 14.sp, fontWeight = FontWeight.ExtraBold, letterSpacing = 1.4.sp)
-        Text("Manage the access VYROX uses for drawing and floating controls.", color = Color(0xFFB8B8BE), fontSize = 12.sp)
+        
         PermissionSetupCard(
             "01  ·  ACCESSIBILITY",
             "Required for VYROX drawing automation. Enable VYROX Drawing Automation in Android Accessibility settings.",
@@ -783,7 +783,7 @@ private fun PermissionSetupCard(
             Spacer(Modifier.width(7.dp))
             Text(if (enabled) "ON" else "OFF", color = statusColor, fontSize = 11.sp, fontWeight = FontWeight.ExtraBold)
         }
-        Text(description, color = ShellMuted, fontSize = 11.sp)
+        
         Button(
             onClick = onAction,
             enabled = !enabled,
@@ -802,7 +802,7 @@ private fun PermissionSetupCard(
 @Composable
 private fun VyroxFeaturePage(title: String, description: String, details: List<String>, action: String, onAction: () -> Unit) {
     Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-        ShellCard(title, description, "V") {
+        ShellCard(title, "", "V") {
             details.forEach { Text("•  $it", color = ShellText, fontSize = 13.sp) }
             Button(onClick = onAction, colors = ButtonDefaults.buttonColors(containerColor = ShellViolet)) { Text(action) }
         }
