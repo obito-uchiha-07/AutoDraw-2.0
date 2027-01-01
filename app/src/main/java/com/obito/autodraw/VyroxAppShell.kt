@@ -35,6 +35,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
@@ -309,10 +310,43 @@ private fun VyroxAppShellContent(theme: String, onThemeChange: (String) -> Unit)
         }
     ) {
         Scaffold(
-            modifier = Modifier.background(Brush.radialGradient(
-                colors = listOf(VyroxDesign.AmbientCyan, VyroxDesign.AmbientBlue, ShellBg),
-                center = androidx.compose.ui.geometry.Offset(0f, 0f), radius = 1100f
-            )),
+            modifier = Modifier
+                .background(
+                    when (page) {
+                        VyroxPage.SMART_FRAME, VyroxPage.DRAWING_VIEW -> Brush.linearGradient(
+                            listOf(Color(0xFF07090D), Color(0xFF171D25), Color(0xFF090C10))
+                        )
+                        VyroxPage.SETTINGS, VyroxPage.HELP, VyroxPage.QUEUE -> Brush.radialGradient(
+                            colors = listOf(
+                                Color(0xFF39414A).copy(alpha = .20f),
+                                Color(0xFF171C22).copy(alpha = .10f),
+                                Color(0xFF090C10)
+                            ),
+                            center = androidx.compose.ui.geometry.Offset(0f, 0f), radius = 1250f
+                        )
+                        else -> Brush.linearGradient(
+                            listOf(Color(0xFF090C10), Color(0xFF252C34), Color(0xFF11161C), Color(0xFF090C10))
+                        )
+                    }
+                )
+                .drawBehind {
+                    if (page == VyroxPage.SMART_FRAME || page == VyroxPage.DRAWING_VIEW) {
+                        val gap = 34.dp.toPx()
+                        val line = Color(0xFF9AA4AE).copy(alpha = .075f)
+                        var x = -size.height
+                        while (x < size.width + size.height) {
+                            drawLine(line, androidx.compose.ui.geometry.Offset(x, 0f),
+                                androidx.compose.ui.geometry.Offset(x + size.height, size.height), strokeWidth = 1.dp.toPx())
+                            x += gap
+                        }
+                        var y = 0f
+                        while (y < size.height) {
+                            drawLine(line, androidx.compose.ui.geometry.Offset(0f, y),
+                                androidx.compose.ui.geometry.Offset(size.width, y), strokeWidth = 1.dp.toPx())
+                            y += gap
+                        }
+                    }
+                },
             containerColor = Color.Transparent,
             topBar = {
                 if (!needsPermissionSetup) Row(
