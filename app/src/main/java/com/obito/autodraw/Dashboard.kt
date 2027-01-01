@@ -1151,13 +1151,14 @@ fun VyroxDashboard(page: String = "DRAWING", modifier: Modifier = Modifier) {
                                     )
                                     Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                                         SmallButton(
-                                            if (VyroxDrawingSession.running && !VyroxDrawingSession.paused) "PAUSE" else if (completed > 0) "RESUME" else "START",
-                                            enabled = !processing && studioPlan != null && !VyroxDrawingSession.running || (VyroxDrawingSession.running && !VyroxDrawingSession.paused)
-                                        , modifier = Modifier.weight(1f)) {
+                                            if (VyroxDrawingSession.running && !VyroxDrawingSession.paused) "PAUSE" else if (VyroxDrawingSession.paused || (completed > 0 && completed < total)) "RESUME" else "START",
+                                            enabled = !processing && studioPlan != null,
+                                            modifier = Modifier.weight(1f)
+                                        ) {
                                             if (VyroxDrawingSession.running && !VyroxDrawingSession.paused) {
                                                 VyroxDrawingSession.pause()
                                             } else {
-                                                val started = if (completed > 0 || VyroxDrawingSession.paused) {
+                                                val started = if (VyroxDrawingSession.paused || (completed > 0 && completed < total)) {
                                                     VyroxDrawingSession.resume()
                                                     VyroxDrawingSession.running
                                                 } else VyroxDrawingSession.start()
