@@ -325,19 +325,21 @@ private fun VyroxAppShellContent(theme: String, onThemeChange: (String) -> Unit)
             )),
             containerColor = Color.Transparent,
             topBar = {
-                if (!needsPermissionSetup) Row(
+                Row(
                     Modifier.fillMaxWidth().statusBarsPadding().background(ShellBg).padding(horizontal = 12.dp, vertical = 5.dp),
                     verticalAlignment = Alignment.CenterVertically,
                     horizontalArrangement = Arrangement.spacedBy(7.dp)
                 ) {
-                    Column(
-                        modifier = Modifier.width(24.dp).height(22.dp)
-                            .clickable { scope.launch { drawer.open() } }.padding(vertical = 5.dp),
-                        verticalArrangement = Arrangement.spacedBy(5.dp),
-                        horizontalAlignment = Alignment.Start
-                    ) {
-                        Box(Modifier.width(19.dp).height(2.dp).background(ShellBlue, RoundedCornerShape(2.dp)))
-                        Box(Modifier.width(19.dp).height(2.dp).background(ShellBlue, RoundedCornerShape(2.dp)))
+                    if (!needsPermissionSetup) {
+                        Column(
+                            modifier = Modifier.width(24.dp).height(22.dp)
+                                .clickable { scope.launch { drawer.open() } }.padding(vertical = 5.dp),
+                            verticalArrangement = Arrangement.spacedBy(5.dp),
+                            horizontalAlignment = Alignment.Start
+                        ) {
+                            Box(Modifier.width(19.dp).height(2.dp).background(ShellBlue, RoundedCornerShape(2.dp)))
+                            Box(Modifier.width(19.dp).height(2.dp).background(ShellBlue, RoundedCornerShape(2.dp)))
+                        }
                     }
                     Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(1.dp)) {
                         Text(
@@ -345,10 +347,13 @@ private fun VyroxAppShellContent(theme: String, onThemeChange: (String) -> Unit)
                             color = ShellText, fontSize = VyroxDesign.TYPE_SECTION.sp, fontWeight = FontWeight.ExtraBold,
                             letterSpacing = .7.sp, maxLines = 1, softWrap = false
                         )
-                        Text("OBITO UCHIHA", color = ShellBlue, fontSize = 9.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.5.sp, maxLines = 1)
+                        if (!needsPermissionSetup) {
+                            Text("OBITO UCHIHA", color = ShellBlue, fontSize = 9.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.5.sp, maxLines = 1)
+                        }
                     }
-                    Spacer(Modifier.weight(1f))
-                    if (page != VyroxPage.DRAWING_VIEW) FloatingLauncherControls(compact = true)
+                    if (!needsPermissionSetup && page != VyroxPage.DRAWING_VIEW) {
+                        FloatingLauncherControls(compact = true)
+                    }
                 }
             },
             bottomBar = {},
