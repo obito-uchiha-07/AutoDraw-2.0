@@ -880,7 +880,6 @@ fun VyroxDashboard(page: String = "DRAWING", modifier: Modifier = Modifier) {
                                                 }
                                                 Text("SELECT DRAWING IMAGE", color = MaterialTheme.colorScheme.onSurface,
                                                     fontSize = 11.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.1.sp)
-                                                Text("Choose an image to begin your creation", color = Muted, fontSize = 9.sp)
                                                 Text("TAP ANYWHERE TO BROWSE", color = Color(0xFFBFC7D0).copy(alpha = .82f),
                                                     fontSize = 8.sp, fontWeight = FontWeight.SemiBold, letterSpacing = 1.3.sp)
                                             }
@@ -950,8 +949,6 @@ fun VyroxDashboard(page: String = "DRAWING", modifier: Modifier = Modifier) {
                                                 }
                                             }
                                         } else {
-                                            Text("Your image queue is empty. Add images to build a drawing sequence.",
-                                                color = Muted, fontSize = 11.sp)
                                         }
                                     }
                                     "TOOLS" -> {
@@ -959,12 +956,6 @@ fun VyroxDashboard(page: String = "DRAWING", modifier: Modifier = Modifier) {
                                             if (!drawingActive) picker.launch("image/*")
                                             else VyroxNoticeBus.show("Stop drawing before changing the image")
                                         }
-                                        Text(
-                                            if (imageUri == null) "Select an image to enable the adjustment preview."
-                                            else if (processing) "Applying adjustments and rebuilding the drawing preview…"
-                                            else "Adjustments are applied automatically to the selected image.",
-                                            color = Muted, fontSize = 10.sp
-                                        )
                                         if (imageUri != null) {
                                             SmallButton("REMOVE IMAGE") {
                                                 if (!drawingActive) resetSession("READY · SELECT AN IMAGE")
@@ -1726,7 +1717,7 @@ private fun PanelCard(
             }
             Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(1.dp)) {
                 Text(title, color = accent, fontSize = VyroxDesign.TYPE_CONTROL.sp, fontWeight = FontWeight.ExtraBold, letterSpacing = .6.sp)
-                if (subtitle.isNotBlank()) Text(subtitle, color = Muted, fontSize = VyroxDesign.TYPE_BODY.sp)
+                
             }
             trailing?.invoke(this)
         }
