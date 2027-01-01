@@ -1149,6 +1149,36 @@ fun VyroxDashboard(page: String = "DRAWING", modifier: Modifier = Modifier) {
                                         progress = { if (total == 0) 0f else completed.toFloat() / total },
                                         modifier = Modifier.fillMaxWidth().height(4.dp)
                                     )
+                                    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                                        SmallButton(
+                                            if (VyroxDrawingSession.running && !VyroxDrawingSession.paused) "PAUSE" else if (completed > 0) "RESUME" else "START",
+                                            enabled = !processing && studioPlan != null && !VyroxDrawingSession.running || (VyroxDrawingSession.running && !VyroxDrawingSession.paused)
+                                        , modifier = Modifier.weight(1f)) {
+                                            if (VyroxDrawingSession.running && !VyroxDrawingSession.paused) {
+                                                VyroxDrawingSession.pause()
+                                            } else {
+                                                val started = if (completed > 0 || VyroxDrawingSession.paused) {
+                                                    VyroxDrawingSession.resume()
+                                                    VyroxDrawingSession.running
+                                                } else VyroxDrawingSession.start()
+                                                if (!started) VyroxNoticeBus.show(VyroxDrawingSession.status)
+                                            }
+                                            sessionMessage = VyroxDrawingSession.status
+                                        }
+                                        SmallButton("RESTART", enabled = !processing && studioPlan != null && !VyroxDrawingSession.running,
+                                            modifier = Modifier.weight(1f)) {
+                                            VyroxDrawingSession.setPlan(studioPlan, mode)
+                                            VyroxDrawingSession.savePlan(context)
+                                            completedStrokes = 0
+                                            currentColorIndex = -1
+                                            completedColors = 0
+                                            drawingActive = false
+                                            drawingPaused = false
+                                            waitingForColor = false
+                                            sessionMessage = "DRAWING RESET · READY TO START"
+                                            addEvent("Drawing plan restarted")
+                                        }
+                                    }
                                     Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                                         Box(Modifier.size(18.dp).background(Color(activeColor), RoundedCornerShape(3.dp)).border(1.dp, MaterialTheme.colorScheme.outline, RoundedCornerShape(3.dp)))
                                         Text(if (waitingForColor) "SELECTED COLOUR · SKIP OR GO BACK" else "CURRENT / NEXT PEN COLOUR", color = Muted, fontSize = 8.sp, fontWeight = FontWeight.Bold)
