@@ -6,9 +6,7 @@ import android.os.Build
 import android.provider.Settings
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.animateFloatAsState
-import androidx.compose.animation.core.AnimationSpec
 import androidx.compose.animation.core.spring
-import androidx.compose.animation.core.snap
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.interaction.collectIsPressedAsState
 import androidx.compose.animation.core.animateFloat
@@ -91,24 +89,22 @@ fun FloatingLauncherControls(modifier: Modifier = Modifier, compact: Boolean = f
         label = "floating-switch-press"
     )
     val pulseTransition = rememberInfiniteTransition(label = "controllerGlow")
-    val glowAnimationSpec: AnimationSpec<Float> =
-        if (motionEnabled) infiniteRepeatable<Float>(
+    val animatedGlow by pulseTransition.animateFloat(
+        initialValue = 7f,
+        targetValue = if (motionEnabled) 14f else 7f,
+        animationSpec = infiniteRepeatable(
             animation = tween(durationMillis = vyroxMotionDuration(context, 1100)),
             repeatMode = RepeatMode.Reverse
-        ) else snap()
-    val shineAnimationSpec: AnimationSpec<Float> =
-        if (motionEnabled) infiniteRepeatable<Float>(
-            animation = tween(durationMillis = vyroxMotionDuration(context, 1650)),
-            repeatMode = RepeatMode.Restart
-        ) else snap()
-    val animatedGlow by pulseTransition.animateFloat(
-        initialValue = 7f, targetValue = 14f,
-        animationSpec = glowAnimationSpec,
+        ),
         label = "controllerGlowPulse"
     )
     val animatedShine by pulseTransition.animateFloat(
-        initialValue = -72f, targetValue = 72f,
-        animationSpec = shineAnimationSpec,
+        initialValue = -72f,
+        targetValue = if (motionEnabled) 72f else -72f,
+        animationSpec = infiniteRepeatable(
+            animation = tween(durationMillis = vyroxMotionDuration(context, 1650)),
+            repeatMode = RepeatMode.Restart
+        ),
         label = "floatingMetallicShine"
     )
     // Avoid running infinite 1 ms loops when Android's animator scale is zero.
