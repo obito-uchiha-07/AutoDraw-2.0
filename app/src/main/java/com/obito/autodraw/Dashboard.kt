@@ -1616,26 +1616,9 @@ fun VyroxDashboard(page: String = "DRAWING", modifier: Modifier = Modifier) {
 
 @Composable
 private fun uiAccent(label: String): Color {
-    val value = label.uppercase()
-    return when {
-        listOf("DELETE", "REMOVE", "CLEAR ALL", "STOP", "EXIT", "CANCEL").any { value.contains(it) } -> Color(0xFFE36B73)
-        listOf("RESTART", "RESET", "PAUSE").any { value.contains(it) } -> Color(0xFFE2A95C)
-        listOf("START", "RESUME", "SAVE", "APPLY", "ENABLE", "ALLOW").any { value.contains(it) } -> Color(0xFF62C995)
-        listOf("EXPORT", "SHARE").any { value.contains(it) } -> Color(0xFF6FA9E8)
-        listOf("OPEN", "PREVIEW", "STUDIO", "PROJECT").any { value.contains(it) } -> Color(0xFFAD91E8)
-        listOf("NEXT", "PREVIOUS", "MOVE", "QUEUE").any { value.contains(it) } -> Color(0xFF71B8D8)
-        listOf("IMAGE", "PHOTO", "SELECT", "ADD", "CHANGE").any { value.contains(it) } -> Color(0xFF65C4C8)
-        listOf("SHOW COLORS", "HIDE COLORS", "COLOR").any { value.contains(it) } -> Color(0xFFE0BD68)
-        listOf("OUTLINE").any { value.contains(it) } -> Color(0xFFB7C6D8)
-        listOf("SHADING", "DITHER").any { value.contains(it) } -> Color(0xFF9C9FE5)
-        listOf("SKETCH").any { value.contains(it) } -> Color(0xFFB5A18C)
-        listOf("COMIC").any { value.contains(it) } -> Color(0xFFE58D63)
-        listOf("PIXEL").any { value.contains(it) } -> Color(0xFF7FCB9C)
-        listOf("BRIGHTNESS", "CONTRAST").any { value.contains(it) } -> Color(0xFFE0BD68)
-        listOf("ROTATE", "FLIP", "CROP").any { value.contains(it) } -> Color(0xFF71B8D8)
-        listOf("DETAIL", "SHARPEN", "INVERT").any { value.contains(it) } -> Color(0xFFAD91E8)
-        else -> MaterialTheme.colorScheme.primary
-    }
+    // All interactive drawing controls share one monochrome accent. Labels no
+    // longer inject action-specific red, green, blue or violet button colours.
+    return MaterialTheme.colorScheme.primary
 }
 private fun uiGlyph(label: String): String {
     val value = label.uppercase()
@@ -1760,8 +1743,8 @@ private fun NeonButton(text: String, onClick: () -> Unit) {
         Box(Modifier.fillMaxSize().graphicsLayer { alpha = shineAlpha }
             .background(Brush.linearGradient(listOf(Color.Transparent, Color.White.copy(alpha = .7f), Color.Transparent))))
         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            Text(uiGlyph(text), color = Color(0xFF171C22), fontSize = 16.sp, fontWeight = FontWeight.Black)
-            Text(text, color = Color(0xFF171C22), fontSize = 10.sp, fontWeight = FontWeight.ExtraBold,
+            Text(uiGlyph(text), color = Color(0xFF090C10), fontSize = 16.sp, fontWeight = FontWeight.Black)
+            Text(text, color = Color(0xFF090C10), fontSize = 10.sp, fontWeight = FontWeight.ExtraBold,
                 letterSpacing = .55.sp, maxLines = 1)
         }
     }
@@ -1825,7 +1808,7 @@ private fun SmallButton(text: String, enabled: Boolean = true, modifier: Modifie
             .background(Brush.linearGradient(listOf(Color.Transparent, Color.White.copy(alpha = .55f), Color.Transparent))))
         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(4.dp)) {
             Text(uiGlyph(text), color = if (enabled) accent else Muted, fontSize = 12.sp, fontWeight = FontWeight.Bold)
-            Text(text, color = if (enabled) Color(0xFFE0E5EA) else Muted, fontSize = 8.sp,
+            Text(text, color = if (enabled) MaterialTheme.colorScheme.onSurface else Muted, fontSize = 8.sp,
                 fontWeight = FontWeight.Bold, letterSpacing = .1.sp, maxLines = 1)
         }
     }
