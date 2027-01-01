@@ -2,6 +2,9 @@ package com.obito.autodraw
 
 import androidx.compose.foundation.Canvas
 import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.scaleIn
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.fadeIn
@@ -75,11 +78,20 @@ fun VyroxLiveCenter(
         }
         if (total > 0) {
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-                AnimatedContent(targetState = percent, transitionSpec = { fadeIn(tween(160)) togetherWith fadeOut(tween(120)) }, label = "percentCounter") { value -> Text("$value% COMPLETE", color = LiveNeon, fontWeight = FontWeight.Bold, fontSize = 11.sp) }
-                AnimatedContent(targetState = completed, transitionSpec = { fadeIn(tween(140)) togetherWith fadeOut(tween(100)) }, label = "strokeCounter") { value -> Text("$value / $total strokes", color = LiveMuted, fontSize = 10.sp) }
+                AnimatedContent(targetState = percent, transitionSpec = { fadeIn(tween(vyroxMotionDuration(context, 160))) togetherWith fadeOut(tween(vyroxMotionDuration(context, 120))) }, label = "percentCounter") { value -> Text("$value% COMPLETE", color = LiveNeon, fontWeight = FontWeight.Bold, fontSize = 11.sp) }
+                AnimatedContent(targetState = completed, transitionSpec = { fadeIn(tween(vyroxMotionDuration(context, 140))) togetherWith fadeOut(tween(vyroxMotionDuration(context, 100))) }, label = "strokeCounter") { value -> Text("$value / $total strokes", color = LiveMuted, fontSize = 10.sp) }
             }
-            val animatedProgress by animateFloatAsState(completed.toFloat() / total, tween(420), label = "liveProgressFill")
+            val animatedProgress by animateFloatAsState(completed.toFloat() / total, tween(vyroxMotionDuration(context, 420)), label = "liveProgressFill")
             LinearProgressIndicator(progress = { animatedProgress }, modifier = Modifier.fillMaxWidth().height(5.dp), color = Color(0xFF89939E))
+            AnimatedVisibility(
+                visible = completed >= total,
+                enter = fadeIn(tween(vyroxMotionDuration(context, 180))) + scaleIn(initialScale = .82f, animationSpec = tween(vyroxMotionDuration(context, 240)))
+            ) {
+                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                    CompletionCheckmark()
+                    Text("DRAWING COMPLETE", color = Color(0xFF31C98A), fontSize = 10.sp, fontWeight = FontWeight.ExtraBold)
+                }
+            }
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(VyroxDesign.SPACE_1.dp)) {
                 MetricTile("REMAINING", remaining.toString(), LiveNeon, Modifier.weight(1f))
                 MetricTile("TIME LEFT", if (drawingActive && !paused) "%02d:%02d".format(eta / 60, eta % 60) else "—", Color(0xFF9AA4AE), Modifier.weight(1f))
@@ -114,5 +126,38 @@ private fun MetricTile(label: String, value: String, accent: Color, modifier: Mo
         verticalArrangement = Arrangement.spacedBy(3.dp)) {
         Text(label, color = accent, fontSize = 8.sp, fontWeight = FontWeight.Bold)
         Text(value, color = Color(0xFFF5FAFF), fontSize = VyroxDesign.TYPE_SECTION.sp, fontWeight = FontWeight.Black)
+    }
+}
+
+
+@Composable
+private fun CompletionCheckmark() {
+    val context = LocalContext.current
+    var revealed by remember { mutableStateOf(false) }
+    LaunchedEffect(Unit) { revealed = true }
+    val progress by animateFloatAsState(
+        targetValue = if (revealed) 1f else 0f,
+        animationSpec = tween(vyroxMotionDuration(context, 520)),
+        label = "completionCheckmarkDraw"
+    )
+    Canvas(Modifier.size(20.dp)) {
+        val start = androidx.compose.ui.geometry.Offset(size.width * .12f, size.height * .52f)
+        val middle = androidx.compose.ui.geometry.Offset(size.width * .40f, size.height * .78f)
+        val end = androidx.compose.ui.geometry.Offset(size.width * .90f, size.height * .18f)
+        val stroke = androidx.compose.ui.graphics.drawscope.Stroke(width = 2.5.dp.toPx(), cap = androidx.compose.ui.graphics.StrokeCap.Round)
+        if (progress <= .45f) {
+            val fraction = (progress / .45f).coerceIn(0f, 1f)
+            drawLine(Color(0xFF31C98A), start, androidx.compose.ui.geometry.Offset(
+                start.x + (middle.x - start.x) * fraction,
+                start.y + (middle.y - start.y) * fraction
+            ), strokeWidth = stroke.width, cap = stroke.cap)
+        } else {
+            drawLine(Color(0xFF31C98A), start, middle, strokeWidth = stroke.width, cap = stroke.cap)
+            val fraction = ((progress - .45f) / .55f).coerceIn(0f, 1f)
+            drawLine(Color(0xFF31C98A), middle, androidx.compose.ui.geometry.Offset(
+                middle.x + (end.x - middle.x) * fraction,
+                middle.y + (end.y - middle.y) * fraction
+            ), strokeWidth = stroke.width, cap = stroke.cap)
+        }
     }
 }
