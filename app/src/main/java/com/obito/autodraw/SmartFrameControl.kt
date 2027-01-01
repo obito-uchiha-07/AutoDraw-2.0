@@ -47,50 +47,50 @@ fun SmartDrawingFrameControl(modifier: Modifier = Modifier, onSaveAndExit: () ->
         }
     }
 
-    val cyan = Color(0xFF00CFFF)
-    val electricBlue = Color(0xFF287BFF)
-    val navy = Color(0xFF07111E)
+    val cyan = Color(0xFFBFC7D0)
+    val electricBlue = Color(0xFF858F9A)
+    val navy = Color(0xFF171C22)
     val panelShape = RoundedCornerShape(9.dp)
 
     Column(
         modifier.fillMaxWidth()
             .shadow(12.dp, panelShape, ambientColor = cyan.copy(alpha = .16f), spotColor = electricBlue.copy(alpha = .12f))
             .background(
-                Brush.linearGradient(listOf(Color(0xF0142638), Color(0xF0091423), Color(0xF0122032))),
+                Brush.linearGradient(listOf(Color(0xF0222932), Color(0xF0090C10), Color(0xF0171C22))),
                 panelShape
             )
-            .border(1.dp, Brush.linearGradient(listOf(cyan.copy(alpha = .78f), Color(0x664B82B8), electricBlue.copy(alpha = .62f))), panelShape)
+            .border(1.dp, Brush.linearGradient(listOf(cyan.copy(alpha = .78f), Color(0x66626D78), electricBlue.copy(alpha = .62f))), panelShape)
             .padding(12.dp),
         verticalArrangement = Arrangement.spacedBy(11.dp)
     ) {
         Box(Modifier.fillMaxWidth().height(2.dp).clip(RoundedCornerShape(2.dp))
-            .background(Brush.horizontalGradient(listOf(Color(0xFF10283B), cyan.copy(alpha = .82f), Color(0xFF10283B)))))
+            .background(Brush.horizontalGradient(listOf(Color(0xFF303943), cyan.copy(alpha = .82f), Color(0xFF303943)))))
         Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.SpaceBetween) {
             Column(verticalArrangement = Arrangement.spacedBy(3.dp)) {
                 Text("VYROX  /  SMART FRAME", color = cyan, fontSize = 12.sp, fontWeight = FontWeight.ExtraBold, letterSpacing = 1.1.sp)
-                Text("PRECISION OVERLAY · TRANSPARENT CANVAS", color = Color(0xFF9DB4C8), fontSize = 8.sp, fontWeight = FontWeight.SemiBold, letterSpacing = .45.sp)
+                Text("PRECISION OVERLAY · TRANSPARENT CANVAS", color = Color(0xFFBFC7D0), fontSize = 8.sp, fontWeight = FontWeight.SemiBold, letterSpacing = .45.sp)
             }
             Row(
-                Modifier.background(if (enabled) Color(0x3321D6FF) else Color(0x332C4155), RoundedCornerShape(20.dp))
-                    .border(1.dp, if (enabled) cyan.copy(alpha = .75f) else Color(0x665F7890), RoundedCornerShape(20.dp))
+                Modifier.background(if (enabled) Color(0x33BFC7D0) else Color(0x33222932), RoundedCornerShape(20.dp))
+                    .border(1.dp, if (enabled) cyan.copy(alpha = .75f) else Color(0x66626D78), RoundedCornerShape(20.dp))
                     .padding(horizontal = 9.dp, vertical = 5.dp),
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.spacedBy(5.dp)
             ) {
-                Box(Modifier.size(6.dp).background(if (enabled) cyan else Color(0xFF7C8B9A), RoundedCornerShape(50)))
-                Text(if (enabled) "ACTIVE" else "STANDBY", color = if (enabled) cyan else Color(0xFFB2C0CD), fontSize = 8.sp, fontWeight = FontWeight.ExtraBold)
+                Box(Modifier.size(6.dp).background(if (enabled) cyan else Color(0xFF929DA8), RoundedCornerShape(50)))
+                Text(if (enabled) "ACTIVE" else "STANDBY", color = if (enabled) cyan else Color(0xFFBFC7D0), fontSize = 8.sp, fontWeight = FontWeight.ExtraBold)
             }
         }
 
         Column(
             Modifier.fillMaxWidth()
-                .background(Color(0x66203348), RoundedCornerShape(7.dp))
-                .border(1.dp, Color(0x554F91B5), RoundedCornerShape(7.dp))
+                .background(Color(0x66222932), RoundedCornerShape(7.dp))
+                .border(1.dp, Color(0x55626D78), RoundedCornerShape(7.dp))
                 .padding(horizontal = 10.dp, vertical = 8.dp),
             verticalArrangement = Arrangement.spacedBy(3.dp)
         ) {
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
-                Text("RESIZE CURSOR", color = Color(0xFFB8D5E7), fontSize = 9.sp, fontWeight = FontWeight.Bold, letterSpacing = .7.sp)
+                Text("RESIZE CURSOR", color = Color(0xFFE0E5EA), fontSize = 9.sp, fontWeight = FontWeight.Bold, letterSpacing = .7.sp)
                 Text("${cursorSize} dp", color = cyan, fontSize = 10.sp, fontWeight = FontWeight.ExtraBold)
             }
             Slider(
@@ -105,11 +105,11 @@ fun SmartDrawingFrameControl(modifier: Modifier = Modifier, onSaveAndExit: () ->
                 valueRange = 22f..58f,
                 steps = 35,
                 colors = SliderDefaults.colors(
-                    thumbColor = Color(0xFFE7FAFF),
+                    thumbColor = Color(0xFFF0F2F4),
                     activeTrackColor = cyan,
-                    inactiveTrackColor = Color(0xFF29445A),
-                    activeTickColor = Color(0xFFB5F2FF),
-                    inactiveTickColor = Color(0xFF536A7E)
+                    inactiveTrackColor = Color(0xFF424B55),
+                    activeTickColor = Color(0xFFE0E5EA),
+                    inactiveTickColor = Color(0xFF68737E)
                 )
             )
         }
@@ -119,8 +119,8 @@ fun SmartDrawingFrameControl(modifier: Modifier = Modifier, onSaveAndExit: () ->
                 Modifier.weight(1f).height(46.dp)
                     .shadow(7.dp, RoundedCornerShape(7.dp), ambientColor = cyan.copy(alpha = .2f))
                     .background(
-                        if (enabled) Brush.linearGradient(listOf(Color(0xFF123B52), Color(0xFF102235)))
-                        else Brush.linearGradient(listOf(Color(0xFF0B263B), navy)),
+                        if (enabled) Brush.linearGradient(listOf(Color(0xFF303943), Color(0xFF222932)))
+                        else Brush.linearGradient(listOf(Color(0xFF171C22), navy)),
                         RoundedCornerShape(7.dp)
                     )
                     .border(1.dp, cyan.copy(alpha = .82f), RoundedCornerShape(7.dp))
@@ -139,8 +139,8 @@ fun SmartDrawingFrameControl(modifier: Modifier = Modifier, onSaveAndExit: () ->
             }
             Box(
                 Modifier.weight(1f).height(46.dp)
-                    .background(Brush.linearGradient(listOf(Color(0xFF26394B), Color(0xFF111D2B))), RoundedCornerShape(7.dp))
-                    .border(1.dp, Color(0xFF66849D), RoundedCornerShape(7.dp))
+                    .background(Brush.linearGradient(listOf(Color(0xFF303943), Color(0xFF171C22))), RoundedCornerShape(7.dp))
+                    .border(1.dp, Color(0xFF858F9A), RoundedCornerShape(7.dp))
                     .clickable {
                         if (!allowed) {
                             context.startActivity(Intent(Settings.ACTION_MANAGE_OVERLAY_PERMISSION, Uri.parse("package:" + context.packageName)))
@@ -152,12 +152,12 @@ fun SmartDrawingFrameControl(modifier: Modifier = Modifier, onSaveAndExit: () ->
                     },
                 contentAlignment = Alignment.Center
             ) {
-                Text("SAVE & EXIT", color = Color(0xFFE5F5FF), fontSize = 10.sp, fontWeight = FontWeight.ExtraBold, letterSpacing = .45.sp)
+                Text("SAVE & EXIT", color = Color(0xFFF0F2F4), fontSize = 10.sp, fontWeight = FontWeight.ExtraBold, letterSpacing = .45.sp)
             }
         }
         Text(
             "Drag the frame edges to reposition · use the corner grip to resize · SAVE AND OFF is also available in the notification.",
-            color = Color(0xFF8FA9BC), fontSize = 8.sp, lineHeight = 12.sp
+            color = Color(0xFFA5AFB9), fontSize = 8.sp, lineHeight = 12.sp
         )
     }
 }
