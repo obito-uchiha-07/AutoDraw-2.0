@@ -1140,6 +1140,7 @@ fun VyroxDashboard(page: String = "DRAWING", modifier: Modifier = Modifier) {
             }
             if (showSaveProjectDialog) {
                 AlertDialog(
+                    modifier = vyroxDialogEntranceModifier(),
                     onDismissRequest = { showSaveProjectDialog = false },
                     title = { Text("Save drawing project") },
                     text = { OutlinedTextField(value = projectName, onValueChange = { projectName = it }, label = { Text("Project name") }, singleLine = true) },
@@ -1162,6 +1163,7 @@ fun VyroxDashboard(page: String = "DRAWING", modifier: Modifier = Modifier) {
             }
             if (renameTarget != null) {
                 AlertDialog(
+                    modifier = vyroxDialogEntranceModifier(),
                     onDismissRequest = { renameTarget = null },
                     title = { Text("Rename project") },
                     text = { OutlinedTextField(value = renameValue, onValueChange = { renameValue = it.take(64) }, label = { Text("Project name") }, singleLine = true) },
@@ -1190,6 +1192,7 @@ fun VyroxDashboard(page: String = "DRAWING", modifier: Modifier = Modifier) {
                         else -> items.sortedByDescending { it.savedAt }
                     } }
                 AlertDialog(
+                    modifier = vyroxDialogEntranceModifier(),
                     onDismissRequest = { showProjectsDialog = false },
                     title = { Text("Saved projects") },
                     text = {
@@ -1315,6 +1318,7 @@ fun VyroxDashboard(page: String = "DRAWING", modifier: Modifier = Modifier) {
             if (confirmDeleteSelectedProjects) {
                 val selectedCount = savedProjects.count { it.id in selectedProjectIds }
                 AlertDialog(
+                    modifier = vyroxDialogEntranceModifier(),
                     onDismissRequest = { confirmDeleteSelectedProjects = false },
                     title = { Text("Delete selected projects?") },
                     text = { Text("This permanently removes $selectedCount selected project(s) and their saved images from this device.") },
@@ -1341,6 +1345,7 @@ fun VyroxDashboard(page: String = "DRAWING", modifier: Modifier = Modifier) {
             if (deleteProjectTarget != null) {
                 val target = deleteProjectTarget
                 AlertDialog(
+                    modifier = vyroxDialogEntranceModifier(),
                     onDismissRequest = { deleteProjectTarget = null },
                     title = { Text("Delete project?") },
                     text = { Text("“${target?.name.orEmpty()}” and its saved image will be permanently removed from this device.") },
@@ -1362,6 +1367,7 @@ fun VyroxDashboard(page: String = "DRAWING", modifier: Modifier = Modifier) {
             }
             if (confirmDeleteAllProjects) {
                 AlertDialog(
+                    modifier = vyroxDialogEntranceModifier(),
                     onDismissRequest = { confirmDeleteAllProjects = false },
                     title = { Text("Delete every project?") },
                     text = { Text("This permanently removes all saved project images from this device.") },
@@ -1598,5 +1604,27 @@ private fun ProjectActionsMenu(
             DropdownMenuItem(text = { Text("Export") }, onClick = onExport)
             DropdownMenuItem(text = { Text("Delete", color = Color(0xFFFF4568)) }, onClick = onDelete)
         }
+    }
+}
+
+@Composable
+private fun vyroxDialogEntranceModifier(): Modifier {
+    val context = LocalContext.current
+    val duration = vyroxMotionDuration(context, 220)
+    val scale = remember(duration) {
+        androidx.compose.animation.core.Animatable(if (duration == 0) 1f else .92f)
+    }
+    LaunchedEffect(scale) {
+        if (duration > 0) {
+            scale.animateTo(
+                1f,
+                animationSpec = tween(duration, easing = androidx.compose.animation.core.FastOutSlowInEasing)
+            )
+        }
+    }
+    return Modifier.graphicsLayer {
+        scaleX = scale.value
+        scaleY = scale.value
+        alpha = if (duration == 0) 1f else ((scale.value - .92f) / .08f).coerceIn(0f, 1f)
     }
 }
