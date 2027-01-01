@@ -88,6 +88,11 @@ fun FloatingLauncherControls(modifier: Modifier = Modifier, compact: Boolean = f
         animationSpec = infiniteRepeatable(tween(1100), RepeatMode.Reverse),
         label = "controllerGlowPulse"
     )
+    val shineOffset by pulseTransition.animateFloat(
+        initialValue = -72f, targetValue = 72f,
+        animationSpec = infiniteRepeatable(tween(1650), RepeatMode.Restart),
+        label = "floatingMetallicShine"
+    )
     val trackOn by animateColorAsState(
         targetValue = if (enabled) Color(0xFF303943) else Color(0xFF20262D),
         label = "floatingTrack"
@@ -156,6 +161,15 @@ fun FloatingLauncherControls(modifier: Modifier = Modifier, compact: Boolean = f
                 .padding(3.dp),
             contentAlignment = Alignment.CenterStart
         ) {
+            if (enabled) {
+                Box(
+                    Modifier.matchParentSize()
+                        .graphicsLayer { translationX = shineOffset }
+                        .background(Brush.horizontalGradient(
+                            listOf(Color.Transparent, Color.White.copy(alpha = 0.12f), Color.Transparent)
+                        ))
+                )
+            }
             Box(
                 modifier = Modifier
                     .offset(x = knobOffset)
