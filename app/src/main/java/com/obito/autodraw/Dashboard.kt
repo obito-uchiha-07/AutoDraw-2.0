@@ -1104,11 +1104,18 @@ fun VyroxDashboard(page: String = "DRAWING", modifier: Modifier = Modifier) {
                                 }
                             }
                             if (page == "DRAWING_VIEW") {
-                            PanelCard("DRAWING VIEW", "") {
+                                // Keep the live preview as the primary compact surface.
+                                // The former nested PanelCard duplicated borders and wasted
+                                // vertical space on smaller screens.
                                 VyroxLiveCenter(
-                                    plan = strokePlan, completedStrokes = completedStrokes, drawingActive = drawingActive,
-                                    paused = drawingPaused, events = events, sessionActive = imageUri != null || strokePlan != null,
-                                    currentMode = mode, currentSubMode = subMode, processing = processing, sessionMessage = sessionMessage,
+                                    plan = strokePlan,
+                                    completedStrokes = completedStrokes,
+                                    drawingActive = drawingActive,
+                                    paused = drawingPaused,
+                                    currentMode = mode,
+                                    currentSubMode = subMode,
+                                    processing = processing,
+                                    sessionMessage = sessionMessage,
                                     onPreviousColor = {
                                         VyroxDrawingSession.backToPreviousColor()
                                         sessionMessage = VyroxDrawingSession.status
@@ -1118,7 +1125,6 @@ fun VyroxDashboard(page: String = "DRAWING", modifier: Modifier = Modifier) {
                                         sessionMessage = VyroxDrawingSession.status
                                     }
                                 )
-                            }
                             }
                             if (page == "PERMISSIONS") {
                             PanelCard("DEVICE READINESS", "LOCAL CHECKS BEFORE DRAWING") {
