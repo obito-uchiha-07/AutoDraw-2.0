@@ -92,12 +92,12 @@ fun FloatingLauncherControls(modifier: Modifier = Modifier, compact: Boolean = f
     val pulseTransition = rememberInfiniteTransition(label = "controllerGlow")
     val animatedGlow by pulseTransition.animateFloat(
         initialValue = 7f, targetValue = 14f,
-        animationSpec = infiniteRepeatable(tween(vyroxMotionDuration(context, 1100).coerceAtLeast(1)), RepeatMode.Reverse),
+        animationSpec = if (motionEnabled) infiniteRepeatable(tween(vyroxMotionDuration(context, 1100)), RepeatMode.Reverse) else tween(0),
         label = "controllerGlowPulse"
     )
     val animatedShine by pulseTransition.animateFloat(
         initialValue = -72f, targetValue = 72f,
-        animationSpec = infiniteRepeatable(tween(vyroxMotionDuration(context, 1650).coerceAtLeast(1)), RepeatMode.Restart),
+        animationSpec = if (motionEnabled) infiniteRepeatable(tween(vyroxMotionDuration(context, 1650)), RepeatMode.Restart) else tween(0),
         label = "floatingMetallicShine"
     )
     // Avoid running infinite 1 ms loops when Android's animator scale is zero.
