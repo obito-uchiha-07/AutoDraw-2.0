@@ -269,7 +269,9 @@ fun VyroxDashboard(page: String = "DRAWING", modifier: Modifier = Modifier) {
     var savedProjects by remember { mutableStateOf(VyroxProjectStore.list(context)) }
     var projectSearch by remember { mutableStateOf("") }
     var projectSort by remember { mutableStateOf("Newest") }
+    var projectSortSelection by remember { mutableStateOf<String?>("Newest") }
     var projectLayout by remember { mutableStateOf("List") }
+    var projectLayoutSelection by remember { mutableStateOf<String?>("List") }
     var renameTarget by remember { mutableStateOf<VyroxSavedProject?>(null) }
     var renameValue by remember { mutableStateOf("") }
     var projectMenuTargetId by remember { mutableStateOf<String?>(null) }
@@ -1289,12 +1291,18 @@ fun VyroxDashboard(page: String = "DRAWING", modifier: Modifier = Modifier) {
                             OutlinedTextField(value = projectSearch, onValueChange = { projectSearch = it }, label = { Text("Search projects") }, singleLine = true, modifier = Modifier.fillMaxWidth())
                             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                                 listOf("Newest", "Oldest", "Name").forEach { option ->
-                                    FilterChip(selected = projectSort == option, onClick = { projectSort = if (projectSort == option) "Newest" else option }, label = { Text(option) })
+                                    FilterChip(selected = projectSortSelection == option, onClick = {
+                                        projectSortSelection = if (projectSortSelection == option) null else option
+                                        projectSort = projectSortSelection ?: "Newest"
+                                    }, label = { Text(option) })
                                 }
                             }
                             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                                 listOf("List", "Grid").forEach { option ->
-                                    FilterChip(selected = projectLayout == option, onClick = { projectLayout = if (projectLayout == option) "List" else option }, label = { Text("$option view") })
+                                    FilterChip(selected = projectLayoutSelection == option, onClick = {
+                                        projectLayoutSelection = if (projectLayoutSelection == option) null else option
+                                        projectLayout = projectLayoutSelection ?: "List"
+                                    }, label = { Text("$option view") })
                                 }
                             }
                             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(5.dp)) {
