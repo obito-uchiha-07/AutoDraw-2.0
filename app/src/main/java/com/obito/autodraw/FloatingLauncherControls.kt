@@ -39,14 +39,18 @@ import com.obito.autodraw.overlay.VyroxFloatingService
 @Composable
 fun FloatingLauncherControls(modifier: Modifier = Modifier, compact: Boolean = false) {
     val context = LocalContext.current
-    var enabled by remember { mutableStateOf(false) }
+    val floatingPrefs = remember(context) {
+        context.getSharedPreferences("vyrox_floating_position", android.content.Context.MODE_PRIVATE)
+    }
+    // Read the saved state on the first composition so the launcher never flashes
+    // the wrong ON/OFF state while its lifecycle refresh is starting.
+    var enabled by remember(floatingPrefs) {
+        mutableStateOf(floatingPrefs.getBoolean("enabled", false))
+    }
     val hasPermission = Build.VERSION.SDK_INT < Build.VERSION_CODES.M || Settings.canDrawOverlays(context)
 
     fun refreshEnabledState() {
-        enabled = context.getSharedPreferences(
-            "vyrox_floating_position",
-            android.content.Context.MODE_PRIVATE
-        ).getBoolean("enabled", false)
+        enabled = floatingPrefs.getBoolean("enabled", false)
     }
     val hostLifecycle = (context as? androidx.activity.ComponentActivity)?.lifecycle
     var hostResumed by remember { mutableStateOf(true) }
