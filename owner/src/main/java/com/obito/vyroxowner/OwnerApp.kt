@@ -23,6 +23,7 @@ import androidx.compose.material3.ModalDrawerSheet
 import androidx.compose.material3.ModalNavigationDrawer
 import androidx.compose.material3.NavigationDrawerItem
 import androidx.compose.material3.OutlinedTextField
+import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Switch
@@ -226,7 +227,7 @@ private fun OwnerLoginScreen(baseUrl: String, onBaseUrlChange: (String) -> Unit,
             Column(Modifier.padding(18.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
                 Text("OWNER SIGN IN", color = OwnerText, fontWeight = FontWeight.Bold)
                 OutlinedTextField(baseUrl, onBaseUrlChange, modifier = Modifier.fillMaxWidth(), label = { Text("HTTPS Worker URL") }, singleLine = true)
-                OutlinedTextField(ownerKey, onOwnerKeyChange, modifier = Modifier.fillMaxWidth(), label = { Text("Owner access key") }, singleLine = true)
+                OutlinedTextField(ownerKey, onOwnerKeyChange, modifier = Modifier.fillMaxWidth(), label = { Text("Owner access key") }, singleLine = true, visualTransformation = PasswordVisualTransformation())
                 if (message.isNotBlank()) Text(message, color = Color(0xFFE2B9B9), fontSize = 12.sp)
                 Button(onClick = onLogin, enabled = !loading && baseUrl.startsWith("https://") && ownerKey.isNotBlank(), modifier = Modifier.fillMaxWidth(), colors = ButtonDefaults.buttonColors(containerColor = OwnerRaised, contentColor = OwnerText)) {
                     Text(if (loading) "CONNECTING..." else "CONNECT TO VYROX SERVER")
