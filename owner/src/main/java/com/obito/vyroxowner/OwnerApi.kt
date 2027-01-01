@@ -12,7 +12,10 @@ data class OwnerDashboardData(
     val onlineFiveMinutes: Int,
     val blockedUsers: Int,
     val events: Int,
-    val maintenance: Boolean
+    val maintenance: Boolean,
+    val activeDaily: Int = 0,
+    val activeWeekly: Int = 0,
+    val activeMonthly: Int = 0
 )
 
 data class OwnerUserData(
@@ -44,7 +47,8 @@ object OwnerApi {
         val j = request(baseUrl, "/v1/owner/dashboard", token = token)
         return OwnerDashboardData(
             j.optInt("total_users"), j.optInt("online_5m"),
-            j.optInt("blocked_users"), j.optInt("events"), j.optBoolean("maintenance")
+            j.optInt("blocked_users"), j.optInt("events"), j.optBoolean("maintenance"),
+            j.optInt("active_daily"), j.optInt("active_weekly"), j.optInt("active_monthly")
         )
     }
 
