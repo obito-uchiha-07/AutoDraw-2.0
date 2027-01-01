@@ -390,6 +390,7 @@ class SmartDrawingFrameService : Service() {
     }
 
     private inner class FrameView : View(this@SmartDrawingFrameService) {
+        init { setLayerType(View.LAYER_TYPE_SOFTWARE, null) }
         private val density = resources.displayMetrics.density
         private val outerPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
             color = getSharedPreferences(PREFS, MODE_PRIVATE).getInt("frame_color", 0xFFB8C1CA.toInt())
