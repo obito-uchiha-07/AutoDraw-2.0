@@ -1026,7 +1026,7 @@ private fun VyroxWePlayRegistrationPage(
     onConfirmed: (String) -> Unit
 ) {
     var userId by rememberSaveable { mutableStateOf(initialUserId) }
-    var agreed by rememberSaveable { mutableStateOf(false) }
+    var lookupAttempted by rememberSaveable { mutableStateOf(false) }
     val validId = userId.length in 5..15 && userId.all { it.isDigit() }
 
     Column(
@@ -1060,7 +1060,7 @@ private fun VyroxWePlayRegistrationPage(
                 fontWeight = FontWeight.Bold, letterSpacing = 1.7.sp)
             Text("Connect WePlay", color = Color(0xFFF0F2F4), fontSize = 27.sp,
                 fontWeight = FontWeight.ExtraBold)
-            Text("Enter your WePlay ID to continue to Permission Center.",
+            Text("Enter your WePlay ID. VYROX must find the matching profile before you can confirm.",
                 color = Color(0xFFA5AFB9), fontSize = 12.sp)
         }
         Surface(
@@ -1080,7 +1080,10 @@ private fun VyroxWePlayRegistrationPage(
                     fontWeight = FontWeight.Bold, letterSpacing = .7.sp)
                 OutlinedTextField(
                     value = userId,
-                    onValueChange = { value -> userId = value.filter { it.isDigit() }.take(15); agreed = false },
+                    onValueChange = { value ->
+                        userId = value.filter { it.isDigit() }.take(15)
+                        lookupAttempted = false
+                    },
                     modifier = Modifier.fillMaxWidth(),
                     singleLine = true,
                     placeholder = { Text("Enter numeric WePlay ID", color = Color(0xFF858F9A)) },
@@ -1093,89 +1096,40 @@ private fun VyroxWePlayRegistrationPage(
                         cursorColor = Color(0xFFBFC7D0)
                     )
                 )
-                Text("Use the numeric ID shown on your WePlay profile.",
+                Button(
+                    onClick = { lookupAttempted = true },
+                    enabled = validId,
+                    modifier = Modifier.fillMaxWidth().height(46.dp),
+                    shape = RoundedCornerShape(12.dp),
+                    colors = ButtonDefaults.buttonColors(
+                        containerColor = Color(0xFFBFC7D0),
+                        contentColor = Color(0xFF090C10),
+                        disabledContainerColor = Color(0xFF343D47),
+                        disabledContentColor = Color(0xFF858F9A)
+                    )
+                ) {
+                    Text("FIND MY PROFILE", fontSize = 11.sp, fontWeight = FontWeight.ExtraBold)
+                }
+                Text("Only a successful authorized WePlay lookup can show profile confirmation.",
                     color = Color(0xFF858F9A), fontSize = 10.sp)
             }
         }
-        if (validId) {
+        if (lookupAttempted) {
             Surface(
                 modifier = Modifier.fillMaxWidth(),
                 color = Color(0xFF171C22),
-                shape = RoundedCornerShape(18.dp),
+                shape = RoundedCornerShape(16.dp),
                 border = androidx.compose.foundation.BorderStroke(1.dp, Color(0xFF858F9A))
             ) {
-                Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                    Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-                        Text("PROFILE CONFIRMATION", color = Color(0xFFF0F2F4), fontSize = 12.sp,
-                            fontWeight = FontWeight.Bold, letterSpacing = .6.sp)
-                        Spacer(Modifier.weight(1f))
-                        Text("ID ENTERED", color = Color(0xFFBFC7D0), fontSize = 9.sp, fontWeight = FontWeight.Bold)
-                    }
-                    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                        Box(
-                            Modifier.size(62.dp).background(Color(0xFF222932), RoundedCornerShape(31.dp)),
-                            contentAlignment = Alignment.Center
-                        ) {
-                            Text("◉", color = Color(0xFFBFC7D0), fontSize = 27.sp)
-                        }
-                        Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
-                            Text("WePlay profile details", color = Color(0xFFF0F2F4), fontSize = 13.sp,
-                                fontWeight = FontWeight.Bold)
-                            Text("Live profile lookup is not connected yet",
-                                color = Color(0xFF858F9A), fontSize = 10.sp)
-                        }
-                    }
-                    HorizontalDivider(color = Color(0xFF626D78).copy(alpha = .55f))
-                    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-                        Text("WePlay User ID", color = Color(0xFFA5AFB9), fontSize = 11.sp)
-                        Text(userId, color = Color(0xFFF0F2F4), fontSize = 12.sp, fontWeight = FontWeight.Bold)
-                    }
-                    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-                        Text("Nickname", color = Color(0xFFA5AFB9), fontSize = 11.sp)
-                        Text("Unavailable", color = Color(0xFF858F9A), fontSize = 11.sp)
-                    }
-                    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-                        Text("Charm", color = Color(0xFFA5AFB9), fontSize = 11.sp)
-                        Text("Unavailable", color = Color(0xFF858F9A), fontSize = 11.sp)
-                    }
+                Column(Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(7.dp)) {
+                    Text("PROFILE LOOKUP UNAVAILABLE", color = Color(0xFFF0F2F4),
+                        fontSize = 12.sp, fontWeight = FontWeight.Bold)
                     Text(
-                        "This confirms only the ID you entered. It does not verify ownership of the WePlay account.",
-                        color = Color(0xFFBFC7D0), fontSize = 10.sp
+                        "WePlay profile lookup is not connected to VYROX yet. This ID has not been verified. Profile confirmation and consent are intentionally locked until an authorized lookup is integrated.",
+                        color = Color(0xFFA5AFB9), fontSize = 11.sp
                     )
-                    HorizontalDivider(color = Color(0xFF626D78).copy(alpha = .55f))
-                    Row(verticalAlignment = Alignment.CenterVertically) {
-                        Checkbox(
-                            checked = agreed,
-                            onCheckedChange = { agreed = it },
-                            colors = CheckboxDefaults.colors(
-                                checkedColor = Color(0xFFBFC7D0),
-                                checkmarkColor = Color(0xFF090C10),
-                                uncheckedColor = Color(0xFF858F9A)
-                            )
-                        )
-                        Text("I agree to save the WePlay ID I entered and continue.",
-                            color = Color(0xFFE0E5EA), fontSize = 11.sp)
-                    }
-                    Button(
-                        onClick = { onConfirmed(userId) },
-                        enabled = agreed,
-                        modifier = Modifier.fillMaxWidth().height(46.dp),
-                        shape = RoundedCornerShape(12.dp),
-                        colors = ButtonDefaults.buttonColors(
-                            containerColor = Color(0xFFBFC7D0),
-                            contentColor = Color(0xFF090C10),
-                            disabledContainerColor = Color(0xFF343D47),
-                            disabledContentColor = Color(0xFF858F9A)
-                        )
-                    ) {
-                        Text("CONFIRM ID & CONTINUE", fontSize = 11.sp,
-                            fontWeight = FontWeight.ExtraBold, letterSpacing = .5.sp)
-                    }
                 }
             }
-        } else {
-            Text("Enter a valid numeric ID to display the confirmation section.",
-                modifier = Modifier.fillMaxWidth(), color = Color(0xFF858F9A), fontSize = 10.sp)
         }
         Text("NEXT: PERMISSION CENTER", color = Color(0xFF858F9A), fontSize = 9.sp,
             fontWeight = FontWeight.Bold, letterSpacing = 1.2.sp)
