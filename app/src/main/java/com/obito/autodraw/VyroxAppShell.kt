@@ -336,8 +336,17 @@ private fun VyroxAppShellContent(theme: String, onThemeChange: (String) -> Unit)
                             color = ShellText, fontSize = VyroxDesign.TYPE_SECTION.sp, fontWeight = FontWeight.ExtraBold,
                             letterSpacing = .7.sp, maxLines = 1, softWrap = false
                         )
-                        if (!needsPermissionSetup) {
-                            Text("OBITO UCHIHA", color = ShellBlue, fontSize = 9.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.5.sp, maxLines = 1)
+                    }
+                    if (!needsPermissionSetup) {
+                        TextButton(
+                            onClick = {
+                                refreshSetupPermissions()
+                                page = VyroxPage.HOME
+                                VyroxNoticeBus.show("SCREEN REFRESHED")
+                            },
+                            contentPadding = PaddingValues(horizontal = 5.dp, vertical = 2.dp)
+                        ) {
+                            Text("↻", color = ShellBlue, fontSize = 20.sp, fontWeight = FontWeight.Bold)
                         }
                     }
                     if (!needsPermissionSetup && page != VyroxPage.DRAWING_VIEW) {
