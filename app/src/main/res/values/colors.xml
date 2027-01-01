@@ -1,5 +1,5 @@
 <resources>
-    <color name="vyrox_background">#090C10</color>
-    <color name="vyrox_violet">#858F9A</color>
-    <color name="vyrox_blue">#BFC7D0</color>
+    <color name="vyrox_background">#08080B</color>
+    <color name="vyrox_violet">#B3123A</color>
+    <color name="vyrox_blue">#FF1744</color>
 </resources>
