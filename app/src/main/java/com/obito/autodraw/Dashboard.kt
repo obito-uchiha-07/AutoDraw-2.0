@@ -299,6 +299,8 @@ fun VyroxDashboard(page: String = "DRAWING", modifier: Modifier = Modifier) {
     var events by remember { mutableStateOf(listOf("VYROX initialized · local preview engine ready")) }
     var sessionMessage by remember { mutableStateOf("READY · SELECT AN IMAGE") }
     var currentColorIndex by remember { mutableIntStateOf(-1) }
+    var showPaletteColors by remember { mutableStateOf(false) }
+    var selectedPalettePreviewIndex by remember { mutableIntStateOf(0) }
     var completedColors by remember { mutableIntStateOf(0) }
     var paused by remember { mutableStateOf(false) }
 
@@ -1005,7 +1007,49 @@ fun VyroxDashboard(page: String = "DRAWING", modifier: Modifier = Modifier) {
                                                 RoundedCornerShape(3.dp)
                                             ).border(1.dp, MaterialTheme.colorScheme.onSurface, RoundedCornerShape(3.dp)))
                                             Text("SLOT 1 · BLACK · " + (ColorPalette.hexAt(0) ?: "#000000"),
-                                                color = MaterialTheme.colorScheme.onSurface, fontSize = 9.sp)
+                                                color = MaterialTheme.colorScheme.onSurface, fontSize = 9.sp,
+                                                modifier = Modifier.weight(1f))
+                                            SmallButton(if (showPaletteColors) "HIDE COLORS" else "SHOW COLORS") {
+                                                showPaletteColors = !showPaletteColors
+                                            }
+                                        }
+                                        if (showPaletteColors) {
+                                            val visibleSlots = if (mode == "12-SHADE") 12 else 120
+                                            Column(verticalArrangement = Arrangement.spacedBy(5.dp)) {
+                                                (0 until visibleSlots).chunked(10).forEach { slots ->
+                                                    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+                                                        slots.forEach { slot ->
+                                                            val swatch = Color(ColorPalette.swatchAt(slot) ?: android.graphics.Color.BLACK)
+                                                            val isSelected = selectedPalettePreviewIndex == slot
+                                                            val markerColor = if (swatch.luminance() > .55f) Color.Black else Color.White
+                                                            Box(
+                                                                Modifier.weight(1f).aspectRatio(1f)
+                                                                    .clip(RoundedCornerShape(3.dp))
+                                                                    .background(swatch)
+                                                                    .border(
+                                                                        if (isSelected) 2.dp else 1.dp,
+                                                                        if (isSelected) markerColor else MaterialTheme.colorScheme.outline.copy(alpha = .45f),
+                                                                        RoundedCornerShape(3.dp)
+                                                                    )
+                                                                    .clickable { selectedPalettePreviewIndex = slot },
+                                                                contentAlignment = Alignment.TopEnd
+                                                            ) {
+                                                                if (isSelected) {
+                                                                    Text("✓", color = markerColor, fontSize = 8.sp,
+                                                                        fontWeight = FontWeight.Black,
+                                                                        modifier = Modifier.padding(end = 1.dp, top = 0.dp))
+                                                                }
+                                                            }
+                                                        }
+                                                    }
+                                                }
+                                                Text(
+                                                    "SELECTED · " + (selectedPalettePreviewIndex + 1) + " · " +
+                                                        (ColorPalette.colorNameAt(selectedPalettePreviewIndex) ?: "COLOUR") + " · " +
+                                                        (ColorPalette.hexAt(selectedPalettePreviewIndex) ?: ""),
+                                                    color = Cyan, fontSize = 8.sp, fontWeight = FontWeight.Bold
+                                                )
+                                            }
                                         }
                                     }
                                 }
