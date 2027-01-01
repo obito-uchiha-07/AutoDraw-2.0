@@ -7,7 +7,6 @@ import androidx.compose.animation.fadeIn
 import androidx.compose.animation.scaleIn
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.AnimatedContent
-import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.background
@@ -26,8 +25,8 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 
-private val LiveNeon = Color(0xFFBFC7D0)
-private val LiveMuted = Color(0xFF929DA8)
+private val LiveNeon = Color(0xFF00CFFF)
+private val LiveMuted = Color(0xFF91A9BB)
 
 @Composable
 fun VyroxLiveCenter(
@@ -46,7 +45,7 @@ fun VyroxLiveCenter(
     val colorIndex = VyroxDrawingSession.requiredColorIndex
     val swatch = if (colorIndex in 0 until ColorPalette.SLOT_COUNT) Color(ColorPalette.swatchAt(colorIndex) ?: android.graphics.Color.BLACK) else LiveNeon
     val status = when { processing -> "PREPARING"; drawingActive && paused -> "PAUSED"; drawingActive -> "DRAWING"; total > 0 && completed >= total -> "COMPLETE"; plan != null -> "READY"; else -> "WAITING" }
-    val statusColor = when (status) { "DRAWING", "READY", "COMPLETE" -> Color(0xFFB8C1CA); "PAUSED" -> Color(0xFFFFB547); "PREPARING" -> Color(0xFF89939E); else -> LiveMuted }
+    val statusColor = when (status) { "DRAWING", "READY", "COMPLETE" -> Color(0xFF00CFFF); "PAUSED" -> Color(0xFFFFB547); "PREPARING" -> Color(0xFF89939E); else -> LiveMuted }
 
     Column(Modifier.fillMaxWidth().shadow(8.dp, RoundedCornerShape(5.dp), ambientColor = VyroxDesign.AmbientCyan, spotColor = VyroxDesign.AmbientBlue)
         .background(VyroxDesign.GlassBrush, RoundedCornerShape(5.dp))
@@ -82,7 +81,7 @@ fun VyroxLiveCenter(
                 AnimatedContent(targetState = completed, transitionSpec = { fadeIn(tween(vyroxMotionDuration(context, 140))) togetherWith fadeOut(tween(vyroxMotionDuration(context, 100))) }, label = "strokeCounter") { value -> Text("$value / $total strokes", color = LiveMuted, fontSize = 10.sp) }
             }
             val animatedProgress by animateFloatAsState(completed.toFloat() / total, tween(vyroxMotionDuration(context, 420)), label = "liveProgressFill")
-            LinearProgressIndicator(progress = { animatedProgress }, modifier = Modifier.fillMaxWidth().height(5.dp), color = Color(0xFF89939E))
+            LinearProgressIndicator(progress = { animatedProgress }, modifier = Modifier.fillMaxWidth().height(5.dp), color = Color(0xFF00CFFF))
             AnimatedVisibility(
                 visible = completed >= total,
                 enter = fadeIn(tween(vyroxMotionDuration(context, 180))) + scaleIn(initialScale = .82f, animationSpec = tween(vyroxMotionDuration(context, 240)))
@@ -94,8 +93,8 @@ fun VyroxLiveCenter(
             }
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(VyroxDesign.SPACE_1.dp)) {
                 MetricTile("REMAINING", remaining.toString(), LiveNeon, Modifier.weight(1f))
-                MetricTile("TIME LEFT", if (drawingActive && !paused) "%02d:%02d".format(eta / 60, eta % 60) else "—", Color(0xFF9AA4AE), Modifier.weight(1f))
-                MetricTile("DONE", "$percent%", Color(0xFFB8C1CA), Modifier.weight(1f))
+                MetricTile("TIME LEFT", if (drawingActive && !paused) "%02d:%02d".format(eta / 60, eta % 60) else "—", Color(0xFF287BFF), Modifier.weight(1f))
+                MetricTile("DONE", "$percent%", Color(0xFF7EDFFF), Modifier.weight(1f))
             }
         }
         if (paletteMode) {
