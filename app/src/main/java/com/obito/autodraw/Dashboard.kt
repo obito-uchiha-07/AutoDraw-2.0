@@ -1386,19 +1386,7 @@ fun VyroxDashboard(page: String = "DRAWING", modifier: Modifier = Modifier) {
                                     }
                                 )
                             }
-                            if (page == "PERMISSIONS") {
-                            PanelCard("DEVICE READINESS", "LOCAL CHECKS BEFORE DRAWING") {
-                                val am = context.getSystemService(android.content.Context.ACTIVITY_SERVICE) as ActivityManager
-                                val overlayAllowed = if (Build.VERSION.SDK_INT >= 23) Settings.canDrawOverlays(context) else true
-                                Text("ANDROID ${Build.VERSION.RELEASE} · API ${Build.VERSION.SDK_INT}", color = MaterialTheme.colorScheme.onSurface, fontSize = 10.sp)
-                                Text("MEMORY CLASS ${am.memoryClass} MB · LOW RAM ${am.isLowRamDevice}", color = Muted, fontSize = 9.sp)
-                                Text("ACCESSIBILITY · ${if (accessibilityEnabled) "ENABLED" else "NOT ENABLED"}", color = if (accessibilityEnabled) Neon else Color(0xFF929DA8), fontSize = 10.sp)
-                                Text("FLOATING OVERLAY · ${if (overlayAllowed) "ALLOWED" else "NOT ALLOWED"}", color = if (overlayAllowed) Neon else Color(0xFF929DA8), fontSize = 10.sp)
-                                if (!overlayAllowed) OutlinedButton(onClick = {
-                                    context.startActivity(Intent(Settings.ACTION_MANAGE_OVERLAY_PERMISSION, Uri.parse("package:${context.packageName}")))
-                                }, modifier = Modifier.fillMaxWidth()) { Text("ENABLE FLOATING OVERLAY") }
-                            }
-                            }
+
 
                         }
                 }
