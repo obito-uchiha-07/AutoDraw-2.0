@@ -1024,7 +1024,8 @@ private fun VyroxWePlayRegistrationPage(
     onConfirmed: (String) -> Unit
 ) {
     var userId by rememberSaveable { mutableStateOf(initialUserId) }
-    var lookupAttempted by rememberSaveable { mutableStateOf(false) }
+    var confirmationVisible by rememberSaveable { mutableStateOf(false) }
+    var userAgreed by rememberSaveable { mutableStateOf(false) }
     val validId = userId.length in 5..15 && userId.all { it.isDigit() }
 
     Column(
@@ -1058,7 +1059,7 @@ private fun VyroxWePlayRegistrationPage(
                 fontWeight = FontWeight.Bold, letterSpacing = 1.7.sp)
             Text("Connect WePlay", color = Color(0xFFF0F2F4), fontSize = 27.sp,
                 fontWeight = FontWeight.ExtraBold)
-            Text("Enter your WePlay ID. VYROX must find the matching profile before you can confirm.",
+            Text("Enter your WePlay ID, then confirm that the ID belongs to you.",
                 color = Color(0xFFA5AFB9), fontSize = 12.sp)
         }
         Surface(
@@ -1080,7 +1081,8 @@ private fun VyroxWePlayRegistrationPage(
                     value = userId,
                     onValueChange = { value ->
                         userId = value.filter { it.isDigit() }.take(15)
-                        lookupAttempted = false
+                        confirmationVisible = false
+                        userAgreed = false
                     },
                     modifier = Modifier.fillMaxWidth(),
                     singleLine = true,
@@ -1095,7 +1097,7 @@ private fun VyroxWePlayRegistrationPage(
                     )
                 )
                 Button(
-                    onClick = { lookupAttempted = true },
+                    onClick = { confirmationVisible = true; userAgreed = false },
                     enabled = validId,
                     modifier = Modifier.fillMaxWidth().height(46.dp),
                     shape = RoundedCornerShape(12.dp),
@@ -1106,26 +1108,50 @@ private fun VyroxWePlayRegistrationPage(
                         disabledContentColor = Color(0xFF858F9A)
                     )
                 ) {
-                    Text("FIND MY PROFILE", fontSize = 11.sp, fontWeight = FontWeight.ExtraBold)
+                    Text("CONTINUE TO ID CONFIRMATION", fontSize = 10.sp, fontWeight = FontWeight.ExtraBold)
                 }
-                Text("Only a successful authorized WePlay lookup can show profile confirmation.",
-                    color = Color(0xFF858F9A), fontSize = 10.sp)
             }
         }
-        if (lookupAttempted) {
+        if (confirmationVisible) {
             Surface(
                 modifier = Modifier.fillMaxWidth(),
                 color = Color(0xFF171C22),
                 shape = RoundedCornerShape(16.dp),
                 border = androidx.compose.foundation.BorderStroke(1.dp, Color(0xFF858F9A))
             ) {
-                Column(Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(7.dp)) {
-                    Text("PROFILE LOOKUP UNAVAILABLE", color = Color(0xFFF0F2F4),
+                Column(Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                    Text("CONFIRM YOUR WEPLAY ID", color = Color(0xFFF0F2F4),
                         fontSize = 12.sp, fontWeight = FontWeight.Bold)
+                    Text("Entered WePlay ID", color = Color(0xFFA5AFB9), fontSize = 10.sp)
+                    Text(userId, color = Color(0xFFF0F2F4), fontSize = 21.sp, fontWeight = FontWeight.Bold)
                     Text(
-                        "WePlay profile lookup is not connected to VYROX yet. This ID has not been verified. Profile confirmation and consent are intentionally locked until an authorized lookup is integrated.",
+                        "Live WePlay profile lookup is not connected yet. VYROX has not verified this ID or retrieved a nickname, photo, or charms. Open WePlay separately and check that this is your correct ID before continuing.",
                         color = Color(0xFFA5AFB9), fontSize = 11.sp
                     )
+                    Row(
+                        Modifier.fillMaxWidth().clickable { userAgreed = !userAgreed }
+                            .padding(vertical = 4.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(10.dp)
+                    ) {
+                        Checkbox(checked = userAgreed, onCheckedChange = { userAgreed = it })
+                        Text("I confirm this is my own WePlay ID and agree to continue.",
+                            color = Color(0xFFF0F2F4), fontSize = 11.sp)
+                    }
+                    Button(
+                        onClick = { onConfirmed(userId) },
+                        enabled = userAgreed,
+                        modifier = Modifier.fillMaxWidth().height(46.dp),
+                        shape = RoundedCornerShape(12.dp),
+                        colors = ButtonDefaults.buttonColors(
+                            containerColor = Color(0xFFBFC7D0),
+                            contentColor = Color(0xFF090C10),
+                            disabledContainerColor = Color(0xFF343D47),
+                            disabledContentColor = Color(0xFF858F9A)
+                        )
+                    ) {
+                        Text("I AGREE · CONTINUE", fontSize = 11.sp, fontWeight = FontWeight.ExtraBold)
+                    }
                 }
             }
         }
