@@ -42,6 +42,8 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.viewinterop.AndroidView
+import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.Brush
@@ -1026,7 +1028,76 @@ private fun VyroxWePlayRegistrationPage(
     var userId by rememberSaveable { mutableStateOf(initialUserId) }
     var confirmationVisible by rememberSaveable { mutableStateOf(false) }
     var userAgreed by rememberSaveable { mutableStateOf(false) }
-    val validId = userId.length in 5..15 && userId.all { it.isDigit() }
+    var profileState by remember { mutableStateOf<WePlayProfileState>(WePlayProfileState.Idle) }
+    var webView by remember { mutableStateOf<android.webkit.WebView?>(null) }
+    var lookupJob by remember { mutableStateOf<kotlinx.coroutines.Job?>(null) }
+    val lookupScope = rememberCoroutineScope()
+    val profileCache = remember { mutableMapOf<String, Pair<Long, WePlayData>>() }
+    val validId = userId.length in 6..15 && userId.all { it.isDigit() }
+
+    // Keep the WebView attached to the Compose hierarchy. It is visually hidden,
+    // but remains attached so Android does not throttle its page timers.
+    androidx.compose.ui.viewinterop.AndroidView(
+        factory = { viewContext ->
+            android.webkit.WebView(viewContext).apply {
+                settings.javaScriptEnabled = true
+                settings.domStorageEnabled = true
+                settings.useWideViewPort = true
+                settings.loadWithOverviewMode = true
+                setBackgroundColor(android.graphics.Color.TRANSPARENT)
+            }.also { webView = it }
+        },
+        modifier = Modifier.size(1.dp).alpha(0.01f)
+    )
+
+    DisposableEffect(Unit) {
+        onDispose {
+            lookupJob?.cancel()
+            webView?.stopLoading()
+            webView?.destroy()
+            webView = null
+        }
+    }
+
+    fun submitLookup(uid: String) {
+        lookupJob?.cancel()
+        userAgreed = false
+        confirmationVisible = true
+        profileState = WePlayProfileState.Loading
+
+        val cached = profileCache[uid]
+        if (cached != null && android.os.SystemClock.elapsedRealtime() - cached.first < 10 * 60 * 1000L) {
+            val data = cached.second
+            profileState = WePlayProfileState.Verified(data.uid, data.nickname, data.charm, data.profilePicUrl)
+            return
+        }
+        profileCache.remove(uid)
+
+        lookupJob = lookupScope.launch {
+            try {
+                var host = webView
+                repeat(60) {
+                    if (host != null) return@repeat
+                    kotlinx.coroutines.delay(50L)
+                    host = webView
+                }
+                val attachedWebView = host
+                    ?: throw IllegalStateException("Profile checker is not ready. Please try again.")
+                val data = WePlayWebViewScraper.lookup(uid, attachedWebView)
+                profileCache[uid] = android.os.SystemClock.elapsedRealtime() to data
+                profileState = WePlayProfileState.Verified(
+                    data.uid, data.nickname, data.charm, data.profilePicUrl
+                )
+            } catch (cancelled: kotlinx.coroutines.CancellationException) {
+                throw cancelled
+            } catch (error: Throwable) {
+                profileState = WePlayProfileState.UnverifiedFallback(
+                    uid,
+                    error.message ?: "Profile details are temporarily unavailable."
+                )
+            }
+        }
+    }
 
     Column(
         Modifier.fillMaxSize().background(Color(0xFF090C10)).statusBarsPadding()
@@ -1080,9 +1151,11 @@ private fun VyroxWePlayRegistrationPage(
                 OutlinedTextField(
                     value = userId,
                     onValueChange = { value ->
+                        lookupJob?.cancel()
                         userId = value.filter { it.isDigit() }.take(15)
                         confirmationVisible = false
                         userAgreed = false
+                        profileState = WePlayProfileState.Idle
                     },
                     modifier = Modifier.fillMaxWidth(),
                     singleLine = true,
@@ -1097,7 +1170,7 @@ private fun VyroxWePlayRegistrationPage(
                     )
                 )
                 Button(
-                    onClick = { confirmationVisible = true; userAgreed = false },
+                    onClick = { submitLookup(userId) },
                     enabled = validId,
                     modifier = Modifier.fillMaxWidth().height(46.dp),
                     shape = RoundedCornerShape(12.dp),
@@ -1112,7 +1185,10 @@ private fun VyroxWePlayRegistrationPage(
                 }
             }
         }
+
         if (confirmationVisible) {
+            val verified = profileState as? WePlayProfileState.Verified
+            val isLoading = profileState is WePlayProfileState.Loading
             Surface(
                 modifier = Modifier.fillMaxWidth(),
                 color = Color(0xFF171C22),
@@ -1133,11 +1209,38 @@ private fun VyroxWePlayRegistrationPage(
                                 .border(1.dp, Color(0xFF626D78), RoundedCornerShape(12.dp)),
                             contentAlignment = Alignment.Center
                         ) {
-                            Text("?", color = Color(0xFFBFC7D0), fontSize = 27.sp, fontWeight = FontWeight.Bold)
+                            val photoUrl = verified?.profilePicUrl
+                            if (!photoUrl.isNullOrBlank()) {
+                                coil.compose.AsyncImage(
+                                    model = coil.request.ImageRequest.Builder(LocalContext.current)
+                                        .data(photoUrl)
+                                        .diskCachePolicy(coil.request.CachePolicy.ENABLED)
+                                        .memoryCachePolicy(coil.request.CachePolicy.ENABLED)
+                                        .crossfade(true)
+                                        .build(),
+                                    contentDescription = "WePlay profile photo",
+                                    contentScale = androidx.compose.ui.layout.ContentScale.Crop,
+                                    modifier = Modifier.fillMaxSize().clip(RoundedCornerShape(12.dp))
+                                )
+                            } else if (isLoading) {
+                                CircularProgressIndicator(
+                                    modifier = Modifier.size(25.dp),
+                                    color = Color(0xFFBFC7D0),
+                                    strokeWidth = 2.dp
+                                )
+                            } else {
+                                Text("?", color = Color(0xFFBFC7D0), fontSize = 27.sp, fontWeight = FontWeight.Bold)
+                            }
                         }
                         Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                            Text("PROFILE: UNKNOWN", color = Color(0xFFF0F2F4), fontSize = 12.sp, fontWeight = FontWeight.Bold)
-                            Text("NICKNAME: UNKNOWN", color = Color(0xFFA5AFB9), fontSize = 10.sp)
+                            Text(
+                                verified?.nickname?.let { "PROFILE: $it" } ?: "PROFILE: UNKNOWN",
+                                color = Color(0xFFF0F2F4), fontSize = 12.sp, fontWeight = FontWeight.Bold
+                            )
+                            Text(
+                                verified?.nickname?.let { "NICKNAME: $it" } ?: "NICKNAME: UNKNOWN",
+                                color = Color(0xFFA5AFB9), fontSize = 10.sp
+                            )
                         }
                     }
                     Column(
@@ -1147,25 +1250,49 @@ private fun VyroxWePlayRegistrationPage(
                         Text("WEPLAY ID", color = Color(0xFFA5AFB9), fontSize = 9.sp, fontWeight = FontWeight.Bold)
                         Text(userId, color = Color(0xFFF0F2F4), fontSize = 21.sp, fontWeight = FontWeight.Bold)
                         HorizontalDivider(color = Color(0xFF626D78).copy(alpha = .5f))
-                        Text("CHARMS: UNKNOWN", color = Color(0xFFF0F2F4), fontSize = 11.sp, fontWeight = FontWeight.Bold)
+                        Text(
+                            verified?.charm?.let { "CHARMS: $it" } ?: "CHARMS: UNKNOWN",
+                            color = Color(0xFFF0F2F4), fontSize = 11.sp, fontWeight = FontWeight.Bold
+                        )
                     }
-                    Text(
-                        "Profile details and charms are temporarily unavailable. The ID shown above is the one you entered and has not been verified by WePlay.",
-                        color = Color(0xFFA5AFB9), fontSize = 11.sp
-                    )
+                    when (profileState) {
+                        WePlayProfileState.Loading -> {
+                            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                                CircularProgressIndicator(modifier = Modifier.size(15.dp), strokeWidth = 2.dp, color = Color(0xFFBFC7D0))
+                                Text("Verifying WePlay ID...", color = Color(0xFFBFC7D0), fontSize = 11.sp, fontWeight = FontWeight.Bold)
+                            }
+                        }
+                        is WePlayProfileState.Verified -> {
+                            Text("✓ PROFILE VERIFIED BY WEPLAY", color = Color(0xFF8FD5AE), fontSize = 10.sp, fontWeight = FontWeight.Bold)
+                        }
+                        else -> {
+                            Text(
+                                "Profile details and charms are temporarily unavailable. The ID shown above is the one you entered and has not been verified by WePlay.",
+                                color = Color(0xFFA5AFB9), fontSize = 11.sp
+                            )
+                        }
+                    }
                     Row(
-                        Modifier.fillMaxWidth().clickable { userAgreed = !userAgreed }
-                            .padding(vertical = 4.dp),
+                        Modifier.fillMaxWidth().clickable(enabled = verified != null) {
+                            userAgreed = !userAgreed
+                        }.padding(vertical = 4.dp),
                         verticalAlignment = Alignment.CenterVertically,
                         horizontalArrangement = Arrangement.spacedBy(10.dp)
                     ) {
-                        Checkbox(checked = userAgreed, onCheckedChange = { userAgreed = it })
-                        Text("I confirm this is my own WePlay ID and agree to continue.",
-                            color = Color(0xFFF0F2F4), fontSize = 11.sp)
+                        Checkbox(
+                            checked = userAgreed,
+                            enabled = verified != null,
+                            onCheckedChange = { userAgreed = it }
+                        )
+                        Text(
+                            "I confirm this is my own WePlay ID and agree to continue.",
+                            color = if (verified != null) Color(0xFFF0F2F4) else Color(0xFF858F9A),
+                            fontSize = 11.sp
+                        )
                     }
                     Button(
                         onClick = { onConfirmed(userId) },
-                        enabled = userAgreed,
+                        enabled = userAgreed && verified != null && !isLoading,
                         modifier = Modifier.fillMaxWidth().height(46.dp),
                         shape = RoundedCornerShape(12.dp),
                         colors = ButtonDefaults.buttonColors(
