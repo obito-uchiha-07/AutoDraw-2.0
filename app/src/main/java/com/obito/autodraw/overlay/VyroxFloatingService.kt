@@ -17,6 +17,7 @@ import android.view.Gravity
 import android.view.MotionEvent
 import android.view.View
 import android.view.WindowManager
+import android.view.animation.OvershootInterpolator
 import android.widget.FrameLayout
 import android.widget.ImageView
 import android.widget.LinearLayout
@@ -208,7 +209,8 @@ class VyroxFloatingService : Service() {
                 }
                 MotionEvent.ACTION_UP, MotionEvent.ACTION_CANCEL -> {
                     prefs.edit().putInt("x", lp.x).putInt("y", lp.y).apply()
-                    if (!moved && event.actionMasked == MotionEvent.ACTION_UP && !expanded) showExpanded()
+                    if (moved) springRelease(handle)
+                    else if (event.actionMasked == MotionEvent.ACTION_UP && !expanded) showExpanded()
                     true
                 }
                 else -> false
@@ -266,7 +268,8 @@ class VyroxFloatingService : Service() {
                     val a = bubble.getTag() as? IntArray
                     val moved = a != null && kotlin.math.abs(event.rawX.toInt() - a[2]) + kotlin.math.abs(event.rawY.toInt() - a[3]) > dp(6)
                     prefs.edit().putInt("x", lp.x).putInt("y", lp.y).apply()
-                    if (!moved) showExpanded()
+                    if (moved) springRelease(bubble)
+                    else showExpanded()
                     true
                 }
                 else -> true
@@ -566,6 +569,26 @@ class VyroxFloatingService : Service() {
                 else -> true
             }
         }
+    }
+
+    private fun springRelease(view: View) {
+        view.animate().cancel()
+        view.translationX = 0f
+        view.translationY = 0f
+        view.animate()
+            .translationX(dp(2).toFloat())
+            .translationY(-dp(2).toFloat())
+            .setDuration(115L)
+            .setInterpolator(OvershootInterpolator(1.15f))
+            .withEndAction {
+                view.animate()
+                    .translationX(0f)
+                    .translationY(0f)
+                    .setDuration(145L)
+                    .setInterpolator(OvershootInterpolator(.65f))
+                    .start()
+            }
+            .start()
     }
 
     private fun animateTextUpdate(view: TextView, nextText: String) {
