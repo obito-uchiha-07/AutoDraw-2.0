@@ -424,8 +424,10 @@ private fun VyroxAppShellContent(theme: String, onThemeChange: (String) -> Unit)
                     horizontalArrangement = Arrangement.spacedBy(7.dp)
                 ) {
                     Column(
-                        modifier = Modifier.width(24.dp).height(22.dp)
-                            .clickable { scope.launch { drawer.open() } }.padding(vertical = 5.dp),
+                        modifier = Modifier.width(40.dp).height(22.dp)
+                            .clickable {
+                                scope.launch { if (drawer.isOpen) drawer.close() else drawer.open() }
+                            }.padding(vertical = 5.dp),
                         verticalArrangement = Arrangement.spacedBy(5.dp),
                         horizontalAlignment = Alignment.Start
                     ) {
