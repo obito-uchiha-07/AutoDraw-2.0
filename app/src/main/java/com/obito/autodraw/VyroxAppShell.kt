@@ -623,7 +623,7 @@ private fun VyroxFirstLaunchPermissionSetup(
     onOpenOverlay: () -> Unit
 ) {
     Column(
-        Modifier.fillMaxSize().background(Color(0xFF08080B)).verticalScroll(rememberScrollState()).padding(horizontal = 16.dp, vertical = 14.dp),
+        Modifier.fillMaxSize().background(Color(0xFF08080B)).statusBarsPadding().verticalScroll(rememberScrollState()).padding(horizontal = 16.dp, vertical = 14.dp),
         verticalArrangement = Arrangement.spacedBy(12.dp),
         horizontalAlignment = Alignment.CenterHorizontally
     ) {
