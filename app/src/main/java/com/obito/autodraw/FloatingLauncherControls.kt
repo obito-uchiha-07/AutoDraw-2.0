@@ -205,7 +205,7 @@ fun FloatingLauncherControls(modifier: Modifier = Modifier, compact: Boolean = f
                 Box(
                     Modifier
                         .size(if (compact) 6.dp else 7.dp)
-                        .background(if (enabled) Color(0xFF65717D) else Color(0xFF657486), CircleShape)
+                        .background(if (enabled) Color(0xFF65717D) else Color(0xFF65717D), CircleShape)
                 )
             }
         }
