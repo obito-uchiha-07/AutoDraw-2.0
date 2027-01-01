@@ -18,7 +18,7 @@ class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         window.requestFeature(android.view.Window.FEATURE_NO_TITLE)
         super.onCreate(savedInstanceState)
-        window.statusBarColor = android.graphics.Color.rgb(8, 11, 19)
+        window.statusBarColor = android.graphics.Color.rgb(9, 12, 16)
         window.navigationBarColor = android.graphics.Color.rgb(8, 11, 19)
         setContent { VyroxAppShell() }
     }
