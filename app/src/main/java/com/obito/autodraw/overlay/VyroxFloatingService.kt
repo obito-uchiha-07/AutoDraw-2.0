@@ -919,7 +919,6 @@ class VyroxFloatingService : Service() {
             return START_NOT_STICKY
         }
         when (intent?.action) {
-            ACTION_REFRESH -> if (root != null) { if (expanded) showExpanded() else showBubble() }
             ACTION_TOGGLE_VISIBILITY -> {
                 if (root != null) {
                     removeCurrent()
@@ -958,7 +957,6 @@ class VyroxFloatingService : Service() {
     override fun onBind(intent: Intent?): IBinder? = null
 
     companion object {
-        const val ACTION_REFRESH = "com.obito.autodraw.REFRESH_FLOAT"
         const val ACTION_TOGGLE_VISIBILITY = "com.obito.autodraw.TOGGLE_FLOAT_VISIBILITY"
         const val ACTION_EXIT_APP = "com.obito.autodraw.EXIT_APP"
         private const val PREFS = "vyrox_floating_position"
