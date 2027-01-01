@@ -348,7 +348,7 @@ class VyroxFloatingService : Service() {
         val stop = controlButton("STOP").apply {
             textSize = 8f
             setOnClickListener {
-                android.app.AlertDialog.Builder(this@VyroxFloatingService)
+                val confirmation = android.app.AlertDialog.Builder(this@VyroxFloatingService)
                     .setTitle("Stop drawing?")
                     .setMessage("Stop the current drawing session? The last confirmed progress will be kept.")
                     .setNegativeButton("CANCEL", null)
@@ -360,7 +360,12 @@ class VyroxFloatingService : Service() {
                         statusLine.text = VyroxDrawingSession.status
                         Toast.makeText(this@VyroxFloatingService, "DRAWING STOPPED", Toast.LENGTH_SHORT).show()
                     }
-                    .show()
+                    .create()
+                confirmation.window?.setType(
+                    if (Build.VERSION.SDK_INT >= 26) WindowManager.LayoutParams.TYPE_APPLICATION_OVERLAY
+                    else WindowManager.LayoutParams.TYPE_PHONE
+                )
+                confirmation.show()
             }
         }
         controls.addView(stop, LinearLayout.LayoutParams(0, dp(30), 0.8f).apply {
