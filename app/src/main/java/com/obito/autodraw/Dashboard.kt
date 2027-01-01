@@ -691,7 +691,7 @@ fun VyroxDashboard(page: String = "DRAWING", modifier: Modifier = Modifier) {
                 }
                 addEvent("Preview ready · ${result.width}×${result.height}")
                 addEvent("Shared stroke plan generated · ${strokePlan?.strokes?.size ?: 0} local strokes")
-                sessionMessage = "PREVIEW READY · LOCAL PREVIEW ONLY"
+                sessionMessage = "PREVIEW READY · STUDIO READY"
                 if (mode in setOf("COLOR", "COLOR-QUANTIZATION") && ColorPalette.isLoaded && currentColorIndex < 0) currentColorIndex = 0
             } else if (result != null) {
                 addEvent("ERROR · preview ready but stroke plan could not be allocated")
