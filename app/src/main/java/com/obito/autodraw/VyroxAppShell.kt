@@ -261,7 +261,6 @@ private fun VyroxAppShellContent(theme: String, onThemeChange: (String) -> Unit)
 
     // Keep the main app shell mounted during first-run setup. This ensures the Home
     // header and Floating ON/OFF control are identical on first launch and later launches.
-    val needsPermissionSetup = !accessibilityGranted || !overlayGranted
     ModalNavigationDrawer(
         drawerState = drawer,
         gesturesEnabled = false,
@@ -358,9 +357,6 @@ private fun VyroxAppShellContent(theme: String, onThemeChange: (String) -> Unit)
                             colors = listOf(Color(0xFF697581).copy(alpha = .13f), Color(0xFF252C34).copy(alpha = .15f), Color(0xFF090C10)),
                             radius = 1250f
                         )
-                        VyroxPage.HELP -> Brush.linearGradient(
-                            listOf(Color(0xFF050608), Color(0xFF20252B), Color(0xFF0B0E12), Color(0xFF171C22))
-                        )
                         VyroxPage.HOME -> Brush.linearGradient(
                             listOf(Color(0xFF090C10), Color(0xFF303943), Color(0xFF151B22), Color(0xFF080B0F))
                         )
@@ -413,36 +409,24 @@ private fun VyroxAppShellContent(theme: String, onThemeChange: (String) -> Unit)
                                 radius = size.minDimension * .82f
                             ))
                         }
-                        VyroxPage.HELP -> {
-                            // Help uses a distinct graphite field with subtle diagonal metallic streaks.
-                            val streak = Color(0xFFBFC7D0).copy(alpha = .035f)
-                            for (i in -4..8) {
-                                val x = size.width * (i / 5f)
-                                drawLine(streak, androidx.compose.ui.geometry.Offset(x, 0f),
-                                    androidx.compose.ui.geometry.Offset(x + size.height * .55f, size.height),
-                                    strokeWidth = 10.dp.toPx())
-                            }
-                        }
                         else -> Unit
                     }
                 },
             containerColor = Color.Transparent,
             topBar = {
-                if (!needsPermissionSetup) Row(
+                Row(
                     Modifier.fillMaxWidth().statusBarsPadding().background(ShellBg).padding(horizontal = 12.dp, vertical = 5.dp),
                     verticalAlignment = Alignment.CenterVertically,
                     horizontalArrangement = Arrangement.spacedBy(7.dp)
                 ) {
-                    if (!needsPermissionSetup) {
-                        Column(
-                            modifier = Modifier.width(24.dp).height(22.dp)
-                                .clickable { scope.launch { drawer.open() } }.padding(vertical = 5.dp),
-                            verticalArrangement = Arrangement.spacedBy(5.dp),
-                            horizontalAlignment = Alignment.Start
-                        ) {
-                            Box(Modifier.width(19.dp).height(2.dp).background(ShellBlue, RoundedCornerShape(2.dp)))
-                            Box(Modifier.width(19.dp).height(2.dp).background(ShellBlue, RoundedCornerShape(2.dp)))
-                        }
+                    Column(
+                        modifier = Modifier.width(24.dp).height(22.dp)
+                            .clickable { scope.launch { drawer.open() } }.padding(vertical = 5.dp),
+                        verticalArrangement = Arrangement.spacedBy(5.dp),
+                        horizontalAlignment = Alignment.Start
+                    ) {
+                        Box(Modifier.width(19.dp).height(2.dp).background(ShellBlue, RoundedCornerShape(2.dp)))
+                        Box(Modifier.width(19.dp).height(2.dp).background(ShellBlue, RoundedCornerShape(2.dp)))
                     }
                     Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(1.dp)) {
                         Text(
@@ -455,7 +439,7 @@ private fun VyroxAppShellContent(theme: String, onThemeChange: (String) -> Unit)
                                 fontWeight = FontWeight.Bold, letterSpacing = 1.35.sp, maxLines = 1)
                         }
                     }
-                     if (!needsPermissionSetup && page != VyroxPage.DRAWING_VIEW) {
+                    if (page != VyroxPage.DRAWING_VIEW) {
                         FloatingLauncherControls(compact = true)
                     }
                 }
@@ -463,38 +447,6 @@ private fun VyroxAppShellContent(theme: String, onThemeChange: (String) -> Unit)
             bottomBar = {},
         ) { padding ->
             Box(Modifier.fillMaxSize().padding(padding)) {
-                if (needsPermissionSetup) {
-                    VyroxFirstLaunchPermissionSetup(
-                        restrictionsConfirmed = restrictionsConfirmed,
-                        restrictionsVisible = restrictionsVisible,
-                        accessibilityGranted = accessibilityGranted,
-                        notificationGranted = notificationGranted,
-                        overlayGranted = overlayGranted,
-                        onOpenRestrictedSettings = {
-                            context.startActivity(Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.parse("package:${context.packageName}")))
-                        },
-                        onConfirmRestrictions = {
-                            setupPrefs.edit().putBoolean("restricted_settings_confirmed", true).apply()
-                            restrictionsConfirmed = true
-                        },
-                        onOpenAccessibility = {
-                            setupPrefs.edit().putBoolean("accessibility_settings_opened", true).apply()
-                            restrictionsVisible = true
-                            context.startActivity(Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS))
-                        },
-                        onRequestNotification = {
-                            if (Build.VERSION.SDK_INT >= 33) notificationPermissionLauncher.launch(android.Manifest.permission.POST_NOTIFICATIONS)
-                            else context.startActivity(Intent(Settings.ACTION_APP_NOTIFICATION_SETTINGS).putExtra(Settings.EXTRA_APP_PACKAGE, context.packageName))
-                        },
-                        onOpenOverlay = {
-                            context.startActivity(Intent(Settings.ACTION_MANAGE_OVERLAY_PERMISSION, Uri.parse("package:${context.packageName}")))
-                        },
-                        backgroundUnrestricted = backgroundUnrestricted,
-                        onOpenBackgroundSettings = {
-                            context.startActivity(Intent(Settings.ACTION_IGNORE_BATTERY_OPTIMIZATION_SETTINGS))
-                        }
-                    )
-                } else {
                     val dashboardPage = page in setOf(VyroxPage.HOME, VyroxPage.DRAWING_VIEW, VyroxPage.QUEUE)
                     VyroxDashboard(
                         page = when (page) {
@@ -550,7 +502,6 @@ private fun VyroxAppShellContent(theme: String, onThemeChange: (String) -> Unit)
                             VyroxPage.HELP -> Unit
                         }
                     }
-                }
             }
         }
     }
