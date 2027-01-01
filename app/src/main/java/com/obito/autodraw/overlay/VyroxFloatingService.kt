@@ -524,10 +524,19 @@ class VyroxFloatingService : Service() {
                             (ColorPalette.colorNameAt(liveIndex) ?: "COLOUR") + "  " +
                             (ColorPalette.hexAt(liveIndex) ?: "")
                     } else "PALETTE READY · ORIGINAL 120 COLORS"
-                    swatch.background = GradientDrawable().apply {
+                    val nextSwatch = GradientDrawable().apply {
                         setColor(ColorPalette.swatchAt(liveIndex) ?: Color.BLACK)
                         cornerRadius = dp(3).toFloat()
                         setStroke(dp(1), Color.WHITE)
+                    }
+                    val crossfadeDuration = motionDuration(220L)
+                    if (crossfadeDuration > 0L && swatch.background != null) {
+                        val previous = swatch.background.constantState?.newDrawable()?.mutate() ?: nextSwatch
+                        val crossfade = android.graphics.drawable.TransitionDrawable(arrayOf(previous, nextSwatch))
+                        swatch.background = crossfade
+                        crossfade.startTransition(crossfadeDuration.toInt())
+                    } else {
+                        swatch.background = nextSwatch
                     }
                     paletteCells.forEach { (index, cell) ->
                         cell.background = GradientDrawable().apply {
