@@ -1569,10 +1569,22 @@ private fun PanelCard(
     trailing: (@Composable RowScope.() -> Unit)? = null,
     content: @Composable ColumnScope.() -> Unit
 ) {
+    val context = LocalContext.current
+    var entered by remember { mutableStateOf(false) }
+    LaunchedEffect(Unit) { entered = true }
+    val cardAlpha by animateFloatAsState(
+        if (entered) 1f else 0f,
+        tween(vyroxMotionDuration(context, 240), easing = androidx.compose.animation.core.FastOutSlowInEasing),
+        label = "panelFadeUpAlpha"
+    )
     val accent = MaterialTheme.colorScheme.primary
-    Column(Modifier.fillMaxWidth().shadow(9.dp, RoundedCornerShape(7.dp), ambientColor = VyroxDesign.AmbientCyan, spotColor = VyroxDesign.AmbientBlue)
+    Column(Modifier.fillMaxWidth()
+        .graphicsLayer { alpha = cardAlpha; translationY = (1f - cardAlpha) * 12.dp.toPx() }
+        .shadow(9.dp, RoundedCornerShape(7.dp), ambientColor = VyroxDesign.AmbientCyan, spotColor = VyroxDesign.AmbientBlue)
         .background(VyroxDesign.GlassBrush, RoundedCornerShape(7.dp))
-        .border(1.dp, accent.copy(alpha = .48f), RoundedCornerShape(7.dp)).padding(VyroxDesign.SPACE_2.dp),
+        .border(1.dp, accent.copy(alpha = .48f), RoundedCornerShape(7.dp))
+        .animateContentSize()
+        .padding(VyroxDesign.SPACE_2.dp),
         verticalArrangement = Arrangement.spacedBy(VyroxDesign.SPACE_1.dp)) {
         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(9.dp)) {
             Box(Modifier.size(29.dp).background(accent.copy(alpha = .13f), RoundedCornerShape(9.dp))
@@ -1648,16 +1660,28 @@ private fun NeonButton(text: String, onClick: () -> Unit) {
 @Composable
 private fun ModeChip(text: String, selected: Boolean, modifier: Modifier = Modifier, onClick: () -> Unit) {
     val accent = uiAccent(text)
-    // A single flat surface prevents the dark inset strip that appeared on
-    // selected chips. Selection is communicated only by the cyan outline/text.
-    Column(modifier.heightIn(min = 40.dp)
+    val interaction = remember { MutableInteractionSource() }
+    val pressed by interaction.collectIsPressedAsState()
+    val pressScale by animateFloatAsState(
+        if (pressed) .965f else 1f,
+        tween(vyroxMotionDuration(LocalContext.current, 125)),
+        label = "modeChipPress"
+    )
+    val selectedFill by animateFloatAsState(
+        if (selected) .12f else 0f,
+        tween(vyroxMotionDuration(LocalContext.current, 180)),
+        label = "modeChipSelection"
+    )
+    // Compact press feedback keeps the drawing-mode grid responsive without
+    // adding heavy effects or changing the selected drawing palette.
+    Column(modifier.heightIn(min = 40.dp).graphicsLayer { scaleX = pressScale; scaleY = pressScale }
         .border(if (selected) 1.6.dp else 1.dp,
             accent.copy(alpha = if (selected) 1f else .42f), RoundedCornerShape(6.dp))
         .background(
-            if (selected) accent.copy(alpha = .10f) else MaterialTheme.colorScheme.surfaceVariant,
+            if (selected) accent.copy(alpha = selectedFill) else MaterialTheme.colorScheme.surfaceVariant,
             RoundedCornerShape(6.dp)
         )
-        .clickable(onClick = onClick)
+        .clickable(interactionSource = interaction, indication = null, onClick = onClick)
         .padding(horizontal = 3.dp, vertical = 4.dp),
         horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(1.dp)) {
         Text(uiGlyph(text), color = accent, fontSize = 14.sp, fontWeight = FontWeight.Bold)
@@ -1671,12 +1695,25 @@ private fun SmallButton(text: String, enabled: Boolean = true, modifier: Modifie
     val interaction = remember { MutableInteractionSource() }
     val pressed by interaction.collectIsPressedAsState()
     val accent = uiAccent(text)
-    Box(modifier.heightIn(min = 37.dp)
+    val pressScale by animateFloatAsState(
+        if (pressed && enabled) .975f else 1f,
+        tween(vyroxMotionDuration(LocalContext.current, 120)),
+        label = "smallButtonPress"
+    )
+    val shineAlpha by animateFloatAsState(
+        if (pressed && enabled) .22f else 0f,
+        tween(vyroxMotionDuration(LocalContext.current, 170)),
+        label = "smallButtonMetallicShine"
+    )
+    Box(modifier.heightIn(min = 37.dp).graphicsLayer { scaleX = pressScale; scaleY = pressScale }
         .shadow(if (pressed && enabled) 5.dp else 0.dp, RoundedCornerShape(5.dp), ambientColor = accent, spotColor = accent)
         .border(if (pressed && enabled) 1.5.dp else 1.dp, accent.copy(alpha = if (enabled) .78f else .22f), RoundedCornerShape(5.dp))
         .background(if (pressed && enabled) accent.copy(alpha = .14f) else MaterialTheme.colorScheme.surfaceVariant, RoundedCornerShape(5.dp))
+        .clip(RoundedCornerShape(5.dp))
         .clickable(interactionSource = interaction, indication = null, enabled = enabled, onClick = onClick)
         .padding(horizontal = 8.dp, vertical = 6.dp), contentAlignment = Alignment.Center) {
+        Box(Modifier.matchParentSize().graphicsLayer { alpha = shineAlpha }
+            .background(Brush.linearGradient(listOf(Color.Transparent, Color.White.copy(alpha = .55f), Color.Transparent))))
         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(4.dp)) {
             Text(uiGlyph(text), color = if (enabled) accent else Muted, fontSize = 12.sp, fontWeight = FontWeight.Bold)
             Text(text, color = if (enabled) Color(0xFFE0E5EA) else Muted, fontSize = 8.sp,
