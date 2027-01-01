@@ -80,7 +80,7 @@ private val ShellText: Color @Composable get() = MaterialTheme.colorScheme.onSur
 
 private enum class VyroxPage(val label: String, val icon: String) {
     HOME("Home", "⌂"), SMART_FRAME("Smart Drawing Frame", "▣"), DRAWING_VIEW("Drawing View", "◉"), SETTINGS("Settings", "⚙"),
-    HELP("Help & Support", "?"),
+    HELP("Help & Support", "?"), PERMISSIONS("Permissions", "⚙"),
     DRAWING("Drawing", "✎"), TOOLS("Image Tools", "◈"), QUEUE("Image Queue", "▤")
 }
 @Composable
@@ -262,7 +262,25 @@ private fun VyroxAppShellContent(theme: String, onThemeChange: (String) -> Unit)
     val needsPermissionSetup = !accessibilityGranted || !overlayGranted
     ModalNavigationDrawer(
         drawerState = drawer,
-        gesturesEnabled = !needsPermissionSetup,
+        gesturesEnabled = false,
+        modifier = Modifier.pointerInput(drawer) {
+            var edgeDrag = false
+            var dragged = 0f
+            androidx.compose.foundation.gestures.detectHorizontalDragGestures(
+                onDragStart = { start -> edgeDrag = start.x <= 28.dp.toPx(); dragged = 0f },
+                onHorizontalDrag = { _, amount ->
+                    if (edgeDrag) {
+                        dragged += amount
+                        if (dragged > 48f) {
+                            edgeDrag = false
+                            scope.launch { if (!drawer.isOpen) drawer.open() }
+                        }
+                    }
+                },
+                onDragEnd = { edgeDrag = false; dragged = 0f },
+                onDragCancel = { edgeDrag = false; dragged = 0f }
+            )
+        },
         drawerContent = {
             ModalDrawerSheet(
                 drawerContainerColor = ShellCard,
@@ -273,7 +291,7 @@ private fun VyroxAppShellContent(theme: String, onThemeChange: (String) -> Unit)
                     Text("DRAWING WORKSPACE", color = ShellBlue, fontSize = 10.sp)
                 }
                 HorizontalDivider(color = ShellViolet.copy(alpha = .48f))
-                listOf(VyroxPage.HOME, VyroxPage.SMART_FRAME, VyroxPage.DRAWING_VIEW, VyroxPage.SETTINGS, VyroxPage.HELP).forEachIndexed { index, item ->
+                listOf(VyroxPage.HOME, VyroxPage.SMART_FRAME, VyroxPage.DRAWING_VIEW, VyroxPage.SETTINGS, VyroxPage.PERMISSIONS, VyroxPage.HELP).forEachIndexed { index, item ->
                     var rowVisible by remember(item) { mutableStateOf(false) }
                     LaunchedEffect(drawer.isOpen, item) {
                         if (drawer.isOpen) { kotlinx.coroutines.delay(index * 32L); rowVisible = true }
@@ -430,6 +448,10 @@ private fun VyroxAppShellContent(theme: String, onThemeChange: (String) -> Unit)
                             color = ShellText, fontSize = VyroxDesign.TYPE_SECTION.sp, fontWeight = FontWeight.ExtraBold,
                             letterSpacing = .7.sp, maxLines = 1, softWrap = false
                         )
+                        if (page == VyroxPage.HOME) {
+                            Text("OBITO UCHIHA", color = ShellMuted, fontSize = 8.sp,
+                                fontWeight = FontWeight.Bold, letterSpacing = 1.35.sp, maxLines = 1)
+                        }
                     }
                      if (!needsPermissionSetup && page != VyroxPage.DRAWING_VIEW) {
                         FloatingLauncherControls(compact = true)
@@ -497,22 +519,33 @@ private fun VyroxAppShellContent(theme: String, onThemeChange: (String) -> Unit)
                             VyroxPage.SMART_FRAME -> SmartDrawingFramePage(onSaveAndExit = { page = VyroxPage.HOME })
                             VyroxPage.DRAWING, VyroxPage.TOOLS, VyroxPage.QUEUE -> Unit
                             VyroxPage.SETTINGS -> VyroxSettingsPage(theme, onThemeChange)
-                            VyroxPage.HELP -> VyroxFeaturePage(
-                                "Help & Support", "Guides and troubleshooting for the VYROX drawing workflow.",
-                                listOf(
-                                    "GET STARTED · Complete the first-launch permission setup before using drawing automation.",
-                                    "PREPARE · Open Drawing, select an image, choose a drawing style and wait for the preview to finish.",
-                                    "DRAW · Open your target drawing app, position the Smart Drawing Frame and use the Floating Controller to start.",
-                                    "CONTROL · Use Pause to hold the current drawing, Resume to continue, and Exit App to close the floating workspace.",
-                                    "QUEUE · Add multiple images, select an item, move through the queue or reorder items before drawing.",
-                                    "IMAGE TOOLS · Adjust crop, rotation, flips, brightness, contrast, detail, sharpening and inversion before drawing.",
-                                    "PROJECTS · Save a project to this device and reopen it later from Saved Projects.",
-                                    "RECOVERY · If Android stops a background service, return to VYROX, check permissions and reopen the controller.",
-                                    "PERMISSIONS · Required permissions are checked automatically when VYROX resumes.",
-                                    "SAFETY · Keep the target drawing app visible and check the frame alignment before starting a long session."
-                                ),
-                                "Open Settings"
-                            ) { page = VyroxPage.SETTINGS }
+                            VyroxPage.PERMISSIONS -> VyroxPermissionsPage(
+                                restrictionsConfirmed, restrictionsVisible, accessibilityGranted,
+                                notificationGranted, overlayGranted, backgroundUnrestricted,
+                                onOpenBackgroundSettings = {
+                                    context.startActivity(Intent(Settings.ACTION_IGNORE_BATTERY_OPTIMIZATION_SETTINGS))
+                                },
+                                onOpenRestrictedSettings = {
+                                    context.startActivity(Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.parse("package:${context.packageName}")))
+                                },
+                                onConfirmRestrictions = {
+                                    setupPrefs.edit().putBoolean("restricted_settings_confirmed", true).apply()
+                                    restrictionsConfirmed = true
+                                },
+                                onOpenAccessibility = {
+                                    setupPrefs.edit().putBoolean("accessibility_settings_opened", true).apply()
+                                    restrictionsVisible = true
+                                    context.startActivity(Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS))
+                                },
+                                onRequestNotification = {
+                                    if (Build.VERSION.SDK_INT >= 33) notificationPermissionLauncher.launch(android.Manifest.permission.POST_NOTIFICATIONS)
+                                    else context.startActivity(Intent(Settings.ACTION_APP_NOTIFICATION_SETTINGS).putExtra(Settings.EXTRA_APP_PACKAGE, context.packageName))
+                                },
+                                onOpenOverlay = {
+                                    context.startActivity(Intent(Settings.ACTION_MANAGE_OVERLAY_PERMISSION, Uri.parse("package:${context.packageName}")))
+                                }
+                            )
+                            VyroxPage.HELP -> Unit
                         }
                     }
                 }
@@ -543,6 +576,37 @@ private fun SmartDrawingFramePage(onSaveAndExit: () -> Unit) {
 }
 
 @Composable
+private fun VyroxPermissionsPage(
+    restrictionsConfirmed: Boolean,
+    restrictionsVisible: Boolean,
+    accessibilityGranted: Boolean,
+    notificationGranted: Boolean,
+    overlayGranted: Boolean,
+    backgroundUnrestricted: Boolean,
+    onOpenBackgroundSettings: () -> Unit,
+    onOpenRestrictedSettings: () -> Unit,
+    onConfirmRestrictions: () -> Unit,
+    onOpenAccessibility: () -> Unit,
+    onRequestNotification: () -> Unit,
+    onOpenOverlay: () -> Unit
+) {
+    VyroxFirstLaunchPermissionSetup(
+        restrictionsConfirmed = restrictionsConfirmed,
+        restrictionsVisible = restrictionsVisible,
+        accessibilityGranted = accessibilityGranted,
+        notificationGranted = notificationGranted,
+        overlayGranted = overlayGranted,
+        backgroundUnrestricted = backgroundUnrestricted,
+        onOpenBackgroundSettings = onOpenBackgroundSettings,
+        onOpenRestrictedSettings = onOpenRestrictedSettings,
+        onConfirmRestrictions = onConfirmRestrictions,
+        onOpenAccessibility = onOpenAccessibility,
+        onRequestNotification = onRequestNotification,
+        onOpenOverlay = onOpenOverlay
+    )
+}
+
+@Composable
 private fun VyroxSettingsPage(theme: String, onThemeChange: (String) -> Unit) {
     val context = LocalContext.current
     val drawingPrefs = remember(context) {
@@ -557,29 +621,6 @@ private fun VyroxSettingsPage(theme: String, onThemeChange: (String) -> Unit) {
     var keepScreenOn by remember(uiPrefs) {
         mutableStateOf(uiPrefs.getBoolean("keep_screen_on", false))
     }
-    val permissionPrefs = remember(context) {
-        context.getSharedPreferences("vyrox_permission_setup", android.content.Context.MODE_PRIVATE)
-    }
-    var accessibilityEnabled by remember {
-        mutableStateOf(Settings.Secure.getString(context.contentResolver, Settings.Secure.ENABLED_ACCESSIBILITY_SERVICES)
-            ?.split(':')?.any { it.contains(context.packageName, true) } == true)
-    }
-    var restrictionsVisible by remember(permissionPrefs) {
-        mutableStateOf(permissionPrefs.getBoolean("accessibility_settings_opened", false))
-    }
-    val settingsLifecycle = (context as? androidx.activity.ComponentActivity)?.lifecycle
-    fun refreshAccessibilityStatus() {
-        accessibilityEnabled = Settings.Secure.getString(context.contentResolver, Settings.Secure.ENABLED_ACCESSIBILITY_SERVICES)
-            ?.split(':')?.any { it.contains(context.packageName, true) } == true
-    }
-    LaunchedEffect(Unit) { refreshAccessibilityStatus() }
-    DisposableEffect(settingsLifecycle) {
-        val observer = androidx.lifecycle.LifecycleEventObserver { _, event ->
-            if (event == androidx.lifecycle.Lifecycle.Event.ON_RESUME) refreshAccessibilityStatus()
-        }
-        settingsLifecycle?.addObserver(observer)
-        onDispose { settingsLifecycle?.removeObserver(observer) }
-    }
     SideEffect {
         (context as? android.app.Activity)?.window?.let { window ->
             if (keepScreenOn) window.addFlags(android.view.WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
@@ -588,38 +629,6 @@ private fun VyroxSettingsPage(theme: String, onThemeChange: (String) -> Unit) {
     }
     Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(16.dp),
         verticalArrangement = Arrangement.spacedBy(12.dp)) {
-        ShellCard("Accessibility", "Drawing automation access", "◎") {
-            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween,
-                verticalAlignment = Alignment.CenterVertically) {
-                Column(Modifier.weight(1f)) {
-                    Text("Accessibility service", color = ShellText, fontSize = 12.sp, fontWeight = FontWeight.Bold)
-                    Text(if (accessibilityEnabled) "ENABLED" else "OFF · ENABLE WHEN NEEDED",
-                        color = if (accessibilityEnabled) Color(0xFFBFC7D0) else ShellMuted, fontSize = 10.sp)
-                }
-                Switch(checked = accessibilityEnabled, onCheckedChange = {
-                    permissionPrefs.edit().putBoolean("accessibility_settings_opened", true).apply()
-                    restrictionsVisible = true
-                    context.startActivity(Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS))
-                })
-            }
-            Text("Android controls this service. The switch opens system settings; VYROX cannot enable Accessibility automatically.",
-                color = ShellMuted, fontSize = 10.sp)
-            OutlinedButton(onClick = {
-                permissionPrefs.edit().putBoolean("accessibility_settings_opened", true).apply()
-                restrictionsVisible = true
-                context.startActivity(Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS))
-            }, modifier = Modifier.fillMaxWidth()) { Text("OPEN ACCESSIBILITY SETTINGS") }
-        }
-        if (restrictionsVisible) {
-            ShellCard("Restrictions", "Shown after opening Accessibility settings", "◇") {
-                Text("If Android blocks the service, open App Info and check whether Android offers an Allow restricted settings option.",
-                    color = ShellMuted, fontSize = 10.sp)
-                OutlinedButton(onClick = {
-                    context.startActivity(Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS,
-                        Uri.parse("package:${context.packageName}")))
-                }, modifier = Modifier.fillMaxWidth()) { Text("OPEN APP INFO") }
-            }
-        }
         ShellCard("Appearance", "Interface appearance", "◐") {
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 listOf("Dark", "Light", "System").forEach { option ->
@@ -684,15 +693,7 @@ private fun VyroxSettingsPage(theme: String, onThemeChange: (String) -> Unit) {
                 )
             }
         }
-        ShellCard("Device Permissions", "Manage optional background and notification access", "⚙") {
-            OutlinedButton(onClick = {
-                context.startActivity(Intent(Settings.ACTION_APP_NOTIFICATION_SETTINGS)
-                    .putExtra(Settings.EXTRA_APP_PACKAGE, context.packageName))
-            }, modifier = Modifier.fillMaxWidth()) { Text("NOTIFICATION SETTINGS") }
-            OutlinedButton(onClick = {
-                context.startActivity(Intent(Settings.ACTION_IGNORE_BATTERY_OPTIMIZATION_SETTINGS))
-            }, modifier = Modifier.fillMaxWidth()) { Text("BATTERY / BACKGROUND SETTINGS") }
-        }
+
     }
 }
 
