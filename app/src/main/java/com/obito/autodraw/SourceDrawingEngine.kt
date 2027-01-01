@@ -54,12 +54,71 @@ internal object SourceDrawingEngine {
         addOrthogonalEdgeRuns(edgeMask, workWidth, workHeight, sx, sy,
             bitmap.width, bitmap.height, strokes, 8)
 
-        // Dense horizontal/vertical tonal coverage belongs only to fill modes.
-        // Applying a full dark-pixel sweep to OUTLINE needlessly multiplies
-        // gestures and makes the drawing appear slow/heavy.
-        if (mode in setOf("SHADING", "BLACK & WHITE", "SKETCH", "COMIC", "PIXEL ART")) {
-            addFullToneRuns(luminance, workWidth, workHeight, sx, sy, bitmap.width, bitmap.height, strokes, 180)
-            addVerticalFullToneRuns(luminance, workWidth, workHeight, sx, sy, bitmap.width, bitmap.height, strokes, 180)
+        // Each monochrome mode gets its own stroke language. OUTLINE stays
+        // contour-only; tonal modes use different masks, densities and directions.
+        when (mode) {
+            "SHADING" -> {
+                val softTone = BooleanArray(luminance.size) { luminance[it] < 224 }
+                val deepTone = BooleanArray(luminance.size) { luminance[it] < 132 }
+                addToneMaskRuns(softTone, workWidth, workHeight, sx, sy,
+                    bitmap.width, bitmap.height, strokes, vertical = false, maxSegment = 12)
+                addToneMaskRuns(deepTone, workWidth, workHeight, sx, sy,
+                    bitmap.width, bitmap.height, strokes, vertical = true, maxSegment = 10)
+            }
+            "BLACK & WHITE" -> {
+                val binary = BooleanArray(luminance.size) { luminance[it] < 128 }
+                addToneMaskRuns(binary, workWidth, workHeight, sx, sy,
+                    bitmap.width, bitmap.height, strokes, vertical = false, maxSegment = 14)
+            }
+            "SKETCH" -> {
+                val pencilTone = BooleanArray(luminance.size) { luminance[it] < 218 }
+                val darkHatch = BooleanArray(luminance.size) { luminance[it] < 105 }
+                addToneMaskRuns(pencilTone, workWidth, workHeight, sx, sy,
+                    bitmap.width, bitmap.height, strokes, vertical = false, maxSegment = 7)
+                addToneMaskRuns(darkHatch, workWidth, workHeight, sx, sy,
+                    bitmap.width, bitmap.height, strokes, vertical = true, maxSegment = 6)
+            }
+            "COMIC" -> {
+                val shadowInk = BooleanArray(luminance.size) { luminance[it] < 150 }
+                addToneMaskRuns(shadowInk, workWidth, workHeight, sx, sy,
+                    bitmap.width, bitmap.height, strokes, vertical = false, maxSegment = 18)
+            }
+            "PIXEL ART" -> {
+                val block = 8
+                val pixelMask = BooleanArray(luminance.size)
+                for (by in 0 until workHeight step block) for (bx in 0 until workWidth step block) {
+                    var total = 0
+                    var count = 0
+                    for (y in by until minOf(by + block, workHeight)) {
+                        for (x in bx until minOf(bx + block, workWidth)) {
+                            total += luminance[y * workWidth + x]
+                            count++
+                        }
+                    }
+                    if (count > 0 && total / count < 142) {
+                        for (y in by until minOf(by + block, workHeight)) {
+                            for (x in bx until minOf(bx + block, workWidth)) pixelMask[y * workWidth + x] = true
+                        }
+                    }
+                }
+                addToneMaskRuns(pixelMask, workWidth, workHeight, sx, sy,
+                    bitmap.width, bitmap.height, strokes, vertical = false, maxSegment = block)
+            }
+            "DITHER" -> {
+                val bayer = arrayOf(
+                    intArrayOf(0, 8, 2, 10),
+                    intArrayOf(12, 4, 14, 6),
+                    intArrayOf(3, 11, 1, 9),
+                    intArrayOf(15, 7, 13, 5)
+                )
+                val ditherMask = BooleanArray(luminance.size) { index ->
+                    val x = index % workWidth
+                    val y = index / workWidth
+                    luminance[index] < bayer[y and 3][x and 3] * 16 + 8
+                }
+                addToneMaskRuns(ditherMask, workWidth, workHeight, sx, sy,
+                    bitmap.width, bitmap.height, strokes, vertical = false, maxSegment = 2)
+            }
         }
 
         SourceStrokeTravelOptimizer.optimizeInPlace(strokes)
@@ -198,6 +257,47 @@ internal object SourceDrawingEngine {
         // horizontal-row / vertical-start interleaving order.
 
         return VyroxStrokePlan(bitmap.width, bitmap.height, strokes)
+    }
+
+    private fun addToneMaskRuns(
+        mask: BooleanArray,
+        width: Int,
+        height: Int,
+        scaleX: Float,
+        scaleY: Float,
+        canvasWidth: Int,
+        canvasHeight: Int,
+        strokes: MutableList<VyroxStroke>,
+        vertical: Boolean,
+        maxSegment: Int
+    ) {
+        if (!vertical) {
+            for (y in 0 until height) {
+                var x = 0
+                while (x < width) {
+                    if (!mask[y * width + x]) { x++; continue }
+                    val start = x
+                    x++
+                    while (x < width && mask[y * width + x] && x - start < maxSegment) x++
+                    addLine(strokes, (start + 0.5f) * scaleX, (y + 0.5f) * scaleY,
+                        (x - 0.5f) * scaleX, (y + 0.5f) * scaleY,
+                        Color.BLACK, canvasWidth, canvasHeight)
+                }
+            }
+        } else {
+            for (x in 0 until width) {
+                var y = 0
+                while (y < height) {
+                    if (!mask[y * width + x]) { y++; continue }
+                    val start = y
+                    y++
+                    while (y < height && mask[y * width + x] && y - start < maxSegment) y++
+                    addLine(strokes, (x + 0.5f) * scaleX, (start + 0.5f) * scaleY,
+                        (x + 0.5f) * scaleX, (y - 0.5f) * scaleY,
+                        Color.BLACK, canvasWidth, canvasHeight)
+                }
+            }
+        }
     }
 
     private fun addColorVerticalRunsForSlot(
