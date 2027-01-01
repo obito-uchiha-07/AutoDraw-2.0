@@ -250,6 +250,7 @@ class VyroxFloatingService : Service() {
         }
         val bubbleSize = 44
         addOverlay(bubble, dp(bubbleSize), dp(bubbleSize), bubble, compact = true)
+        animateOverlayEntrance(bubble, 190L)
         bubble.setOnTouchListener { _, event ->
             val lp = params ?: return@setOnTouchListener false
             when (event.actionMasked) {
@@ -432,17 +433,28 @@ class VyroxFloatingService : Service() {
             if (show) {
                 paletteGrid.animate().cancel()
                 paletteGrid.visibility = View.VISIBLE
-                paletteGrid.alpha = 0f
-                paletteGrid.scaleY = .88f
                 paletteGrid.pivotY = 0f
-                paletteGrid.animate().alpha(1f).scaleY(1f).setDuration(190L).start()
+                if (motionDuration(190L) == 0L) {
+                    paletteGrid.alpha = 1f
+                    paletteGrid.scaleY = 1f
+                } else {
+                    paletteGrid.alpha = 0f
+                    paletteGrid.scaleY = .88f
+                    paletteGrid.animate().alpha(1f).scaleY(1f).setDuration(motionDuration(190L)).start()
+                }
             } else {
                 paletteGrid.animate().cancel()
-                paletteGrid.animate().alpha(0f).scaleY(.92f).setDuration(140L).withEndAction {
+                if (motionDuration(140L) == 0L) {
                     paletteGrid.visibility = View.GONE
                     paletteGrid.alpha = 1f
                     paletteGrid.scaleY = 1f
-                }.start()
+                } else {
+                    paletteGrid.animate().alpha(0f).scaleY(.92f).setDuration(motionDuration(140L)).withEndAction {
+                        paletteGrid.visibility = View.GONE
+                        paletteGrid.alpha = 1f
+                        paletteGrid.scaleY = 1f
+                    }.start()
+                }
             }
         }
         showPalette.setOnClickListener {
@@ -548,6 +560,7 @@ class VyroxFloatingService : Service() {
         val maxWidth = (screenW * 0.76f).toInt()
         val w = (screenW * 0.72f).toInt().coerceIn(dp(164), maxWidth)
         addOverlay(panel, w, -2, header)
+        animateOverlayEntrance(panel, 210L)
         header.setOnTouchListener { _, event ->
             val lp = params ?: return@setOnTouchListener false
             when (event.actionMasked) {
@@ -571,7 +584,36 @@ class VyroxFloatingService : Service() {
         }
     }
 
+    private fun motionDuration(baseMillis: Long): Long {
+        val scale = runCatching {
+            Settings.Global.getFloat(contentResolver, Settings.Global.ANIMATOR_DURATION_SCALE, 1f)
+        }.getOrDefault(1f).coerceAtLeast(0f)
+        return (baseMillis * scale).toLong().coerceAtLeast(0L)
+    }
+
+    private fun animateOverlayEntrance(view: View, baseMillis: Long) {
+        val duration = motionDuration(baseMillis.toLong())
+        view.animate().cancel()
+        if (duration == 0L) {
+            view.alpha = 1f
+            view.scaleX = 1f
+            view.scaleY = 1f
+            return
+        }
+        view.alpha = 0f
+        view.scaleX = .88f
+        view.scaleY = .88f
+        view.animate().alpha(1f).scaleX(1f).scaleY(1f)
+            .setDuration(duration).setInterpolator(android.view.animation.DecelerateInterpolator(1.6f)).start()
+    }
+
     private fun springRelease(view: View) {
+        if (motionDuration(260L) == 0L) {
+            view.animate().cancel()
+            view.translationX = 0f
+            view.translationY = 0f
+            return
+        }
         view.animate().cancel()
         view.translationX = 0f
         view.translationY = 0f
@@ -594,9 +636,15 @@ class VyroxFloatingService : Service() {
     private fun animateTextUpdate(view: TextView, nextText: String) {
         if (view.text.toString() == nextText) return
         view.animate().cancel()
-        view.animate().alpha(.35f).scaleY(.92f).setDuration(75L).withEndAction {
+        if (motionDuration(200L) == 0L) {
             view.text = nextText
-            view.animate().alpha(1f).scaleY(1f).setDuration(125L).start()
+            view.alpha = 1f
+            view.scaleY = 1f
+            return
+        }
+        view.animate().alpha(.35f).scaleY(.92f).setDuration(motionDuration(75L)).withEndAction {
+            view.text = nextText
+            view.animate().alpha(1f).scaleY(1f).setDuration(motionDuration(125L)).start()
         }.start()
     }
 
