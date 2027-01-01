@@ -10,7 +10,6 @@ import android.os.Build
 import android.graphics.ImageDecoder
 import androidx.exifinterface.media.ExifInterface
 import android.content.Intent
-import android.widget.Toast
 import android.provider.Settings
 import com.obito.autodraw.overlay.VyroxReferenceOverlayService
 import android.net.Uri
@@ -295,7 +294,7 @@ fun VyroxDashboard(page: String = "DRAWING", modifier: Modifier = Modifier) {
     fun addEvent(message: String) { events = (events + message).takeLast(80) }
     fun activateQueuedImage(index: Int) {
         if (drawingActive) {
-            Toast.makeText(context, "Stop drawing before changing the queued image", Toast.LENGTH_SHORT).show()
+            VyroxNoticeBus.show("Stop drawing before changing the queued image")
             return
         }
         val target = queuedImages.getOrNull(index) ?: return
@@ -318,7 +317,7 @@ fun VyroxDashboard(page: String = "DRAWING", modifier: Modifier = Modifier) {
     }
     fun removeQueuedImage(index: Int) {
         if (drawingActive) {
-            Toast.makeText(context, "Stop drawing before editing the queue", Toast.LENGTH_SHORT).show()
+            VyroxNoticeBus.show("Stop drawing before editing the queue")
             return
         }
         if (index !in queuedImages.indices) return
@@ -348,7 +347,7 @@ fun VyroxDashboard(page: String = "DRAWING", modifier: Modifier = Modifier) {
     }
     fun openSavedProject(project: VyroxSavedProject) {
         if (drawingActive) {
-            Toast.makeText(context, "Stop drawing before opening a saved project", Toast.LENGTH_SHORT).show()
+            VyroxNoticeBus.show("Stop drawing before opening a saved project")
             return
         }
         context.startService(Intent(context, VyroxReferenceOverlayService::class.java).setAction(VyroxReferenceOverlayService.ACTION_HIDE))
@@ -440,7 +439,7 @@ fun VyroxDashboard(page: String = "DRAWING", modifier: Modifier = Modifier) {
                         ?: error("Export destination could not be opened")
                 }
             }
-            Toast.makeText(context, if (copied.isSuccess) "Project image exported" else "Export failed", Toast.LENGTH_SHORT).show()
+            VyroxNoticeBus.show(if (copied.isSuccess) "Project image exported" else "Export failed")
         }
         exportTarget = null
     }
@@ -454,7 +453,7 @@ fun VyroxDashboard(page: String = "DRAWING", modifier: Modifier = Modifier) {
             }
             val additions = accepted.distinct()
             if (additions.isEmpty()) {
-                Toast.makeText(context, "Selected images could not be granted persistent access", Toast.LENGTH_LONG).show()
+                VyroxNoticeBus.show("Selected images could not be granted persistent access")
                 addEvent("Image queue unchanged · persistent file access unavailable")
             } else {
                 val previousActive = imageUri
@@ -785,7 +784,7 @@ fun VyroxDashboard(page: String = "DRAWING", modifier: Modifier = Modifier) {
                                     "QUEUE" -> {
                                         NeonButton("＋  ADD MORE IMAGES") {
                                             if (!drawingActive) multiImagePicker.launch(arrayOf("image/*"))
-                                            else Toast.makeText(context, "Stop drawing before adding images", Toast.LENGTH_SHORT).show()
+                                            else VyroxNoticeBus.show("Stop drawing before adding images")
                                         }
                                         Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(7.dp)) {
                                             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(7.dp)) {
@@ -842,7 +841,7 @@ fun VyroxDashboard(page: String = "DRAWING", modifier: Modifier = Modifier) {
                                     "TOOLS" -> {
                                         NeonButton(if (imageUri == null) "＋  SELECT IMAGE" else "CHANGE IMAGE") {
                                             if (!drawingActive) picker.launch("image/*")
-                                            else Toast.makeText(context, "Stop drawing before changing the image", Toast.LENGTH_SHORT).show()
+                                            else VyroxNoticeBus.show("Stop drawing before changing the image")
                                         }
                                         Text(
                                             if (imageUri == null) "Select an image to enable the adjustment preview."
@@ -853,7 +852,7 @@ fun VyroxDashboard(page: String = "DRAWING", modifier: Modifier = Modifier) {
                                         if (imageUri != null) {
                                             SmallButton("REMOVE IMAGE") {
                                                 if (!drawingActive) resetSession("READY · SELECT AN IMAGE")
-                                                else Toast.makeText(context, "Stop drawing before removing the image", Toast.LENGTH_SHORT).show()
+                                                else VyroxNoticeBus.show("Stop drawing before removing the image")
                                             }
                                         }
                                     }
@@ -985,7 +984,7 @@ fun VyroxDashboard(page: String = "DRAWING", modifier: Modifier = Modifier) {
                                             toolRow.forEach { tool ->
                                                 ModeChip(tool, selectedAdjustment == tool, Modifier.weight(1f)) {
                                                     if (tool == "ROTATE 90°" || tool == "FLIP H" || tool == "FLIP V" || tool == "INVERT") {
-                                                        if (imageUri == null || drawingActive) Toast.makeText(context, "Select an image and stop drawing first", Toast.LENGTH_SHORT).show()
+                                                        if (imageUri == null || drawingActive) VyroxNoticeBus.show("Select an image and stop drawing first")
                                                         else when (tool) {
                                                             "ROTATE 90°" -> rotationDegrees = (rotationDegrees + 90) % 360
                                                             "FLIP H" -> flipHorizontal = !flipHorizontal
@@ -1152,8 +1151,8 @@ fun VyroxDashboard(page: String = "DRAWING", modifier: Modifier = Modifier) {
                                     detailLevel, brightness.toInt(), contrast, rotationDegrees, flipHorizontal, flipVertical, cropInsetPercent, invertImage, sharpenAmount) }
                                 if (result.isSuccess) {
                                     savedProjects = VyroxProjectStore.list(context)
-                                    Toast.makeText(context, "Project saved on this device", Toast.LENGTH_SHORT).show()
-                                } else Toast.makeText(context, result.exceptionOrNull()?.message ?: "Save failed", Toast.LENGTH_LONG).show()
+                                    VyroxNoticeBus.show("Project saved on this device")
+                                } else VyroxNoticeBus.show(result.exceptionOrNull()?.message ?: "Save failed")
                             }
                             showSaveProjectDialog = false
                         }) { Text("SAVE") }
@@ -1176,7 +1175,7 @@ fun VyroxDashboard(page: String = "DRAWING", modifier: Modifier = Modifier) {
                                 savedProjects = VyroxProjectStore.list(context)
                                 renameTarget = null
                             }.onFailure {
-                                Toast.makeText(context, it.message ?: "Could not rename project", Toast.LENGTH_LONG).show()
+                                VyroxNoticeBus.show(it.message ?: "Could not rename project")
                             }
                         }) { Text("SAVE") }
                     },
@@ -1243,9 +1242,9 @@ fun VyroxDashboard(page: String = "DRAWING", modifier: Modifier = Modifier) {
                                                         runCatching { VyroxProjectStore.duplicate(context, project) }
                                                             .onSuccess {
                                                                 savedProjects = VyroxProjectStore.list(context)
-                                                                Toast.makeText(context, "Project duplicated", Toast.LENGTH_SHORT).show()
+                                                                VyroxNoticeBus.show("Project duplicated")
                                                             }
-                                                            .onFailure { Toast.makeText(context, it.message ?: "Could not duplicate project", Toast.LENGTH_LONG).show() }
+                                                            .onFailure { VyroxNoticeBus.show(it.message ?: "Could not duplicate project") }
                                                     },
                                                     onExport = {
                                                         projectMenuTargetId = null
@@ -1254,7 +1253,7 @@ fun VyroxDashboard(page: String = "DRAWING", modifier: Modifier = Modifier) {
                                                             projectExportLauncher.launch(project.name.replace(Regex("[^A-Za-z0-9._-]"), "_") + savedProjectImageExtension(project.imagePath))
                                                         }.onFailure {
                                                             exportTarget = null
-                                                            Toast.makeText(context, it.message ?: "Could not export project", Toast.LENGTH_LONG).show()
+                                                            VyroxNoticeBus.show(it.message ?: "Could not export project")
                                                         }
                                                     },
                                                     onDelete = { projectMenuTargetId = null; deleteProjectTarget = project }
@@ -1290,9 +1289,9 @@ fun VyroxDashboard(page: String = "DRAWING", modifier: Modifier = Modifier) {
                                                 runCatching { VyroxProjectStore.duplicate(context, project) }
                                                     .onSuccess {
                                                         savedProjects = VyroxProjectStore.list(context)
-                                                        Toast.makeText(context, "Project duplicated", Toast.LENGTH_SHORT).show()
+                                                        VyroxNoticeBus.show("Project duplicated")
                                                     }
-                                                    .onFailure { Toast.makeText(context, it.message ?: "Could not duplicate project", Toast.LENGTH_LONG).show() }
+                                                    .onFailure { VyroxNoticeBus.show(it.message ?: "Could not duplicate project") }
                                             },
                                             onExport = {
                                                 projectMenuTargetId = null
@@ -1301,7 +1300,7 @@ fun VyroxDashboard(page: String = "DRAWING", modifier: Modifier = Modifier) {
                                                     projectExportLauncher.launch(project.name.replace(Regex("[^A-Za-z0-9._-]"), "_") + savedProjectImageExtension(project.imagePath))
                                                 }.onFailure {
                                                     exportTarget = null
-                                                    Toast.makeText(context, it.message ?: "Could not export project", Toast.LENGTH_LONG).show()
+                                                    VyroxNoticeBus.show(it.message ?: "Could not export project")
                                                 }
                                             },
                                             onDelete = { projectMenuTargetId = null; deleteProjectTarget = project }
@@ -1333,7 +1332,7 @@ fun VyroxDashboard(page: String = "DRAWING", modifier: Modifier = Modifier) {
                                 confirmDeleteSelectedProjects = false
                             }.onFailure {
                                 savedProjects = VyroxProjectStore.list(context)
-                                Toast.makeText(context, it.message ?: "Could not delete all selected projects", Toast.LENGTH_LONG).show()
+                                VyroxNoticeBus.show(it.message ?: "Could not delete all selected projects")
                             }
                         }) { Text("DELETE SELECTED", color = Color(0xFFFF4568)) }
                     },
@@ -1358,7 +1357,7 @@ fun VyroxDashboard(page: String = "DRAWING", modifier: Modifier = Modifier) {
                                 selectedProjectIds = selectedProjectIds - (target?.id ?: "")
                                 deleteProjectTarget = null
                             }.onFailure {
-                                Toast.makeText(context, it.message ?: "Could not delete project", Toast.LENGTH_LONG).show()
+                                VyroxNoticeBus.show(it.message ?: "Could not delete project")
                             }
                         }) { Text("DELETE", color = Color(0xFFFF4568)) }
                     },
@@ -1380,7 +1379,7 @@ fun VyroxDashboard(page: String = "DRAWING", modifier: Modifier = Modifier) {
                                 confirmDeleteAllProjects = false
                             }.onFailure {
                                 savedProjects = VyroxProjectStore.list(context)
-                                Toast.makeText(context, it.message ?: "Could not delete projects", Toast.LENGTH_LONG).show()
+                                VyroxNoticeBus.show(it.message ?: "Could not delete projects")
                             }
                         }) { Text("DELETE ALL", color = Color(0xFFFF4568)) }
                     },
