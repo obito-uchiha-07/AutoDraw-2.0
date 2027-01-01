@@ -15,4 +15,4 @@ dependencyResolutionManagement {
 }
 
 rootProject.name = "AutoDraw"
-include(":app")
+include(":app", ":owner")

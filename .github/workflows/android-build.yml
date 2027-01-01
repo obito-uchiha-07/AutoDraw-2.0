@@ -1,4 +1,4 @@
-name: VYROX-DRAW Android Build
+name: VYROX Android Apps Build
 
 on:
   push:
@@ -15,8 +15,6 @@ on:
           - release
         default: release
 
-# Keep a requested verification run alive. New commits are batched before
-# the final workflow trigger so intermediate builds are not started/cancelled.
 concurrency:
   group: vyrox-android-build-${{ github.ref }}
   cancel-in-progress: false
@@ -97,8 +95,7 @@ jobs:
           test -n "$VYROX_KEY_PASSWORD"
           printf '%s' "$VYROX_KEYSTORE_BASE64" | base64 --decode > "$RUNNER_TEMP/vyrox-release.jks"
           test -s "$RUNNER_TEMP/vyrox-release.jks"
-          keytool -list -keystore "$RUNNER_TEMP/vyrox-release.jks" \
-            -storepass "$VYROX_STORE_PASSWORD" -alias "$VYROX_KEY_ALIAS" >/dev/null
+          keytool -list -keystore "$RUNNER_TEMP/vyrox-release.jks" -storepass "$VYROX_STORE_PASSWORD" -alias "$VYROX_KEY_ALIAS" >/dev/null
           echo "Release keystore and alias validated."
 
       - name: Run unit tests
@@ -107,7 +104,7 @@ jobs:
       - name: Run Android lint
         run: gradle lintDebug
 
-      - name: Build selected APK
+      - name: Build selected APKs
         shell: bash
         env:
           VYROX_KEYSTORE_BASE64: ${{ secrets.VYROX_KEYSTORE_BASE64 }}
@@ -116,54 +113,60 @@ jobs:
           VYROX_KEY_PASSWORD: ${{ secrets.VYROX_KEY_PASSWORD }}
         run: |
           set -euo pipefail
+          mkdir -p dist
           if [ "${{ env.BUILD_TYPE }}" = "release" ]; then
             gradle assembleRelease
-            mkdir -p dist
             cp app/build/outputs/apk/release/app-release.apk dist/VYROX-DRAW-release.apk
+            cp owner/build/outputs/apk/release/owner-release.apk dist/VYROX-OWNER-release.apk
           else
             gradle assembleDebug
-            mkdir -p dist
             cp app/build/outputs/apk/debug/app-debug.apk dist/VYROX-DRAW-debug.apk
+            cp owner/build/outputs/apk/debug/owner-debug.apk dist/VYROX-OWNER-debug.apk
           fi
-          APK="$(find dist -maxdepth 1 -name '*.apk' -print -quit)"
-          test -s "$APK"
-          unzip -tq "$APK"
-          if [ "${{ env.BUILD_TYPE }}" = "release" ]; then
-            APKSIGNER="$(find "$ANDROID_HOME/build-tools" -type f -name apksigner | sort -V | tail -n 1)"
-            test -x "$APKSIGNER"
-            "$APKSIGNER" verify --verbose "$APK"
-          fi
-          sha256sum "$APK" > dist/SHA256SUMS.txt
-          echo "APK archive integrity verified above; GitHub will package the artifact normally."
-          ls -lh "$APK"
+          for APK in dist/*.apk; do
+            test -s "$APK"
+            unzip -tq "$APK"
+            if [ "${{ env.BUILD_TYPE }}" = "release" ]; then
+              APKSIGNER="$(find "$ANDROID_HOME/build-tools" -type f -name apksigner | sort -V | tail -n 1)"
+              test -x "$APKSIGNER"
+              "$APKSIGNER" verify --verbose "$APK"
+            fi
+            ls -lh "$APK"
+          done
+          sha256sum dist/*.apk > dist/SHA256SUMS.txt
 
-      - name: Upload APK artifact
+      - name: Upload APK artifacts
         uses: actions/upload-artifact@v4
         with:
-          name: VYROX-DRAW-${{ env.BUILD_TYPE }}-${{ github.run_number }}
+          name: VYROX-ANDROID-APPS-${{ env.BUILD_TYPE }}-${{ github.run_number }}
           path: |
             dist/*.apk
             dist/SHA256SUMS.txt
           if-no-files-found: error
           retention-days: 90
 
-      - name: Prepare stable update asset name
+      - name: Prepare stable update assets
         run: |
           if [ "${{ env.BUILD_TYPE }}" = "release" ]; then
             cp dist/VYROX-DRAW-release.apk dist/VYROX-update.apk
+            cp dist/VYROX-OWNER-release.apk dist/VYROX-OWNER-update.apk
           else
             cp dist/VYROX-DRAW-debug.apk dist/VYROX-update.apk
+            cp dist/VYROX-OWNER-debug.apk dist/VYROX-OWNER-update.apk
           fi
 
-      - name: Publish update APK to GitHub Releases
+      - name: Publish both APKs to GitHub Releases
         uses: softprops/action-gh-release@v2
         with:
           tag_name: vyrox-build-${{ github.run_number }}
-          name: VYROX 1.0.${{ github.run_number }}
+          name: VYROX Apps ${{ github.run_number }}
           body: |
-            VYROX Android update.
+            VYROX-DRAW and VYROX-OWNER Android APKs.
             Release APKs are signed with the persistent VYROX release keystore.
-            Updates require the same application ID and signing certificate.
-          files: dist/VYROX-update.apk
+            VYROX-DRAW updates require the same application ID and signing certificate.
+            VYROX-OWNER is a separate private owner-control app; backend connection is not configured in this UI-foundation release.
+          files: |
+            dist/VYROX-update.apk
+            dist/VYROX-OWNER-update.apk
           draft: false
           prerelease: false
