@@ -268,7 +268,7 @@ fun VyroxDashboard(page: String = "DRAWING", modifier: Modifier = Modifier) {
     var projectMenuTargetId by remember { mutableStateOf<String?>(null) }
     var exportTarget by remember { mutableStateOf<VyroxSavedProject?>(null) }
     val drawingPrefs = remember(context) { context.getSharedPreferences("vyrox_drawing_settings", android.content.Context.MODE_PRIVATE) }
-    var drawingSpeed by remember(drawingPrefs) { mutableFloatStateOf(drawingPrefs.getFloat("default_speed", 12.5f).coerceIn(1f, 15f)) }
+    var drawingSpeed by remember(drawingPrefs) { mutableFloatStateOf(kotlin.math.round(drawingPrefs.getFloat("default_speed", 12f)).coerceIn(1f, 15f)) }
     var mode by remember { mutableStateOf("") }
     var subMode by remember { mutableStateOf(defaultSubMode("OUTLINE")) }
     var detailLevel by remember { mutableFloatStateOf(adjustmentPrefs.getFloat("detail", 70f)) }
