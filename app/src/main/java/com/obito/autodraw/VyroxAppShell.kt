@@ -749,7 +749,24 @@ private fun PermissionSetupCard(
             label = "status-blink"
         ).value
     } else 1f
-    val statusColor = if (enabled) Color(0xFFBFC7D0) else Color(0xFF929DA8)
+    val statusColor = if (enabled) Color(0xFF62C995) else Color(0xFF929DA8)
+    val actionAccent = when {
+        actionLabel.contains("ACCESSIBILITY", true) -> Color(0xFF71B8D8)
+        actionLabel.contains("APP INFO", true) || actionLabel.contains("RESTRICTED", true) -> Color(0xFFAD91E8)
+        actionLabel.contains("NOTIFICATION", true) -> Color(0xFF6FA9E8)
+        actionLabel.contains("FLOATING", true) -> Color(0xFF62C995)
+        actionLabel.contains("BATTERY", true) -> Color(0xFFE2A95C)
+        else -> Color(0xFF71B8D8)
+    }
+    val actionGlyph = when {
+        enabled -> "✓"
+        actionLabel.contains("ACCESSIBILITY", true) -> "◎"
+        actionLabel.contains("APP INFO", true) -> "ⓘ"
+        actionLabel.contains("NOTIFICATION", true) -> "♧"
+        actionLabel.contains("FLOATING", true) -> "◈"
+        actionLabel.contains("BATTERY", true) -> "ϟ"
+        else -> "→"
+    }
     Column(
         Modifier.fillMaxWidth().animateContentSize()
             .background(Brush.linearGradient(listOf(Color(0xFF171C22), Color(0xFF090C10), Color(0xFF222932))), RoundedCornerShape(12.dp))
@@ -772,11 +789,13 @@ private fun PermissionSetupCard(
             enabled = !enabled,
             modifier = Modifier.fillMaxWidth(),
             colors = ButtonDefaults.buttonColors(
-                containerColor = Color(0xFF626D78),
-                disabledContainerColor = Color(0xFF303943),
-                disabledContentColor = Color(0xFFE0E5EA)
+                containerColor = actionAccent,
+                disabledContainerColor = if (enabled) Color(0xFF244B3B) else Color(0xFF303943),
+                disabledContentColor = if (enabled) Color(0xFF9BE0BB) else Color(0xFFE0E5EA)
             )
-        ) { Text(actionLabel, fontWeight = FontWeight.Bold, fontSize = 11.sp) }
+        ) {
+            Text("$actionGlyph  $actionLabel", fontWeight = FontWeight.Bold, fontSize = 11.sp)
+        }
     }
 }
 
