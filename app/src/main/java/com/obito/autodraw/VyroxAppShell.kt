@@ -82,6 +82,15 @@ fun VyroxAppShell() {
     val context = LocalContext.current
     val uiPrefs = remember(context) { context.getSharedPreferences("vyrox_ui_settings", android.content.Context.MODE_PRIVATE) }
     var theme by remember(uiPrefs) { mutableStateOf(uiPrefs.getString("theme", "Dark") ?: "Dark") }
+    SideEffect {
+        (context as? android.app.Activity)?.window?.let { window ->
+            if (uiPrefs.getBoolean("keep_screen_on", false)) {
+                window.addFlags(android.view.WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
+            } else {
+                window.clearFlags(android.view.WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
+            }
+        }
+    }
     val darkTheme = when (theme) {
         "Light" -> false
         "System" -> androidx.compose.foundation.isSystemInDarkTheme()
