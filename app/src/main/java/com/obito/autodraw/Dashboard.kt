@@ -268,7 +268,7 @@ fun VyroxDashboard(page: String = "DRAWING", modifier: Modifier = Modifier) {
     var projectMenuTargetId by remember { mutableStateOf<String?>(null) }
     var exportTarget by remember { mutableStateOf<VyroxSavedProject?>(null) }
     val drawingPrefs = remember(context) { context.getSharedPreferences("vyrox_drawing_settings", android.content.Context.MODE_PRIVATE) }
-    var drawingSpeed by remember(drawingPrefs) { mutableFloatStateOf(kotlin.math.round(drawingPrefs.getFloat("default_speed", 12f)).coerceIn(1f, 15f)) }
+    var drawingSpeed by remember(drawingPrefs) { mutableFloatStateOf(VyroxDrawingSpeed.normalize(drawingPrefs.getFloat("default_speed", VyroxDrawingSpeed.DEFAULT))) }
     var mode by remember { mutableStateOf("") }
     var subMode by remember { mutableStateOf(defaultSubMode("OUTLINE")) }
     var detailLevel by remember { mutableFloatStateOf(adjustmentPrefs.getFloat("detail", 70f)) }
@@ -1043,7 +1043,7 @@ fun VyroxDashboard(page: String = "DRAWING", modifier: Modifier = Modifier) {
                                     Slider(
                                         value = drawingSpeed,
                                         onValueChange = {
-                                            drawingSpeed = kotlin.math.round(it).coerceIn(1f, 15f)
+                                            drawingSpeed = VyroxDrawingSpeed.normalize(it)
                                             drawingPrefs.edit().putFloat("default_speed", drawingSpeed).apply()
                                             VyroxDrawingSession.updateMasterSpeed(drawingSpeed)
                                         },
@@ -1058,7 +1058,7 @@ fun VyroxDashboard(page: String = "DRAWING", modifier: Modifier = Modifier) {
                                         )
                                     )
                                     Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                                        listOf("SLOW" to 4f, "BALANCED" to 8f, "FAST" to 12f).forEach { (label, value) ->
+                                        VyroxDrawingSpeed.PRESETS.forEach { (label, value) ->
                                             val selected = kotlin.math.abs(drawingSpeed - value) < .01f
                                             OutlinedButton(
                                                 onClick = {

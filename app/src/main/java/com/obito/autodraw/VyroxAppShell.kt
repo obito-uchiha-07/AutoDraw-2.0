@@ -462,7 +462,7 @@ private fun VyroxSettingsPage(theme: String, onThemeChange: (String) -> Unit) {
         context.getSharedPreferences("vyrox_ui_settings", android.content.Context.MODE_PRIVATE)
     }
     var drawingSpeed by remember(drawingPrefs) {
-        mutableFloatStateOf(kotlin.math.round(drawingPrefs.getFloat("default_speed", 12f)).coerceIn(1f, 15f))
+        mutableFloatStateOf(VyroxDrawingSpeed.normalize(drawingPrefs.getFloat("default_speed", VyroxDrawingSpeed.DEFAULT)))
     }
     var keepScreenOn by remember(uiPrefs) {
         mutableStateOf(uiPrefs.getBoolean("keep_screen_on", false))
@@ -545,12 +545,12 @@ private fun VyroxSettingsPage(theme: String, onThemeChange: (String) -> Unit) {
                 Text("FAST", color = ShellMuted, fontSize = 9.sp, fontWeight = FontWeight.Bold)
             }
             Slider(value = drawingSpeed, onValueChange = {
-                drawingSpeed = kotlin.math.round(it).coerceIn(1f, 15f)
+                drawingSpeed = VyroxDrawingSpeed.normalize(it)
                 drawingPrefs.edit().putFloat("default_speed", drawingSpeed).apply()
                 VyroxDrawingSession.updateMasterSpeed(drawingSpeed)
             }, valueRange = 1f..15f, steps = 13)
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                listOf("SLOW" to 4f, "BALANCED" to 8f, "FAST" to 12f).forEach { (label, value) ->
+                VyroxDrawingSpeed.PRESETS.forEach { (label, value) ->
                     OutlinedButton(onClick = {
                         drawingSpeed = value
                         drawingPrefs.edit().putFloat("default_speed", value).apply()
