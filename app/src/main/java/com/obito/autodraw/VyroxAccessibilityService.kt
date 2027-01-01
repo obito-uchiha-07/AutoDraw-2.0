@@ -718,19 +718,11 @@ class VyroxAccessibilityService : AccessibilityService() {
             persistSessionProgress()
             return
         }
-        // Batch multiple strokes only while the selected physical pen colour
-        // remains unchanged. This removes a dispatch/callback round-trip per
-        // tiny run without ever drawing with the wrong palette swatch.
+        // Dispatch one stroke per gesture so a PAUSE request takes effect after
+        // at most the current stroke instead of waiting for a long multi-stroke batch.
+        // The selected pen colour is therefore also re-checked before every next stroke.
         val remainingStrokes = (plan.strokes.size - VyroxDrawingSession.completed).coerceAtLeast(0)
-        val paletteMode = VyroxDrawingSession.mode in setOf("COLOR", "COLOR-QUANTIZATION", "12-SHADE")
-        val firstColour = stroke.color
-        val sameColourRun = if (paletteMode) {
-            (0 until minOf(20, remainingStrokes)).takeWhile { offset ->
-                plan.strokes[VyroxDrawingSession.completed + offset].color == firstColour
-            }.size
-        } else 0
-        // Android GestureDescription supports at most 20 StrokeDescription entries per gesture.
-        val batchSize = if (paletteMode) sameColourRun.coerceAtLeast(1) else minOf(20, remainingStrokes)
+        val batchSize = minOf(1, remainingStrokes)
         if (batchSize <= 0) {
             VyroxDrawingSession.stop()
             return
