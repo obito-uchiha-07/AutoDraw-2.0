@@ -146,12 +146,13 @@ fun VyroxAppShell() {
 
 @Composable
 private fun VyroxCinematicIntro() {
+    val context = LocalContext.current
     val transition = rememberInfiniteTransition(label = "vyroxLogoSweep")
     val sweep by transition.animateFloat(
         initialValue = -180f,
         targetValue = 360f,
         animationSpec = androidx.compose.animation.core.infiniteRepeatable(
-            animation = tween(1050, easing = androidx.compose.animation.core.LinearEasing),
+            animation = tween(vyroxMotionDuration(context, 1050).coerceAtLeast(1), easing = androidx.compose.animation.core.LinearEasing),
             repeatMode = RepeatMode.Restart
         ),
         label = "silverLogoSweep"
@@ -366,7 +367,7 @@ private fun VyroxAppShellContent(theme: String, onThemeChange: (String) -> Unit)
                         targetState = page,
                         transitionSpec = {
                             (slideInHorizontally(animationSpec = tween(vyroxMotionDuration(context, 220))) { it / 12 } + fadeIn(animationSpec = tween(vyroxMotionDuration(context, 220)))) togetherWith
-                                (slideOutHorizontally(animationSpec = tween(180)) { -it / 18 } + fadeOut(animationSpec = tween(vyroxMotionDuration(context, 180))))
+                                (slideOutHorizontally(animationSpec = tween(vyroxMotionDuration(context, 180))) { -it / 18 } + fadeOut(animationSpec = tween(vyroxMotionDuration(context, 180))))
                         },
                         label = "vyrox-page-slide-fade"
                     ) { targetPage ->
