@@ -195,6 +195,7 @@ private fun VyroxCinematicIntro() {
 private fun VyroxAppShellContent(theme: String, onThemeChange: (String) -> Unit) {
     val context = LocalContext.current
     var page by rememberSaveable { mutableStateOf(VyroxPage.HOME) }
+    var dashboardRefreshSignal by remember { mutableIntStateOf(0) }
     val drawer = rememberDrawerState(DrawerValue.Closed)
     val scope = rememberCoroutineScope()
     val setupPrefs = remember(context) { context.getSharedPreferences("vyrox_permission_setup", android.content.Context.MODE_PRIVATE) }
@@ -341,8 +342,8 @@ private fun VyroxAppShellContent(theme: String, onThemeChange: (String) -> Unit)
                         TextButton(
                             onClick = {
                                 refreshSetupPermissions()
+                                dashboardRefreshSignal += 1
                                 page = VyroxPage.HOME
-                                VyroxNoticeBus.show("SCREEN REFRESHED")
                             },
                             contentPadding = PaddingValues(horizontal = 5.dp, vertical = 2.dp)
                         ) {
@@ -396,7 +397,8 @@ private fun VyroxAppShellContent(theme: String, onThemeChange: (String) -> Unit)
                             VyroxPage.DRAWING_VIEW -> "DRAWING_VIEW"
                             else -> page.name
                         },
-                        modifier = if (dashboardPage) Modifier.fillMaxSize() else Modifier.size(0.dp)
+                        modifier = if (dashboardPage) Modifier.fillMaxSize() else Modifier.size(0.dp),
+                        refreshSignal = dashboardRefreshSignal
                     )
                     AnimatedContent(
                         targetState = page,
