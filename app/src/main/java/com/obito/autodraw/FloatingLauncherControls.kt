@@ -4,7 +4,6 @@ import android.content.Intent
 import android.net.Uri
 import android.os.Build
 import android.provider.Settings
-import android.widget.Toast
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.spring
@@ -127,9 +126,9 @@ fun FloatingLauncherControls(modifier: Modifier = Modifier, compact: Boolean = f
             .clickable(interactionSource = interaction, indication = null) {
                 if (enabled) {
                     context.stopService(Intent(context, VyroxFloatingService::class.java))
-                    Toast.makeText(context, "DRAW OVERLAY DISABLED", Toast.LENGTH_SHORT).show()
+                    VyroxNoticeBus.show("DRAW OVERLAY DISABLED")
                 } else if (!hasPermission) {
-                    Toast.makeText(context, "ALLOW DISPLAY OVER OTHER APPS", Toast.LENGTH_SHORT).show()
+                    VyroxNoticeBus.show("ALLOW DISPLAY OVER OTHER APPS")
                     context.startActivity(
                         Intent(
                             Settings.ACTION_MANAGE_OVERLAY_PERMISSION,
@@ -143,7 +142,7 @@ fun FloatingLauncherControls(modifier: Modifier = Modifier, compact: Boolean = f
                     } else {
                         context.startService(intent)
                     }
-                    Toast.makeText(context, "DRAW OVERLAY ENABLED", Toast.LENGTH_SHORT).show()
+                    VyroxNoticeBus.show("DRAW OVERLAY ENABLED")
                 }
             }
             .padding(horizontal = 2.dp, vertical = 1.dp),
