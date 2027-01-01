@@ -734,7 +734,10 @@ class VyroxFloatingService : Service() {
                 lp.x = it.animatedValue as Int
                 runCatching { wm.updateViewLayout(host, lp) }
             }
-            addListener(object : android.animation.AnimatorListenerAdapter() {
+            addListener(object : android.animation.Animator.AnimatorListener {
+                override fun onAnimationStart(animation: android.animation.Animator) = Unit
+                override fun onAnimationCancel(animation: android.animation.Animator) = Unit
+                override fun onAnimationRepeat(animation: android.animation.Animator) = Unit
                 override fun onAnimationEnd(animation: android.animation.Animator) {
                     prefs.edit().putInt("x", lp.x).putInt("y", lp.y).apply()
                     springRelease(view)
