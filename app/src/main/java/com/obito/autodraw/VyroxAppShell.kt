@@ -672,14 +672,14 @@ private fun VyroxFirstLaunchPermissionSetup(
     ) {
         Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
             Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                Text("VYROX-DRAW", color = Color(0xFFE0E5EA), fontSize = 21.sp, fontWeight = FontWeight.Black, letterSpacing = .8.sp)
-                Text("PERMISSION SETUP", color = Color(0xFF929DA8), fontSize = 9.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.5.sp)
+                Text("VYROX", color = Color(0xFFE0E5EA), fontSize = 21.sp, fontWeight = FontWeight.Black, letterSpacing = .8.sp)
+                Text("PERMISSIONS", color = Color(0xFF929DA8), fontSize = 9.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.5.sp)
             }
             Text("◈", color = Color(0xFF929DA8), fontSize = 25.sp, fontWeight = FontWeight.Bold)
         }
         Spacer(Modifier.height(8.dp))
-        Text("INITIAL PERMISSION SETUP", color = Color(0xFFBFC2C8), fontSize = 14.sp, fontWeight = FontWeight.ExtraBold, letterSpacing = 1.4.sp)
-        Text("Enable the required access once. VYROX will remember the app and verify permissions automatically.", color = Color(0xFFB8B8BE), fontSize = 12.sp)
+        Text("APP PERMISSIONS", color = Color(0xFFBFC2C8), fontSize = 14.sp, fontWeight = FontWeight.ExtraBold, letterSpacing = 1.4.sp)
+        Text("Manage the access VYROX uses for drawing and floating controls.", color = Color(0xFFB8B8BE), fontSize = 12.sp)
         PermissionSetupCard(
             "01  ·  ACCESSIBILITY",
             "Required for VYROX drawing automation. Enable VYROX Drawing Automation in Android Accessibility settings.",
@@ -725,9 +725,6 @@ private fun VyroxFirstLaunchPermissionSetup(
             if (backgroundUnrestricted) "UNRESTRICTED" else "OPEN BATTERY SETTINGS",
             if (backgroundUnrestricted) ({}) else onOpenBackgroundSettings
         )
-        if (accessibilityGranted && overlayGranted) {
-            Text("Required permissions are ready. Opening VYROX…", color = Color(0xFFBFC7D0), fontSize = 12.sp, fontWeight = FontWeight.Bold)
-        }
     }
 }
 
