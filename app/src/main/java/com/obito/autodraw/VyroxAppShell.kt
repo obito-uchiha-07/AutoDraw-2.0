@@ -136,7 +136,7 @@ fun VyroxAppShell() {
             })
             AnimatedVisibility(
                 visible = introVisible,
-                exit = fadeOut(tween(380)) + scaleOut(targetScale = 1.025f, animationSpec = tween(380))
+                exit = fadeOut(tween(vyroxMotionDuration(context, 380))) + scaleOut(targetScale = 1.025f, animationSpec = tween(vyroxMotionDuration(context, 380)))
             ) {
                 VyroxCinematicIntro()
             }
@@ -241,7 +241,7 @@ private fun VyroxAppShellContent(theme: String, onThemeChange: (String) -> Unit)
                         if (rowVisible) 1f else 0f, animationSpec = tween(160), label = "drawer-row-alpha"
                     )
                     val rowOffset by androidx.compose.animation.core.animateDpAsState(
-                        if (rowVisible) 0.dp else 8.dp, animationSpec = tween(180), label = "drawer-row-offset"
+                        if (rowVisible) 0.dp else 8.dp, animationSpec = tween(vyroxMotionDuration(context, 180)), label = "drawer-row-offset"
                     )
                     NavigationDrawerItem(
                         label = { Text(item.label, fontWeight = if (page == item) FontWeight.Bold else FontWeight.Medium) },
@@ -365,8 +365,8 @@ private fun VyroxAppShellContent(theme: String, onThemeChange: (String) -> Unit)
                     AnimatedContent(
                         targetState = page,
                         transitionSpec = {
-                            (slideInHorizontally(animationSpec = tween(220)) { it / 12 } + fadeIn(animationSpec = tween(220))) togetherWith
-                                (slideOutHorizontally(animationSpec = tween(180)) { -it / 18 } + fadeOut(animationSpec = tween(180)))
+                            (slideInHorizontally(animationSpec = tween(vyroxMotionDuration(context, 220))) { it / 12 } + fadeIn(animationSpec = tween(vyroxMotionDuration(context, 220)))) togetherWith
+                                (slideOutHorizontally(animationSpec = tween(180)) { -it / 18 } + fadeOut(animationSpec = tween(vyroxMotionDuration(context, 180))))
                         },
                         label = "vyrox-page-slide-fade"
                     ) { targetPage ->
