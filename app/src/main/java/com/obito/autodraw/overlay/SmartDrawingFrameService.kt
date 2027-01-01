@@ -144,10 +144,10 @@ class SmartDrawingFrameService : Service() {
 
     private fun addFrameGrip(isMove: Boolean) {
         val density = resources.displayMetrics.density
-        val size = (getSharedPreferences(PREFS, MODE_PRIVATE).getInt("cursor_size_dp", 34).coerceIn(22, 58) * density).toInt()
+        val size = (getSharedPreferences(PREFS, MODE_PRIVATE).getInt("cursor_size_dp", 24).coerceIn(24, 24) * density).toInt()
         val grip = android.widget.TextView(this).apply {
-            text = "◈"
-            textSize = 13f
+            text = ""
+            textSize = 1f
             gravity = Gravity.CENTER
             setTextColor(0xFFE0E5EA.toInt())
             background = android.graphics.drawable.GradientDrawable().apply {
@@ -612,7 +612,7 @@ class SmartDrawingFrameService : Service() {
 
     private fun syncGripPositions() {
         val frameParams = params ?: return
-        val size = (getSharedPreferences(PREFS, MODE_PRIVATE).getInt("cursor_size_dp", 34).coerceIn(22, 58) * resources.displayMetrics.density).toInt()
+        val size = (getSharedPreferences(PREFS, MODE_PRIVATE).getInt("cursor_size_dp", 24).coerceIn(24, 24) * resources.displayMetrics.density).toInt()
         val closeSize = (34f * resources.displayMetrics.density).toInt()
         val closeParams = closeHandle?.layoutParams as? WindowManager.LayoutParams
         closeParams?.let {
