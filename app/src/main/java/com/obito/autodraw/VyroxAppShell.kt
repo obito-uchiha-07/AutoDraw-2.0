@@ -238,7 +238,7 @@ private fun VyroxAppShellContent(theme: String, onThemeChange: (String) -> Unit)
                         else rowVisible = false
                     }
                     val rowAlpha by androidx.compose.animation.core.animateFloatAsState(
-                        if (rowVisible) 1f else 0f, animationSpec = tween(160), label = "drawer-row-alpha"
+                        if (rowVisible) 1f else 0f, animationSpec = tween(vyroxMotionDuration(context, 160)), label = "drawer-row-alpha"
                     )
                     val rowOffset by androidx.compose.animation.core.animateDpAsState(
                         if (rowVisible) 0.dp else 8.dp, animationSpec = tween(vyroxMotionDuration(context, 180)), label = "drawer-row-offset"
@@ -587,7 +587,7 @@ private fun PermissionSetupCard(
     val alpha by transition.animateFloat(
         initialValue = 0.48f,
         targetValue = 1f,
-        animationSpec = infiniteRepeatable(animation = tween(850), repeatMode = RepeatMode.Reverse),
+        animationSpec = infiniteRepeatable(animation = tween(vyroxMotionDuration(LocalContext.current, 850).coerceAtLeast(1)), repeatMode = RepeatMode.Reverse),
         label = "status-blink"
     )
     val statusColor = if (enabled) Color(0xFF31E58A) else Color(0xFFFF5368)
@@ -633,10 +633,11 @@ private fun VyroxFeaturePage(title: String, description: String, details: List<S
 
 @Composable
 private fun ShellCard(title: String, subtitle: String, icon: String, content: @Composable ColumnScope.() -> Unit = {}) {
+    val context = LocalContext.current
     var entered by remember { mutableStateOf(false) }
     LaunchedEffect(Unit) { entered = true }
-    val cardAlpha by androidx.compose.animation.core.animateFloatAsState(if (entered) 1f else 0f, tween(240), label = "cardEntranceAlpha")
-    val cardOffset by androidx.compose.animation.core.animateDpAsState(if (entered) 0.dp else 9.dp, tween(260), label = "cardEntranceOffset")
+    val cardAlpha by androidx.compose.animation.core.animateFloatAsState(if (entered) 1f else 0f, tween(vyroxMotionDuration(context, 240)), label = "cardEntranceAlpha")
+    val cardOffset by androidx.compose.animation.core.animateDpAsState(if (entered) 0.dp else 9.dp, tween(vyroxMotionDuration(context, 260)), label = "cardEntranceOffset")
     Column(
         Modifier.fillMaxWidth().graphicsLayer { alpha = cardAlpha }.offset(y = cardOffset).animateContentSize()
             .shadow(10.dp, RoundedCornerShape(7.dp), ambientColor = VyroxDesign.AmbientCyan, spotColor = VyroxDesign.AmbientBlue)
