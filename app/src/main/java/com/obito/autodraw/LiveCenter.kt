@@ -55,7 +55,6 @@ fun VyroxLiveCenter(
             Text("LIVE EXECUTION STATUS", color = LiveNeon, fontSize = VyroxDesign.TYPE_SECTION.sp, fontWeight = FontWeight.Black, letterSpacing = 1.sp)
             Text(status, color = statusColor, fontSize = VyroxDesign.TYPE_BODY.sp, fontWeight = FontWeight.ExtraBold)
         }
-        Text("$currentMode  ·  $currentSubMode", color = LiveMuted, fontSize = VyroxDesign.TYPE_BODY.sp)
         Row(
             Modifier.fillMaxWidth().background(Color(0xFF11161C), RoundedCornerShape(7.dp))
                 .border(1.dp, LiveNeon.copy(alpha = .28f), RoundedCornerShape(7.dp))
@@ -63,7 +62,6 @@ fun VyroxLiveCenter(
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.SpaceBetween
         ) {
-            Text("DRAWING EXECUTION", color = LiveMuted, fontSize = 9.sp, fontWeight = FontWeight.Bold)
             Text(status, color = statusColor, fontSize = 10.sp, fontWeight = FontWeight.ExtraBold)
         }
         if (total > 0) {
@@ -103,8 +101,7 @@ fun VyroxLiveCenter(
                     Box(Modifier.size(32.dp).background(swatch, RoundedCornerShape(5.dp)).border(1.dp, Color.White.copy(alpha = .5f), RoundedCornerShape(5.dp)))
                     Column(Modifier.weight(1f)) {
                         Text(if (colorIndex >= 0) "COLOUR " + (colorIndex + 1) else "WAITING FOR COLOUR", color = LiveNeon, fontSize = 11.sp, fontWeight = FontWeight.Bold)
-                        Text(if (colorIndex >= 0) (ColorPalette.hexAt(colorIndex) ?: "Palette slot") else "Colour prompt", color = LiveMuted, fontSize = 9.sp)
-                    }
+                        }
                 }
                 Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     OutlinedButton(onClick = onPreviousColor, modifier = Modifier.weight(1f), enabled = total > 0) { Text("‹ PREVIOUS") }
