@@ -149,11 +149,11 @@ class SmartDrawingFrameService : Service() {
             text = "◈"
             textSize = 13f
             gravity = Gravity.CENTER
-            setTextColor(0xFFE8FBFF.toInt())
+            setTextColor(0xFFE0E5EA.toInt())
             background = android.graphics.drawable.GradientDrawable().apply {
-                colors = intArrayOf(0xEE12415A.toInt(), 0xEE071522.toInt())
+                colors = intArrayOf(0xEE303943.toInt(), 0xEE090C10.toInt())
                 cornerRadius = 7f * density
-                setStroke((2f * density).toInt(), 0xFF00CFFF.toInt())
+                setStroke((2f * density).toInt(), 0xFFBFC7D0.toInt())
             }
             contentDescription = if (isMove) "Move Smart Drawing Frame" else "Resize Smart Drawing Frame"
         }
@@ -344,11 +344,11 @@ class SmartDrawingFrameService : Service() {
             text = "×"
             textSize = 23f
             gravity = Gravity.CENTER
-            setTextColor(0xFFE8FBFF.toInt())
+            setTextColor(0xFFE0E5EA.toInt())
             background = android.graphics.drawable.GradientDrawable().apply {
-                colors = intArrayOf(0xEE12415A.toInt(), 0xEE071522.toInt())
+                colors = intArrayOf(0xEE303943.toInt(), 0xEE090C10.toInt())
                 cornerRadius = 6f * density
-                setStroke((2f * density).toInt(), 0xFF00CFFF.toInt())
+                setStroke((2f * density).toInt(), 0xFFBFC7D0.toInt())
             }
             contentDescription = "Hide Smart Drawing Frame"
             setOnClickListener {
@@ -467,17 +467,17 @@ class SmartDrawingFrameService : Service() {
             val inset = 5.5f * density
             val right = width - inset
             val bottom = height - inset
-            val cyan = 0xFF00CFFF.toInt()
-            val bright = 0xFFE8FBFF.toInt()
-            val soft = 0xAA00CFFF.toInt()
-            val muted = 0x667EDFFF
+            val cyan = 0xFFBFC7D0.toInt()
+            val bright = 0xFFE0E5EA.toInt()
+            val soft = 0xAABFC7D0.toInt()
+            val muted = 0x667E8995
 
             // Transparent centre: never paint a tint over the user's drawing/image.
             val outer = Paint(Paint.ANTI_ALIAS_FLAG).apply {
                 color = cyan
                 style = Paint.Style.STROKE
                 strokeWidth = 3.2f * density
-                setShadowLayer(8f * density, 0f, 0f, 0x9900CFFF.toInt())
+                setShadowLayer(8f * density, 0f, 0f, 0x99BFC7D0.toInt())
             }
             val inner = Paint(Paint.ANTI_ALIAS_FLAG).apply {
                 color = soft
