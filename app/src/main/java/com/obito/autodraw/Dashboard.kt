@@ -235,7 +235,7 @@ private fun savedProjectImageExtension(path: String): String {
 }
 
 @Composable
-fun VyroxDashboard(page: String = "DRAWING", modifier: Modifier = Modifier) {
+fun VyroxDashboard(page: String = "DRAWING", modifier: Modifier = Modifier, refreshSignal: Int = 0) {
     val context = LocalContext.current
     val adjustmentPrefs = remember(context) {
         context.getSharedPreferences("vyrox_image_adjustments", android.content.Context.MODE_PRIVATE)
@@ -691,6 +691,19 @@ fun VyroxDashboard(page: String = "DRAWING", modifier: Modifier = Modifier) {
                 addEvent("ERROR · image decode or processing failed")
                 sessionMessage = "PREVIEW FAILED · TRY ANOTHER IMAGE"
             }
+        }
+    }
+
+    LaunchedEffect(refreshSignal) {
+        if (refreshSignal > 0) {
+            savedProjects = VyroxProjectStore.list(context)
+            selectedProjectIds = selectedProjectIds.intersect(savedProjects.map { it.id }.toSet())
+            accessibilityEnabled = isVyroxAccessibilityEnabled(context)
+            drawingSpeed = VyroxDrawingSpeed.normalize(drawingPrefs.getFloat("default_speed", VyroxDrawingSpeed.DEFAULT))
+            completedStrokes = VyroxDrawingSession.completed
+            drawingActive = VyroxDrawingSession.running
+            drawingPaused = VyroxDrawingSession.paused || VyroxDrawingSession.awaitingColor
+            VyroxNoticeBus.show("SCREEN REFRESHED")
         }
     }
 
