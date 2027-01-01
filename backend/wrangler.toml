@@ -5,7 +5,7 @@ compatibility_date = "2026-12-01"
 [[d1_databases]]
 binding = "DB"
 database_name = "vyrox-production"
-database_id = "REPLACE_WITH_CLOUDFLARE_D1_DATABASE_ID"
+database_id = "15c42813-05b3-450f-824a-f764a0b2749a"
 
 [triggers]
 crons = ["15 3 * * *"]
