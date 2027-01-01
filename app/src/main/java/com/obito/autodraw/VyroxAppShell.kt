@@ -273,6 +273,13 @@ private fun VyroxAppShellContent(theme: String, onThemeChange: (String) -> Unit)
     val drawer = rememberDrawerState(DrawerValue.Closed)
     val scope = rememberCoroutineScope()
     val setupPrefs = remember(context) { context.getSharedPreferences("vyrox_permission_setup", android.content.Context.MODE_PRIVATE) }
+    val weplayPrefs = remember(context) { context.getSharedPreferences("vyrox_weplay_registration", android.content.Context.MODE_PRIVATE) }
+    var weplayRegistrationComplete by remember(weplayPrefs) {
+        mutableStateOf(weplayPrefs.getBoolean("registration_complete", false))
+    }
+    var savedWeplayId by remember(weplayPrefs) {
+        mutableStateOf(weplayPrefs.getString("weplay_user_id", "").orEmpty())
+    }
     var firstRunSetupComplete by remember(setupPrefs) {
         mutableStateOf(setupPrefs.getBoolean("first_run_complete", false))
     }
@@ -513,7 +520,19 @@ private fun VyroxAppShellContent(theme: String, onThemeChange: (String) -> Unit)
             },
             bottomBar = {},
         ) { padding ->
-            if (!firstRunSetupComplete) {
+            if (!weplayRegistrationComplete) {
+                VyroxWePlayRegistrationPage(
+                    initialUserId = savedWeplayId,
+                    onConfirmed = { enteredId ->
+                        weplayPrefs.edit()
+                            .putString("weplay_user_id", enteredId)
+                            .putBoolean("registration_complete", true)
+                            .apply()
+                        savedWeplayId = enteredId
+                        weplayRegistrationComplete = true
+                    }
+                )
+            } else if (!firstRunSetupComplete) {
                 VyroxPermissionsPage(
                     restrictionsConfirmed, restrictionsVisible, accessibilityGranted,
                     notificationGranted, overlayGranted, backgroundUnrestricted,
@@ -997,5 +1016,169 @@ private fun HelpSupportPage() {
         Text("VYROX · OWNER SUPPORT", color = ShellMuted, fontSize = 8.sp, fontWeight = FontWeight.Bold,
             letterSpacing = 1.7.sp, modifier = Modifier.fillMaxWidth().padding(top = 2.dp),
             textAlign = androidx.compose.ui.text.style.TextAlign.Center)
+    }
+}
+
+ 
+@Composable
+private fun VyroxWePlayRegistrationPage(
+    initialUserId: String,
+    onConfirmed: (String) -> Unit
+) {
+    var userId by rememberSaveable { mutableStateOf(initialUserId) }
+    var agreed by rememberSaveable { mutableStateOf(false) }
+    val validId = userId.length in 5..15 && userId.all { it.isDigit() }
+
+    Column(
+        Modifier.fillMaxSize().background(Color(0xFF090C10)).statusBarsPadding()
+            .navigationBarsPadding().verticalScroll(rememberScrollState())
+            .padding(horizontal = 18.dp, vertical = 16.dp),
+        verticalArrangement = Arrangement.spacedBy(14.dp),
+        horizontalAlignment = Alignment.CenterHorizontally
+    ) {
+        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+            androidx.compose.foundation.Image(
+                painter = painterResource(id = R.drawable.ic_vyrox),
+                contentDescription = "VYROX emblem",
+                modifier = Modifier.size(38.dp)
+            )
+            Spacer(Modifier.width(10.dp))
+            Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(1.dp)) {
+                Text("VYROX", color = Color(0xFFE0E5EA), fontSize = 22.sp,
+                    fontWeight = FontWeight.Black, letterSpacing = 2.sp)
+                Text("ACCOUNT REGISTRATION", color = Color(0xFF858F9A), fontSize = 9.sp,
+                    fontWeight = FontWeight.Bold, letterSpacing = 1.4.sp)
+            }
+            Text("01 / 02", color = Color(0xFFBFC7D0), fontSize = 10.sp, fontWeight = FontWeight.Bold)
+        }
+        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+            Box(Modifier.weight(1f).height(3.dp).background(Color(0xFFBFC7D0), RoundedCornerShape(4.dp)))
+            Box(Modifier.weight(1f).height(3.dp).background(Color(0xFF343D47), RoundedCornerShape(4.dp)))
+        }
+        Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(5.dp)) {
+            Text("IDENTITY REGISTRATION", color = Color(0xFF858F9A), fontSize = 10.sp,
+                fontWeight = FontWeight.Bold, letterSpacing = 1.7.sp)
+            Text("Connect WePlay", color = Color(0xFFF0F2F4), fontSize = 27.sp,
+                fontWeight = FontWeight.ExtraBold)
+            Text("Enter your WePlay ID to continue to Permission Center.",
+                color = Color(0xFFA5AFB9), fontSize = 12.sp)
+        }
+        Surface(
+            modifier = Modifier.fillMaxWidth(),
+            color = Color(0xFF171C22),
+            shape = RoundedCornerShape(18.dp),
+            border = androidx.compose.foundation.BorderStroke(1.dp, Color(0xFF626D78).copy(alpha = .7f))
+        ) {
+            Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                    Text("WEPLAY ACCOUNT", color = Color(0xFFF0F2F4), fontSize = 12.sp,
+                        fontWeight = FontWeight.Bold, letterSpacing = .8.sp)
+                    Spacer(Modifier.weight(1f))
+                    Text("ID REQUIRED", color = Color(0xFFBFC7D0), fontSize = 9.sp, fontWeight = FontWeight.Bold)
+                }
+                Text("WEPLAY USER ID", color = Color(0xFFA5AFB9), fontSize = 10.sp,
+                    fontWeight = FontWeight.Bold, letterSpacing = .7.sp)
+                OutlinedTextField(
+                    value = userId,
+                    onValueChange = { value -> userId = value.filter { it.isDigit() }.take(15); agreed = false },
+                    modifier = Modifier.fillMaxWidth(),
+                    singleLine = true,
+                    placeholder = { Text("Enter numeric WePlay ID", color = Color(0xFF858F9A)) },
+                    shape = RoundedCornerShape(12.dp),
+                    colors = OutlinedTextFieldDefaults.colors(
+                        focusedTextColor = Color(0xFFF0F2F4),
+                        unfocusedTextColor = Color(0xFFF0F2F4),
+                        focusedBorderColor = Color(0xFFBFC7D0),
+                        unfocusedBorderColor = Color(0xFF626D78),
+                        cursorColor = Color(0xFFBFC7D0)
+                    )
+                )
+                Text("Use the numeric ID shown on your WePlay profile.",
+                    color = Color(0xFF858F9A), fontSize = 10.sp)
+            }
+        }
+        if (validId) {
+            Surface(
+                modifier = Modifier.fillMaxWidth(),
+                color = Color(0xFF171C22),
+                shape = RoundedCornerShape(18.dp),
+                border = androidx.compose.foundation.BorderStroke(1.dp, Color(0xFF858F9A))
+            ) {
+                Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                    Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                        Text("PROFILE CONFIRMATION", color = Color(0xFFF0F2F4), fontSize = 12.sp,
+                            fontWeight = FontWeight.Bold, letterSpacing = .6.sp)
+                        Spacer(Modifier.weight(1f))
+                        Text("ID ENTERED", color = Color(0xFFBFC7D0), fontSize = 9.sp, fontWeight = FontWeight.Bold)
+                    }
+                    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                        Box(
+                            Modifier.size(62.dp).background(Color(0xFF222932), RoundedCornerShape(31.dp)),
+                            contentAlignment = Alignment.Center
+                        ) {
+                            Text("◉", color = Color(0xFFBFC7D0), fontSize = 27.sp)
+                        }
+                        Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
+                            Text("WePlay profile details", color = Color(0xFFF0F2F4), fontSize = 13.sp,
+                                fontWeight = FontWeight.Bold)
+                            Text("Live profile lookup is not connected yet",
+                                color = Color(0xFF858F9A), fontSize = 10.sp)
+                        }
+                    }
+                    HorizontalDivider(color = Color(0xFF626D78).copy(alpha = .55f))
+                    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+                        Text("WePlay User ID", color = Color(0xFFA5AFB9), fontSize = 11.sp)
+                        Text(userId, color = Color(0xFFF0F2F4), fontSize = 12.sp, fontWeight = FontWeight.Bold)
+                    }
+                    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+                        Text("Nickname", color = Color(0xFFA5AFB9), fontSize = 11.sp)
+                        Text("Unavailable", color = Color(0xFF858F9A), fontSize = 11.sp)
+                    }
+                    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+                        Text("Charm", color = Color(0xFFA5AFB9), fontSize = 11.sp)
+                        Text("Unavailable", color = Color(0xFF858F9A), fontSize = 11.sp)
+                    }
+                    Text(
+                        "This confirms only the ID you entered. It does not verify ownership of the WePlay account.",
+                        color = Color(0xFFBFC7D0), fontSize = 10.sp
+                    )
+                    HorizontalDivider(color = Color(0xFF626D78).copy(alpha = .55f))
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        Checkbox(
+                            checked = agreed,
+                            onCheckedChange = { agreed = it },
+                            colors = CheckboxDefaults.colors(
+                                checkedColor = Color(0xFFBFC7D0),
+                                checkmarkColor = Color(0xFF090C10),
+                                uncheckedColor = Color(0xFF858F9A)
+                            )
+                        )
+                        Text("I agree to save the WePlay ID I entered and continue.",
+                            color = Color(0xFFE0E5EA), fontSize = 11.sp)
+                    }
+                    Button(
+                        onClick = { onConfirmed(userId) },
+                        enabled = agreed,
+                        modifier = Modifier.fillMaxWidth().height(46.dp),
+                        shape = RoundedCornerShape(12.dp),
+                        colors = ButtonDefaults.buttonColors(
+                            containerColor = Color(0xFFBFC7D0),
+                            contentColor = Color(0xFF090C10),
+                            disabledContainerColor = Color(0xFF343D47),
+                            disabledContentColor = Color(0xFF858F9A)
+                        )
+                    ) {
+                        Text("CONFIRM ID & CONTINUE", fontSize = 11.sp,
+                            fontWeight = FontWeight.ExtraBold, letterSpacing = .5.sp)
+                    }
+                }
+            }
+        } else {
+            Text("Enter a valid numeric ID to display the confirmation section.",
+                modifier = Modifier.fillMaxWidth(), color = Color(0xFF858F9A), fontSize = 10.sp)
+        }
+        Text("NEXT: PERMISSION CENTER", color = Color(0xFF858F9A), fontSize = 9.sp,
+            fontWeight = FontWeight.Bold, letterSpacing = 1.2.sp)
+        Spacer(Modifier.height(8.dp))
     }
 }
