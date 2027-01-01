@@ -462,7 +462,7 @@ private fun VyroxSettingsPage(theme: String, onThemeChange: (String) -> Unit) {
         context.getSharedPreferences("vyrox_ui_settings", android.content.Context.MODE_PRIVATE)
     }
     var drawingSpeed by remember(drawingPrefs) {
-        mutableFloatStateOf(drawingPrefs.getFloat("default_speed", 12.5f).coerceIn(1f, 15f))
+        mutableFloatStateOf(kotlin.math.round(drawingPrefs.getFloat("default_speed", 12f)).coerceIn(1f, 15f))
     }
     var keepScreenOn by remember(uiPrefs) {
         mutableStateOf(uiPrefs.getBoolean("keep_screen_on", false))
