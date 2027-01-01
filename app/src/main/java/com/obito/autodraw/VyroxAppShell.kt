@@ -8,6 +8,7 @@ import android.os.Build
 import android.provider.Settings
 import android.widget.Toast
 import androidx.compose.foundation.background
+import androidx.compose.foundation.Image
 import androidx.compose.foundation.gestures.detectHorizontalDragGestures
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.AnimatedVisibility
@@ -37,6 +38,9 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.Brush
@@ -937,21 +941,20 @@ private fun HelpSupportPage() {
             verticalArrangement = Arrangement.spacedBy(13.dp)
         ) {
             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                Box(
-                    Modifier.size(58.dp)
-                        .background(Brush.linearGradient(listOf(Color(0xFF00BBD8), Color(0xFF126071))), RoundedCornerShape(50))
-                        .border(1.5.dp, Color(0xFFBFC7D0), RoundedCornerShape(50)),
-                    contentAlignment = Alignment.Center
-                ) {
-                    Text("W", color = Color(0xFFFFE36A), fontSize = 30.sp, fontWeight = FontWeight.Black)
-                }
+                Image(
+                    painter = painterResource(id = R.drawable.owner_weplay_mascot),
+                    contentDescription = "VYROX owner WePlay mascot",
+                    contentScale = ContentScale.Crop,
+                    modifier = Modifier.size(62.dp).clip(RoundedCornerShape(15.dp))
+                        .border(1.5.dp, Color(0xFFFFD84A), RoundedCornerShape(15.dp))
+                )
                 Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
                     Text("OBITO UCHIHA", color = ShellText, fontSize = 17.sp, fontWeight = FontWeight.ExtraBold, letterSpacing = .45.sp)
                     Text("VYROX OWNER", color = ShellMuted, fontSize = 9.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.5.sp)
                     Text("WePlay Profile", color = ShellMuted, fontSize = 11.sp)
                 }
                 Text("OWNER", color = Color(0xFFFFE36A), fontSize = 8.sp, fontWeight = FontWeight.Bold,
-                    modifier = Modifier.background(ShellViolet.copy(alpha = .16f), RoundedCornerShape(5.dp)).padding(horizontal = 8.dp, vertical = 5.dp))
+                    modifier = Modifier.background(Color(0xFFFFD84A).copy(alpha = .16f), RoundedCornerShape(5.dp)).padding(horizontal = 8.dp, vertical = 5.dp))
             }
             HorizontalDivider(color = Color(0xFF00C9E8).copy(alpha = .35f))
             Text("OFFICIAL OWNER · WEPLAY ID", color = ShellMuted, fontSize = 9.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.3.sp)
