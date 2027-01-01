@@ -544,7 +544,7 @@ class SmartDrawingFrameService : Service() {
                 strokeWidth = 4f * density
                 shader = android.graphics.LinearGradient(
                     sweepX - 24f * density, inset, sweepX + 24f * density, inset,
-                    intArrayOf(0x00BFC7D0, bright, 0x0000CFFF),
+                    intArrayOf(0x00BFC7D0, bright, 0x00BFC7D0),
                     null, android.graphics.Shader.TileMode.CLAMP
                 )
                 setShadowLayer(7f * density, 0f, 0f, cyan)
