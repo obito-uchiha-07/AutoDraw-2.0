@@ -150,9 +150,19 @@ internal object VyroxProjectStore {
     }
 
     fun delete(context: Context, project: VyroxSavedProject) {
-        val remaining = list(context).filterNot { it.id == project.id }
+        deleteMany(context, setOf(project.id))
+    }
+
+    // Commit the metadata change once for a multi-select operation, then remove
+    // only the image files belonging to the successfully removed records.
+    fun deleteMany(context: Context, projectIds: Set<String>) {
+        if (projectIds.isEmpty()) return
+        val existing = list(context)
+        val removed = existing.filter { it.id in projectIds }
+        if (removed.isEmpty()) return
+        val remaining = existing.filterNot { it.id in projectIds }
         write(context, remaining)
-        File(project.imagePath).delete()
+        removed.forEach { project -> runCatching { File(project.imagePath).delete() } }
     }
 
     private fun write(context: Context, projects: List<VyroxSavedProject>) {
