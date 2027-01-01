@@ -6,3 +6,6 @@ compatibility_date = "2026-12-01"
 binding = "DB"
 database_name = "vyrox-production"
 database_id = "REPLACE_WITH_CLOUDFLARE_D1_DATABASE_ID"
+
+[triggers]
+crons = ["15 3 * * *"]
