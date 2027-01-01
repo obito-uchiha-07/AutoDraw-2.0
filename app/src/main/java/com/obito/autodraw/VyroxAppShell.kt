@@ -53,13 +53,21 @@ object VyroxDesign {
     const val TYPE_CONTROL = 14
     const val TYPE_SECTION = 18
     const val TYPE_HERO = 24
-    val Glass = Color(0xE6171C22)
-    val GlassRaised = Color(0xF0212730)
-    val GlassEdge = Color(0x667E8995)
-    val AmbientCyan = Color(0x18000000)
-    val AmbientBlue = Color(0x12000000)
-    val GlassBrush get() = Brush.linearGradient(listOf(Color(0xF0222830), Color(0xE612171D), Color(0xF01A2027)))
-    val GlassHighlight = Color(0x227E8995)
+
+    // Keep shared surfaces readable in Dark, Light and System appearance modes.
+    val Glass: Color @Composable get() = MaterialTheme.colorScheme.surface
+    val GlassRaised: Color @Composable get() = MaterialTheme.colorScheme.surfaceVariant
+    val GlassEdge: Color @Composable get() = MaterialTheme.colorScheme.outlineVariant.copy(alpha = .62f)
+    val AmbientCyan: Color @Composable get() = MaterialTheme.colorScheme.primary.copy(alpha = .07f)
+    val AmbientBlue: Color @Composable get() = MaterialTheme.colorScheme.secondary.copy(alpha = .05f)
+    val GlassBrush: Brush @Composable get() = Brush.linearGradient(
+        listOf(
+            MaterialTheme.colorScheme.surface,
+            MaterialTheme.colorScheme.surfaceVariant.copy(alpha = .92f),
+            MaterialTheme.colorScheme.surface
+        )
+    )
+    val GlassHighlight: Color @Composable get() = MaterialTheme.colorScheme.primary.copy(alpha = .10f)
 }
 private val ShellBg: Color @Composable get() = MaterialTheme.colorScheme.background
 private val ShellCard: Color @Composable get() = MaterialTheme.colorScheme.surface
@@ -512,7 +520,7 @@ private fun VyroxFirstLaunchPermissionSetup(
         verticalArrangement = Arrangement.spacedBy(12.dp),
         horizontalAlignment = Alignment.CenterHorizontally
     ) {
-        Text("VYROX-DRAW", color = ShellText, fontSize = 25.sp, fontWeight = FontWeight.Black, letterSpacing = 2.sp)
+        // The app-level header already carries the VYROX-DRAW identity.
         Text("INITIAL PERMISSION SETUP", color = ShellBlue, fontSize = 11.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.4.sp)
         Text("Enable the required access once. VYROX will remember the setup and verify permissions automatically.", color = ShellMuted, fontSize = 12.sp)
 
