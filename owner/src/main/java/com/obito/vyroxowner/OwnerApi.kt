@@ -48,8 +48,10 @@ object OwnerApi {
         )
     }
 
-    suspend fun users(baseUrl: String, token: String): List<OwnerUserData> {
-        val rows = request(baseUrl, "/v1/owner/users", token = token).optJSONArray("users") ?: JSONArray()
+    suspend fun users(baseUrl: String, token: String, query: String = ""): List<OwnerUserData> {
+        val encodedQuery = java.net.URLEncoder.encode(query.trim(), Charsets.UTF_8.name())
+        val path = if (encodedQuery.isBlank()) "/v1/owner/users" else "/v1/owner/users?q=$encodedQuery"
+        val rows = request(baseUrl, path, token = token).optJSONArray("users") ?: JSONArray()
         return (0 until rows.length()).map { i ->
             val j = rows.getJSONObject(i)
             OwnerUserData(
