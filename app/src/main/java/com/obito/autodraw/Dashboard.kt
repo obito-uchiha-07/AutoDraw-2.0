@@ -29,6 +29,7 @@ import androidx.compose.foundation.interaction.collectIsPressedAsState
 import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -711,7 +712,28 @@ fun VyroxDashboard(page: String = "DRAWING", modifier: Modifier = Modifier) {
     val previewImage = remember(processedPreview) { processedPreview?.asImageBitmap() }
     val dashboardColorScheme = MaterialTheme.colorScheme.copy(primary = Neon, secondary = Cyan)
     MaterialTheme(colorScheme = dashboardColorScheme) {
-        Box(modifier.fillMaxSize().background(Background)) {
+        Box(
+            modifier.fillMaxSize().background(Background)
+                .pointerInput(Unit) {
+                    var pullDistance = 0f
+                    androidx.compose.foundation.gestures.detectVerticalDragGestures(
+                        onVerticalDrag = { _, amount ->
+                            if (amount > 0f) pullDistance += amount else pullDistance = 0f
+                        },
+                        onDragEnd = {
+                            if (pullDistance > 110f) {
+                                savedProjects = VyroxProjectStore.list(context)
+                                completedStrokes = VyroxDrawingSession.completed
+                                drawingActive = VyroxDrawingSession.running
+                                drawingPaused = VyroxDrawingSession.paused || VyroxDrawingSession.awaitingColor
+                                VyroxNoticeBus.show("SCREEN REFRESHED")
+                            }
+                            pullDistance = 0f
+                        },
+                        onDragCancel = { pullDistance = 0f }
+                    )
+                }
+        ) {
             Column(
                 Modifier.fillMaxSize()
                     .padding(horizontal = 10.dp, vertical = 8.dp),
@@ -906,7 +928,18 @@ fun VyroxDashboard(page: String = "DRAWING", modifier: Modifier = Modifier) {
                                     Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                                         rowModes.forEach { item ->
                                             ModeChip(if (item == "COLOR-QUANTIZATION") "COLOR QUANT." else item, mode == item, Modifier.weight(1f)) {
-                                                if (mode != item) {
+                                                if (mode == item) {
+                                                    mode = ""
+                                                    subMode = ""
+                                                    strokePlan = null
+                                                    VyroxDrawingSession.setPlan(null, "")
+                                                    VyroxDrawingSession.clearSavedPlan(context)
+                                                    completedStrokes = 0
+                                                    drawingActive = false
+                                                    drawingPaused = false
+                                                    currentColorIndex = -1
+                                                    completedColors = 0
+                                                } else {
                                                     mode = item
                                                     subMode = defaultSubMode(item)
                                                     strokePlan = null
@@ -949,15 +982,13 @@ fun VyroxDashboard(page: String = "DRAWING", modifier: Modifier = Modifier) {
                                         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                                             styleRow.forEach { style ->
                                                 ModeChip(style, subMode == style, Modifier.weight(1f)) {
-                                                    if (subMode != style) {
-                                                        subMode = style
-                                                        strokePlan = null
-                                                        VyroxDrawingSession.setPlan(null, mode)
-                                                        VyroxDrawingSession.clearSavedPlan(context)
-                                                        completedStrokes = 0
-                                                        drawingActive = false
-                                                        drawingPaused = false
-                                                    }
+                                                    subMode = if (subMode == style) "" else style
+                                                    strokePlan = null
+                                                    VyroxDrawingSession.setPlan(null, mode)
+                                                    VyroxDrawingSession.clearSavedPlan(context)
+                                                    completedStrokes = 0
+                                                    drawingActive = false
+                                                    drawingPaused = false
                                                 }
                                             }
                                             repeat(2 - styleRow.size) { Spacer(Modifier.weight(1f)) }
