@@ -10,7 +10,7 @@ on:
         options:
           - debug
           - release
-        default: debug
+        default: release
   push:
     branches:
       - vyrox-practical-features
@@ -29,7 +29,7 @@ jobs:
   build:
     runs-on: ubuntu-latest
     env:
-      BUILD_TYPE: ${{ inputs.build_type || 'debug' }}
+      BUILD_TYPE: ${{ inputs.build_type || 'release' }}
     steps:
       - name: Configure Git SHA-256
         run: git config --global init.defaultObjectFormat sha256
@@ -149,18 +149,22 @@ jobs:
           retention-days: 90
 
       - name: Prepare stable update asset name
-        if: env.BUILD_TYPE == 'debug'
-        run: cp dist/VYROX-DRAW-debug.apk dist/VYROX-DRAW-update.apk
+        run: |
+          if [ "${{ env.BUILD_TYPE }}" = "release" ]; then
+            cp dist/VYROX-DRAW-release.apk dist/VYROX-update.apk
+          else
+            cp dist/VYROX-DRAW-debug.apk dist/VYROX-update.apk
+          fi
 
       - name: Publish update APK to GitHub Releases
-        if: env.BUILD_TYPE == 'debug'
         uses: softprops/action-gh-release@v2
         with:
           tag_name: vyrox-build-${{ github.run_number }}
-          name: VYROX-DRAW 1.0.${{ github.run_number }}
+          name: VYROX 1.0.${{ github.run_number }}
           body: |
-            VYROX-DRAW Android update.
-            Install this APK over the existing app when it has the same signing certificate.
-          files: dist/VYROX-DRAW-update.apk
+            VYROX Android update.
+            Release APKs are signed with the persistent VYROX release keystore.
+            Updates require the same application ID and signing certificate.
+          files: dist/VYROX-update.apk
           draft: false
           prerelease: false
