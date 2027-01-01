@@ -1050,10 +1050,10 @@ fun VyroxDashboard(page: String = "DRAWING", modifier: Modifier = Modifier) {
                                         valueRange = 1f..15f,
                                         steps = 13,
                                         colors = SliderDefaults.colors(
-                                            thumbColor = Color(0xFF00CFFF),
-                                            activeTrackColor = Color(0xFF00CFFF),
+                                            thumbColor = Color(0xFFBFC7D0),
+                                            activeTrackColor = Color(0xFFBFC7D0),
                                             inactiveTrackColor = Color(0xFF303943),
-                                            activeTickColor = Color(0xFF7EDFFF),
+                                            activeTickColor = Color(0xFFBFC7D0),
                                             inactiveTickColor = Color(0xFF65717D)
                                         )
                                     )
@@ -1069,9 +1069,9 @@ fun VyroxDashboard(page: String = "DRAWING", modifier: Modifier = Modifier) {
                                                 modifier = Modifier.weight(1f).height(34.dp),
                                                 contentPadding = PaddingValues(horizontal = 4.dp, vertical = 0.dp),
                                                 border = androidx.compose.foundation.BorderStroke(1.dp,
-                                                    if (selected) Color(0xFF00CFFF) else Color(0xFF46515D)),
+                                                    if (selected) Color(0xFFBFC7D0) else Color(0xFF46515D)),
                                                 colors = ButtonDefaults.outlinedButtonColors(
-                                                    contentColor = if (selected) Color(0xFF7EDFFF) else Muted
+                                                    contentColor = if (selected) Color(0xFFBFC7D0) else Muted
                                                 ),
                                                 shape = RoundedCornerShape(4.dp)
                                             ) { Text(label, fontSize = 8.sp, fontWeight = FontWeight.Bold) }
@@ -1097,7 +1097,7 @@ fun VyroxDashboard(page: String = "DRAWING", modifier: Modifier = Modifier) {
                                         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween,
                                             verticalAlignment = Alignment.CenterVertically) {
                                             Text(label, color = Muted, fontSize = 9.sp, fontWeight = FontWeight.Bold)
-                                            Text(value, color = if (value.contains("NOT ENABLED") || value.contains("NOT ALLOWED")) Color(0xFFFFB45B) else Cyan,
+                                            Text(value, color = if (value.contains("NOT ENABLED") || value.contains("NOT ALLOWED")) Color(0xFF929DA8) else Cyan,
                                                 fontSize = 9.sp, fontWeight = FontWeight.SemiBold, maxLines = 2)
                                         }
                                     }
@@ -1132,8 +1132,8 @@ fun VyroxDashboard(page: String = "DRAWING", modifier: Modifier = Modifier) {
                                 val overlayAllowed = if (Build.VERSION.SDK_INT >= 23) Settings.canDrawOverlays(context) else true
                                 Text("ANDROID ${Build.VERSION.RELEASE} · API ${Build.VERSION.SDK_INT}", color = MaterialTheme.colorScheme.onSurface, fontSize = 10.sp)
                                 Text("MEMORY CLASS ${am.memoryClass} MB · LOW RAM ${am.isLowRamDevice}", color = Muted, fontSize = 9.sp)
-                                Text("ACCESSIBILITY · ${if (accessibilityEnabled) "ENABLED" else "NOT ENABLED"}", color = if (accessibilityEnabled) Neon else Color(0xFFFFB45B), fontSize = 10.sp)
-                                Text("FLOATING OVERLAY · ${if (overlayAllowed) "ALLOWED" else "NOT ALLOWED"}", color = if (overlayAllowed) Neon else Color(0xFFFFB45B), fontSize = 10.sp)
+                                Text("ACCESSIBILITY · ${if (accessibilityEnabled) "ENABLED" else "NOT ENABLED"}", color = if (accessibilityEnabled) Neon else Color(0xFF929DA8), fontSize = 10.sp)
+                                Text("FLOATING OVERLAY · ${if (overlayAllowed) "ALLOWED" else "NOT ALLOWED"}", color = if (overlayAllowed) Neon else Color(0xFF929DA8), fontSize = 10.sp)
                                 if (!overlayAllowed) OutlinedButton(onClick = {
                                     context.startActivity(Intent(Settings.ACTION_MANAGE_OVERLAY_PERMISSION, Uri.parse("package:${context.packageName}")))
                                 }, modifier = Modifier.fillMaxWidth()) { Text("ENABLE FLOATING OVERLAY") }
@@ -1217,9 +1217,9 @@ fun VyroxDashboard(page: String = "DRAWING", modifier: Modifier = Modifier) {
                                 TextButton(onClick = { selectedProjectIds = filteredProjects.map { it.id }.toSet() }) { Text("SELECT ALL") }
                                 TextButton(onClick = { selectedProjectIds = emptySet() }) { Text("CLEAR") }
                                 TextButton(onClick = { confirmDeleteSelectedProjects = true }, enabled = selectedProjectIds.isNotEmpty()) {
-                                    Text("DELETE SELECTED", color = Color(0xFFFF647C))
+                                    Text("DELETE SELECTED", color = Color(0xFF929DA8))
                                 }
-                                TextButton(onClick = { confirmDeleteAllProjects = true }, enabled = savedProjects.isNotEmpty()) { Text("DELETE ALL", color = Color(0xFFFF4568)) }
+                                TextButton(onClick = { confirmDeleteAllProjects = true }, enabled = savedProjects.isNotEmpty()) { Text("DELETE ALL", color = Color(0xFF929DA8)) }
                             }
                             if (filteredProjects.isEmpty()) Text(if (savedProjects.isEmpty()) "No saved projects yet." else "No projects match your search.", color = Muted)
                             if (projectLayout == "Grid") {
@@ -1339,7 +1339,7 @@ fun VyroxDashboard(page: String = "DRAWING", modifier: Modifier = Modifier) {
                                 savedProjects = VyroxProjectStore.list(context)
                                 VyroxNoticeBus.show(it.message ?: "Could not delete all selected projects")
                             }
-                        }) { Text("DELETE SELECTED", color = Color(0xFFFF4568)) }
+                        }) { Text("DELETE SELECTED", color = Color(0xFF929DA8)) }
                     },
                     dismissButton = {
                         TextButton(onClick = { confirmDeleteSelectedProjects = false }) { Text("CANCEL") }
@@ -1364,7 +1364,7 @@ fun VyroxDashboard(page: String = "DRAWING", modifier: Modifier = Modifier) {
                             }.onFailure {
                                 VyroxNoticeBus.show(it.message ?: "Could not delete project")
                             }
-                        }) { Text("DELETE", color = Color(0xFFFF4568)) }
+                        }) { Text("DELETE", color = Color(0xFF929DA8)) }
                     },
                     dismissButton = { TextButton(onClick = { deleteProjectTarget = null }) { Text("CANCEL") } }
                 )
@@ -1386,7 +1386,7 @@ fun VyroxDashboard(page: String = "DRAWING", modifier: Modifier = Modifier) {
                                 savedProjects = VyroxProjectStore.list(context)
                                 VyroxNoticeBus.show(it.message ?: "Could not delete projects")
                             }
-                        }) { Text("DELETE ALL", color = Color(0xFFFF4568)) }
+                        }) { Text("DELETE ALL", color = Color(0xFF929DA8)) }
                     },
                     dismissButton = { TextButton(onClick = { confirmDeleteAllProjects = false }) { Text("CANCEL") } }
                 )
@@ -1502,8 +1502,8 @@ private fun NeonButton(text: String, onClick: () -> Unit) {
         Box(Modifier.fillMaxSize().graphicsLayer { alpha = shineAlpha }
             .background(Brush.linearGradient(listOf(Color.Transparent, Color.White.copy(alpha = .7f), Color.Transparent))))
         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            Text(uiGlyph(text), color = Color(0xFF07111D), fontSize = 16.sp, fontWeight = FontWeight.Black)
-            Text(text, color = Color(0xFF07111D), fontSize = 10.sp, fontWeight = FontWeight.ExtraBold,
+            Text(uiGlyph(text), color = Color(0xFF171C22), fontSize = 16.sp, fontWeight = FontWeight.Black)
+            Text(text, color = Color(0xFF171C22), fontSize = 10.sp, fontWeight = FontWeight.ExtraBold,
                 letterSpacing = .55.sp, maxLines = 1)
         }
     }
@@ -1542,7 +1542,7 @@ private fun SmallButton(text: String, enabled: Boolean = true, modifier: Modifie
         .padding(horizontal = 8.dp, vertical = 6.dp), contentAlignment = Alignment.Center) {
         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(4.dp)) {
             Text(uiGlyph(text), color = if (enabled) accent else Muted, fontSize = 12.sp, fontWeight = FontWeight.Bold)
-            Text(text, color = if (enabled) Color(0xFFF5FAFF) else Muted, fontSize = 8.sp,
+            Text(text, color = if (enabled) Color(0xFFE0E5EA) else Muted, fontSize = 8.sp,
                 fontWeight = FontWeight.Bold, letterSpacing = .1.sp, maxLines = 1)
         }
     }
@@ -1606,7 +1606,7 @@ private fun ProjectActionsMenu(
             DropdownMenuItem(text = { Text("Rename") }, onClick = onRename)
             DropdownMenuItem(text = { Text("Duplicate") }, onClick = onDuplicate)
             DropdownMenuItem(text = { Text("Export") }, onClick = onExport)
-            DropdownMenuItem(text = { Text("Delete", color = Color(0xFFFF4568)) }, onClick = onDelete)
+            DropdownMenuItem(text = { Text("Delete", color = Color(0xFF929DA8)) }, onClick = onDelete)
         }
     }
 }
