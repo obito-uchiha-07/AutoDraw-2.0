@@ -85,6 +85,7 @@ fun OwnerApp() {
     var dashboard by remember { mutableStateOf<OwnerDashboardData?>(null) }
     var users by remember { mutableStateOf<List<OwnerUserData>>(emptyList()) }
     var events by remember { mutableStateOf<List<OwnerEventData>>(emptyList()) }
+    var releases by remember { mutableStateOf<List<OwnerReleaseData>>(emptyList()) }
     val scope = rememberCoroutineScope()
     val drawerState = androidx.compose.material3.rememberDrawerState(androidx.compose.material3.DrawerValue.Closed)
 
@@ -97,6 +98,7 @@ fun OwnerApp() {
                 OwnerPage.OVERVIEW, OwnerPage.SERVER -> dashboard = OwnerApi.dashboard(baseUrl, token)
                 OwnerPage.USERS, OwnerPage.DEVICES -> users = OwnerApi.users(baseUrl, token, userQuery)
                 OwnerPage.ACTIVITY, OwnerPage.AUDIT -> events = OwnerApi.activity(baseUrl, token)
+                OwnerPage.UPDATES -> releases = OwnerApi.releases()
                 else -> Unit
             }
             apiConnected = true
@@ -266,12 +268,31 @@ fun OwnerApp() {
                                 selectedPage = OwnerPage.OVERVIEW
                                 message = ""
                             })
-                            OwnerPage.UPDATES -> InfoPage("UPDATE CENTER", "Release publishing and update delivery need the signed APK release service to be connected.")
+                            OwnerPage.UPDATES -> UpdatesPage(releases, loading)
                             OwnerPage.NOTIFICATIONS -> InfoPage("NOTIFICATIONS", "Push announcements need Firebase Cloud Messaging credentials and a configured notification sender.")
                             OwnerPage.SECURITY -> InfoPage("SECURITY", "Owner access uses a short-lived server token. Keep the owner key private and protect this phone with a screen lock.")
                         }
                     }
                 }
+            }
+        }
+    }
+}
+
+@Composable
+private fun UpdatesPage(releases: List<OwnerReleaseData>, loading: Boolean) {
+    Text("GITHUB RELEASES", color = OwnerMuted, fontSize = 10.sp, letterSpacing = 1.7.sp, fontWeight = FontWeight.Bold)
+    Text("Latest published builds and attached APK assets. This page is read-only; publishing a release still happens through the verified build workflow.", color = OwnerMuted, fontSize = 11.sp)
+    if (loading && releases.isEmpty()) Text("Loading release history…", color = OwnerText)
+    if (!loading && releases.isEmpty()) Text("No published releases found, or the release service is unavailable.", color = OwnerMuted, fontSize = 12.sp)
+    releases.forEach { release ->
+        Surface(color = OwnerPanel, shape = RoundedCornerShape(14.dp), modifier = Modifier.fillMaxWidth()) {
+            Column(Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(7.dp)) {
+                Text(release.name.ifBlank { release.tag }, color = OwnerText, fontSize = 14.sp, fontWeight = FontWeight.Bold)
+                Text(release.tag + " · " + release.publishedAt, color = OwnerMuted, fontSize = 10.sp)
+                Text(if (release.assets.isEmpty()) "No APK assets attached" else "ASSETS: " + release.assets.joinToString(" · "), color = OwnerText, fontSize = 11.sp)
+                if (release.notes.isNotBlank()) Text(release.notes.take(700), color = OwnerMuted, fontSize = 11.sp)
+                Text(release.htmlUrl, color = OwnerMuted, fontSize = 9.sp)
             }
         }
     }
