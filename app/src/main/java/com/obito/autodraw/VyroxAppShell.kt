@@ -756,14 +756,8 @@ private fun PermissionSetupCard(
         ).value
     } else 1f
     val statusColor = if (enabled) Color(0xFF62C995) else Color(0xFF929DA8)
-    val actionAccent = when {
-        actionLabel.contains("ACCESSIBILITY", true) -> Color(0xFF71B8D8)
-        actionLabel.contains("APP INFO", true) || actionLabel.contains("RESTRICTED", true) -> Color(0xFFAD91E8)
-        actionLabel.contains("NOTIFICATION", true) -> Color(0xFF6FA9E8)
-        actionLabel.contains("FLOATING", true) -> Color(0xFF62C995)
-        actionLabel.contains("BATTERY", true) -> Color(0xFFE2A95C)
-        else -> Color(0xFF71B8D8)
-    }
+    // Permission action buttons use the same monochrome grey as the rest of VYROX.
+    val actionAccent = MaterialTheme.colorScheme.primary
     val actionGlyph = when {
         enabled -> "✓"
         actionLabel.contains("ACCESSIBILITY", true) -> "◎"
@@ -796,8 +790,8 @@ private fun PermissionSetupCard(
             modifier = Modifier.fillMaxWidth(),
             colors = ButtonDefaults.buttonColors(
                 containerColor = actionAccent,
-                disabledContainerColor = if (enabled) Color(0xFF244B3B) else Color(0xFF303943),
-                disabledContentColor = if (enabled) Color(0xFF9BE0BB) else Color(0xFFE0E5EA)
+                disabledContainerColor = Color(0xFF303943),
+                disabledContentColor = Color(0xFF929DA8)
             )
         ) {
             Text("$actionGlyph  $actionLabel", fontWeight = FontWeight.Bold, fontSize = 11.sp)
