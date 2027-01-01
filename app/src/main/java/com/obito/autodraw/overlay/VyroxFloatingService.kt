@@ -308,6 +308,32 @@ class VyroxFloatingService : Service() {
             setPadding(dp(3), 0, dp(3), 0)
         }
         panel.addView(stats, LinearLayout.LayoutParams(-1, dp(16)))
+
+        // Compact live progress track. Scale only the fill from the left edge
+        // so the controller reflects completed strokes without changing drawing execution.
+        val progressTrack = FrameLayout(this).apply {
+            background = GradientDrawable().apply {
+                setColor(Color.rgb(25, 39, 54))
+                cornerRadius = dp(3).toFloat()
+            }
+            clipToOutline = true
+        }
+        val progressFill = View(this).apply {
+            background = GradientDrawable().apply {
+                colors = intArrayOf(Color.rgb(0, 207, 255), Color.rgb(40, 123, 255))
+                cornerRadius = dp(3).toFloat()
+            }
+            pivotX = 0f
+            val total = VyroxDrawingSession.plan?.strokes?.size ?: 0
+            val done = VyroxDrawingSession.completed.coerceIn(0, total)
+            scaleX = if (total > 0) done.toFloat() / total else 0f
+        }
+        progressTrack.addView(progressFill, FrameLayout.LayoutParams(-1, -1))
+        panel.addView(progressTrack, LinearLayout.LayoutParams(-1, dp(5)).apply {
+            setMargins(dp(3), dp(1), dp(3), dp(3))
+        })
+        var lastProgressFraction = -1f
+
         val statusLine = label(VyroxDrawingSession.status, 8f).apply {
             maxLines = 1
             isSingleLine = true
@@ -504,6 +530,20 @@ class VyroxFloatingService : Service() {
                 if (root === panel) {
                     syncControllerTouchThrough()
                     animateTextUpdate(stats, progressText())
+                    val totalStrokes = VyroxDrawingSession.plan?.strokes?.size ?: 0
+                    val completedStrokes = VyroxDrawingSession.completed.coerceIn(0, totalStrokes)
+                    val progressFraction = if (totalStrokes > 0) completedStrokes.toFloat() / totalStrokes else 0f
+                    if (kotlin.math.abs(progressFraction - lastProgressFraction) >= 0.001f) {
+                        lastProgressFraction = progressFraction
+                        progressFill.animate().cancel()
+                        val progressDuration = motionDuration(420L)
+                        if (progressDuration == 0L) {
+                            progressFill.scaleX = progressFraction
+                        } else {
+                            progressFill.animate().scaleX(progressFraction).setDuration(progressDuration)
+                                .setInterpolator(android.view.animation.DecelerateInterpolator()).start()
+                        }
+                    }
                     statusLine.text = VyroxDrawingSession.status
                     animateTextUpdate(toggle, if (VyroxDrawingSession.awaitingColor) "CONTINUE" else
                         if (VyroxDrawingSession.running && !VyroxDrawingSession.paused) "PAUSE" else
