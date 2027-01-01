@@ -6,6 +6,10 @@ import android.os.Build
 import android.provider.Settings
 import android.widget.Toast
 import androidx.compose.animation.animateColorAsState
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.spring
+import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.interaction.collectIsPressedAsState
 import androidx.compose.animation.core.animateFloat
 import androidx.compose.animation.core.infiniteRepeatable
 import androidx.compose.animation.core.rememberInfiniteTransition
@@ -24,6 +28,8 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
@@ -69,6 +75,13 @@ fun FloatingLauncherControls(modifier: Modifier = Modifier, compact: Boolean = f
     }
 
     val neon = Color(0xFFBFC7D0)
+    val interaction = remember { MutableInteractionSource() }
+    val pressed by interaction.collectIsPressedAsState()
+    val pressScale by animateFloatAsState(
+        targetValue = if (pressed) 0.965f else 1f,
+        animationSpec = spring(dampingRatio = 0.72f, stiffness = 520f),
+        label = "floating-switch-press"
+    )
     val pulseTransition = rememberInfiniteTransition(label = "controllerGlow")
     val glowPulse by pulseTransition.animateFloat(
         initialValue = 7f, targetValue = 14f,
@@ -85,6 +98,7 @@ fun FloatingLauncherControls(modifier: Modifier = Modifier, compact: Boolean = f
     )
     val knobOffset by animateDpAsState(
         targetValue = if (enabled) (if (compact) 21.dp else 31.dp) else 0.dp,
+        animationSpec = spring(dampingRatio = 0.78f, stiffness = 420f),
         label = "floatingKnob"
     )
 
@@ -92,7 +106,8 @@ fun FloatingLauncherControls(modifier: Modifier = Modifier, compact: Boolean = f
         modifier = modifier
             .widthIn(min = 88.dp)
             .wrapContentHeight()
-            .clickable {
+            .graphicsLayer { scaleX = pressScale; scaleY = pressScale }
+            .clickable(interactionSource = interaction, indication = null) {
                 if (enabled) {
                     context.stopService(Intent(context, VyroxFloatingService::class.java))
                     Toast.makeText(context, "DRAW OVERLAY DISABLED", Toast.LENGTH_SHORT).show()
