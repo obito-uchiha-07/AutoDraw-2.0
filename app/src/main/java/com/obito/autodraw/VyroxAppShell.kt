@@ -686,31 +686,8 @@ private fun VyroxSettingsPage(theme: String, onThemeChange: (String) -> Unit) {
                 }
             }
         }
-        var apiUrl by remember { mutableStateOf(VyroxTelemetry.apiUrl(context)) }
-        var telemetryEnabled by remember { mutableStateOf(VyroxTelemetry.consent(context)) }
-        val telemetryScope = rememberCoroutineScope()
-        ShellCard("Privacy & Server", "Optional usage diagnostics", "☁") {
-            OutlinedTextField(
-                value = apiUrl,
-                onValueChange = {
-                    apiUrl = it
-                    VyroxTelemetry.saveApiUrl(context, it)
-                },
-                modifier = Modifier.fillMaxWidth(),
-                singleLine = true,
-                label = { Text("VYROX HTTPS API URL") }
-            )
-            Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.SpaceBetween) {
-                Column(Modifier.weight(1f)) {
-                    Text("Share basic app activity", color = ShellText, fontSize = 12.sp, fontWeight = FontWeight.Bold)
-                    Text("Sends app opens, heartbeat, app version and device model. No location, photos, screen content or messages.", color = ShellMuted, fontSize = 10.sp)
-                }
-                Switch(checked = telemetryEnabled, onCheckedChange = { enabled ->
-                    telemetryEnabled = enabled
-                    telemetryScope.launch { runCatching { VyroxTelemetry.setConsent(context, enabled) } }
-                })
-            }
-        }
+        // Backend endpoint and installation registration are managed internally.
+        // Keep API configuration out of the normal user's Settings UI.
         ShellCard("Display", "Keep VYROX visible while you work", "◉") {
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween,
                 verticalAlignment = Alignment.CenterVertically) {
