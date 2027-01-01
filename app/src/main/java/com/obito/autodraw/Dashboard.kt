@@ -40,6 +40,7 @@ import androidx.compose.ui.unit.Velocity
 import kotlinx.coroutines.launch
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
+import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
@@ -1140,6 +1141,14 @@ fun VyroxDashboard(page: String = "DRAWING", modifier: Modifier = Modifier) {
                                         val currentColor = currentStroke?.color ?: android.graphics.Color.WHITE
                                         val nextColor = studioPlan?.strokes?.drop(studioProgress.coerceAtMost(total))
                                             ?.firstOrNull { it.color != currentColor }?.color ?: currentColor
+                                        val studioColorSequence = remember(studioPlan) {
+                                            val sequence = mutableListOf<Int>()
+                                            studioPlan?.strokes?.forEach { stroke ->
+                                                if (sequence.lastOrNull() != stroke.color) sequence.add(stroke.color)
+                                            }
+                                            sequence
+                                        }
+                                        val activeColorStep = studioColorSequence.indexOf(currentColor)
                                         VyroxStrokeCanvas(
                                             plan = studioPlan,
                                             completed = studioProgress,
@@ -1162,6 +1171,30 @@ fun VyroxDashboard(page: String = "DRAWING", modifier: Modifier = Modifier) {
                                             progress = { if (total == 0) 0f else studioProgress.toFloat() / total },
                                             modifier = Modifier.fillMaxWidth().height(4.dp)
                                         )
+                                        Text("COLOUR ORDER · ${studioColorSequence.size} STEPS",
+                                            color = Muted, fontSize = 8.sp, fontWeight = FontWeight.Bold)
+                                        Row(
+                                            Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
+                                            horizontalArrangement = Arrangement.spacedBy(5.dp),
+                                            verticalAlignment = Alignment.CenterVertically
+                                        ) {
+                                            studioColorSequence.forEachIndexed { index, colour ->
+                                                val active = index == activeColorStep
+                                                Column(
+                                                    Modifier.width(34.dp).border(
+                                                        if (active) 1.5.dp else 1.dp,
+                                                        if (active) Cyan else MaterialTheme.colorScheme.outline.copy(alpha = .35f),
+                                                        RoundedCornerShape(4.dp)
+                                                    ).padding(3.dp),
+                                                    horizontalAlignment = Alignment.CenterHorizontally
+                                                ) {
+                                                    Box(Modifier.fillMaxWidth().height(17.dp)
+                                                        .background(Color(colour), RoundedCornerShape(2.dp)))
+                                                    Text("${index + 1}", color = if (active) Cyan else Muted,
+                                                        fontSize = 8.sp, fontWeight = FontWeight.Bold)
+                                                }
+                                            }
+                                        }
                                         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(7.dp)) {
                                             SmallButton(if (studioPlaying) "PLAYING" else "START",
                                                 enabled = !studioPlaying && total > 0,
