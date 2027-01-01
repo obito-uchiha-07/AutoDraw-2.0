@@ -208,42 +208,9 @@ private fun VyroxAppShellContent(theme: String, onThemeChange: (String) -> Unit)
         androidx.activity.result.contract.ActivityResultContracts.RequestPermission()
     ) { granted -> notificationGranted = granted }
 
-    // First-run gate: only Accessibility and overlay are mandatory for the drawing workflow.
-    // Notifications remain optional; Android's restricted-settings state is confirmed manually
-    // because there is no public API to reliably read that toggle.
-    if (!accessibilityGranted || !overlayGranted) {
-        VyroxFirstLaunchPermissionSetup(
-            restrictionsConfirmed = restrictionsConfirmed,
-            restrictionsVisible = restrictionsVisible,
-            accessibilityGranted = accessibilityGranted,
-            notificationGranted = notificationGranted,
-            overlayGranted = overlayGranted,
-            onOpenRestrictedSettings = {
-                context.startActivity(Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.parse("package:${context.packageName}")))
-            },
-            onConfirmRestrictions = {
-                setupPrefs.edit().putBoolean("restricted_settings_confirmed", true).apply()
-                restrictionsConfirmed = true
-            },
-            onOpenAccessibility = {
-                setupPrefs.edit().putBoolean("accessibility_settings_opened", true).apply()
-                restrictionsVisible = true
-                context.startActivity(Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS))
-            },
-            onRequestNotification = {
-                if (Build.VERSION.SDK_INT >= 33) notificationPermissionLauncher.launch(android.Manifest.permission.POST_NOTIFICATIONS)
-                else context.startActivity(Intent(Settings.ACTION_APP_NOTIFICATION_SETTINGS).putExtra(Settings.EXTRA_APP_PACKAGE, context.packageName))
-            },
-            onOpenOverlay = {
-                context.startActivity(Intent(Settings.ACTION_MANAGE_OVERLAY_PERMISSION, Uri.parse("package:${context.packageName}")))
-            },
-            backgroundUnrestricted = backgroundUnrestricted,
-            onOpenBackgroundSettings = {
-                context.startActivity(Intent(Settings.ACTION_IGNORE_BATTERY_OPTIMIZATION_SETTINGS))
-            }
-        )
-        return
-    }
+    // Keep the main app shell mounted during first-run setup. This ensures the Home
+    // header and Floating ON/OFF control are identical on first launch and later launches.
+    val needsPermissionSetup = !accessibilityGranted || !overlayGranted
     ModalNavigationDrawer(
         drawerState = drawer,
         drawerContent = {
@@ -346,44 +313,77 @@ private fun VyroxAppShellContent(theme: String, onThemeChange: (String) -> Unit)
             bottomBar = {},
         ) { padding ->
             Box(Modifier.fillMaxSize().padding(padding)) {
-                val dashboardPage = page in setOf(VyroxPage.HOME, VyroxPage.DRAWING_VIEW, VyroxPage.QUEUE)
-                VyroxDashboard(
-                    page = when (page) {
-                        VyroxPage.HOME -> "DRAWING"
-                        VyroxPage.DRAWING_VIEW -> "DRAWING_VIEW"
-                        else -> page.name
-                    },
-                    modifier = if (dashboardPage) Modifier.fillMaxSize() else Modifier.size(0.dp)
-                )
-                AnimatedContent(
-                    targetState = page,
-                    transitionSpec = {
-                        (slideInHorizontally(animationSpec = tween(220)) { it / 12 } + fadeIn(animationSpec = tween(220))) togetherWith
-                            (slideOutHorizontally(animationSpec = tween(180)) { -it / 18 } + fadeOut(animationSpec = tween(180)))
-                    },
-                    label = "vyrox-page-slide-fade"
-                ) { targetPage ->
-                    when (targetPage) {
-                    VyroxPage.HOME, VyroxPage.DRAWING_VIEW, VyroxPage.QUEUE -> Unit
-                    VyroxPage.SMART_FRAME -> SmartDrawingFramePage(onSaveAndExit = { page = VyroxPage.HOME })
-                    VyroxPage.DRAWING, VyroxPage.TOOLS, VyroxPage.QUEUE -> Unit
-                    VyroxPage.SETTINGS -> VyroxSettingsPage(theme, onThemeChange)
-                    VyroxPage.HELP -> VyroxFeaturePage(
-                        "Help & Support", "Guides and troubleshooting for the VYROX drawing workflow.",
-                        listOf(
-                            "GET STARTED · Complete the first-launch permission setup before using drawing automation.",
-                            "PREPARE · Open Drawing, select an image, choose a drawing style and wait for the preview to finish.",
-                            "DRAW · Open your target drawing app, position the Smart Drawing Frame and use the Floating Controller to start.",
-                            "CONTROL · Use Pause to hold the current drawing, Resume to continue, and Exit App to close the floating workspace.",
-                            "QUEUE · Add multiple images, select an item, move through the queue or reorder items before drawing.",
-                            "IMAGE TOOLS · Adjust crop, rotation, flips, brightness, contrast, detail, sharpening and inversion before drawing.",
-                            "PROJECTS · Save a project to this device and reopen it later from Saved Projects.",
-                            "RECOVERY · If Android stops a background service, return to VYROX, check permissions and reopen the controller.",
-                            "PERMISSIONS · Required permissions are checked automatically when VYROX resumes.",
-                            "SAFETY · Keep the target drawing app visible and check the frame alignment before starting a long session."
-                        ),
-                        "Open Settings"
-                    ) { page = VyroxPage.SETTINGS }
+                if (needsPermissionSetup) {
+                    VyroxFirstLaunchPermissionSetup(
+                        restrictionsConfirmed = restrictionsConfirmed,
+                        restrictionsVisible = restrictionsVisible,
+                        accessibilityGranted = accessibilityGranted,
+                        notificationGranted = notificationGranted,
+                        overlayGranted = overlayGranted,
+                        onOpenRestrictedSettings = {
+                            context.startActivity(Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.parse("package:${context.packageName}")))
+                        },
+                        onConfirmRestrictions = {
+                            setupPrefs.edit().putBoolean("restricted_settings_confirmed", true).apply()
+                            restrictionsConfirmed = true
+                        },
+                        onOpenAccessibility = {
+                            setupPrefs.edit().putBoolean("accessibility_settings_opened", true).apply()
+                            restrictionsVisible = true
+                            context.startActivity(Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS))
+                        },
+                        onRequestNotification = {
+                            if (Build.VERSION.SDK_INT >= 33) notificationPermissionLauncher.launch(android.Manifest.permission.POST_NOTIFICATIONS)
+                            else context.startActivity(Intent(Settings.ACTION_APP_NOTIFICATION_SETTINGS).putExtra(Settings.EXTRA_APP_PACKAGE, context.packageName))
+                        },
+                        onOpenOverlay = {
+                            context.startActivity(Intent(Settings.ACTION_MANAGE_OVERLAY_PERMISSION, Uri.parse("package:${context.packageName}")))
+                        },
+                        backgroundUnrestricted = backgroundUnrestricted,
+                        onOpenBackgroundSettings = {
+                            context.startActivity(Intent(Settings.ACTION_IGNORE_BATTERY_OPTIMIZATION_SETTINGS))
+                        }
+                    )
+                } else {
+                    val dashboardPage = page in setOf(VyroxPage.HOME, VyroxPage.DRAWING_VIEW, VyroxPage.QUEUE)
+                    VyroxDashboard(
+                        page = when (page) {
+                            VyroxPage.HOME -> "DRAWING"
+                            VyroxPage.DRAWING_VIEW -> "DRAWING_VIEW"
+                            else -> page.name
+                        },
+                        modifier = if (dashboardPage) Modifier.fillMaxSize() else Modifier.size(0.dp)
+                    )
+                    AnimatedContent(
+                        targetState = page,
+                        transitionSpec = {
+                            (slideInHorizontally(animationSpec = tween(220)) { it / 12 } + fadeIn(animationSpec = tween(220))) togetherWith
+                                (slideOutHorizontally(animationSpec = tween(180)) { -it / 18 } + fadeOut(animationSpec = tween(180)))
+                        },
+                        label = "vyrox-page-slide-fade"
+                    ) { targetPage ->
+                        when (targetPage) {
+                            VyroxPage.HOME, VyroxPage.DRAWING_VIEW, VyroxPage.QUEUE -> Unit
+                            VyroxPage.SMART_FRAME -> SmartDrawingFramePage(onSaveAndExit = { page = VyroxPage.HOME })
+                            VyroxPage.DRAWING, VyroxPage.TOOLS, VyroxPage.QUEUE -> Unit
+                            VyroxPage.SETTINGS -> VyroxSettingsPage(theme, onThemeChange)
+                            VyroxPage.HELP -> VyroxFeaturePage(
+                                "Help & Support", "Guides and troubleshooting for the VYROX drawing workflow.",
+                                listOf(
+                                    "GET STARTED · Complete the first-launch permission setup before using drawing automation.",
+                                    "PREPARE · Open Drawing, select an image, choose a drawing style and wait for the preview to finish.",
+                                    "DRAW · Open your target drawing app, position the Smart Drawing Frame and use the Floating Controller to start.",
+                                    "CONTROL · Use Pause to hold the current drawing, Resume to continue, and Exit App to close the floating workspace.",
+                                    "QUEUE · Add multiple images, select an item, move through the queue or reorder items before drawing.",
+                                    "IMAGE TOOLS · Adjust crop, rotation, flips, brightness, contrast, detail, sharpening and inversion before drawing.",
+                                    "PROJECTS · Save a project to this device and reopen it later from Saved Projects.",
+                                    "RECOVERY · If Android stops a background service, return to VYROX, check permissions and reopen the controller.",
+                                    "PERMISSIONS · Required permissions are checked automatically when VYROX resumes.",
+                                    "SAFETY · Keep the target drawing app visible and check the frame alignment before starting a long session."
+                                ),
+                                "Open Settings"
+                            ) { page = VyroxPage.SETTINGS }
+                        }
                     }
                 }
             }
