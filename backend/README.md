@@ -18,6 +18,7 @@ Never commit owner keys, token secrets, signing keys or passwords.
 - POST /v1/owner/session {owner_key}
 - POST /v1/install/register {installation_id,app_version,android_version,device_model,telemetry_consent:true}
 - POST /v1/events (Bearer user token; allowlisted event_type)
+- POST /v1/install/delete (Bearer user token; withdraw telemetry and delete that installation's records)
 - GET /v1/owner/dashboard
 - GET /v1/owner/users
 - GET /v1/owner/activity

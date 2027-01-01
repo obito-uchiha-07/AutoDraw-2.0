@@ -130,6 +130,13 @@ fun VyroxAppShell() {
             kotlinx.coroutines.delay(1750)
             showCinematicIntro = false
         }
+        LaunchedEffect(Unit) {
+            runCatching { VyroxTelemetry.track(context, "app_open") }
+            while (true) {
+                kotlinx.coroutines.delay(60_000)
+                runCatching { VyroxTelemetry.track(context, "heartbeat") }
+            }
+        }
         Box(Modifier.fillMaxSize()) {
             VyroxAppShellContent(theme, onThemeChange = { selected ->
                 theme = selected
@@ -626,6 +633,31 @@ private fun VyroxSettingsPage(theme: String, onThemeChange: (String) -> Unit) {
                         Text(label, fontSize = 8.sp, fontWeight = FontWeight.Bold)
                     }
                 }
+            }
+        }
+        var apiUrl by remember { mutableStateOf(VyroxTelemetry.apiUrl(context)) }
+        var telemetryEnabled by remember { mutableStateOf(VyroxTelemetry.consent(context)) }
+        val telemetryScope = rememberCoroutineScope()
+        ShellCard("Privacy & Server", "Optional usage diagnostics", "☁") {
+            OutlinedTextField(
+                value = apiUrl,
+                onValueChange = {
+                    apiUrl = it
+                    VyroxTelemetry.saveApiUrl(context, it)
+                },
+                modifier = Modifier.fillMaxWidth(),
+                singleLine = true,
+                label = { Text("VYROX HTTPS API URL") }
+            )
+            Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.SpaceBetween) {
+                Column(Modifier.weight(1f)) {
+                    Text("Share basic app activity", color = ShellText, fontSize = 12.sp, fontWeight = FontWeight.Bold)
+                    Text("Sends app opens, heartbeat, app version and device model. No location, photos, screen content or messages.", color = ShellMuted, fontSize = 10.sp)
+                }
+                Switch(checked = telemetryEnabled, onCheckedChange = { enabled ->
+                    telemetryEnabled = enabled
+                    telemetryScope.launch { runCatching { VyroxTelemetry.setConsent(context, enabled) } }
+                })
             }
         }
         ShellCard("Display", "Keep VYROX visible while you work", "◉") {
