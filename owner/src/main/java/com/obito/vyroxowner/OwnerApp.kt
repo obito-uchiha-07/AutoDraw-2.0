@@ -9,7 +9,6 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -23,14 +22,18 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalDrawerSheet
 import androidx.compose.material3.ModalNavigationDrawer
 import androidx.compose.material3.NavigationDrawerItem
+import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Surface
+import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.material3.TopAppBar
 import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.material3.darkColorScheme
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
@@ -39,6 +42,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -52,122 +56,156 @@ private val OwnerMuted = Color(0xFFA5AFB9)
 private val OwnerEdge = Color(0xFF39434D)
 
 private enum class OwnerPage(val title: String, val glyph: String) {
-    OVERVIEW("Overview", "⌂"),
-    USERS("Users", "♙"),
-    ACTIVITY("Live Activity", "◷"),
-    DEVICES("Devices", "▣"),
-    UPDATES("Update Center", "⇧"),
-    NOTIFICATIONS("Notifications", "◉"),
-    SERVER("Server Control", "⏻"),
-    SECURITY("Security", "◇"),
-    AUDIT("Owner History", "≡"),
+    OVERVIEW("Overview", "⌂"), USERS("Users", "♙"), ACTIVITY("Live Activity", "◷"),
+    DEVICES("Devices", "▣"), UPDATES("Update Center", "⇧"), NOTIFICATIONS("Notifications", "◉"),
+    SERVER("Server Control", "⏻"), SECURITY("Security", "◇"), AUDIT("Owner History", "≡"),
     SETTINGS("Settings", "⚙")
 }
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun OwnerApp() {
+    val context = LocalContext.current
+    val prefs = remember(context) { context.getSharedPreferences("vyrox_owner_settings", android.content.Context.MODE_PRIVATE) }
+    var baseUrl by remember { mutableStateOf(prefs.getString("api_url", "") ?: "") }
+    var ownerKey by remember { mutableStateOf("") }
+    var token by remember { mutableStateOf("") }
     var selectedPage by rememberSaveable { mutableStateOf(OwnerPage.OVERVIEW) }
-    val drawerState = androidx.compose.material3.rememberDrawerState(
-        initialValue = androidx.compose.material3.DrawerValue.Closed
-    )
+    var message by remember { mutableStateOf("") }
+    var loading by remember { mutableStateOf(false) }
+    var refreshKey by remember { mutableIntStateOf(0) }
+    var dashboard by remember { mutableStateOf<OwnerDashboardData?>(null) }
+    var users by remember { mutableStateOf<List<OwnerUserData>>(emptyList()) }
+    var events by remember { mutableStateOf<List<OwnerEventData>>(emptyList()) }
     val scope = rememberCoroutineScope()
+    val drawerState = androidx.compose.material3.rememberDrawerState(androidx.compose.material3.DrawerValue.Closed)
+
+    LaunchedEffect(token, selectedPage, refreshKey) {
+        if (token.isBlank()) return@LaunchedEffect
+        loading = true
+        message = ""
+        try {
+            when (selectedPage) {
+                OwnerPage.OVERVIEW, OwnerPage.SERVER -> dashboard = OwnerApi.dashboard(baseUrl, token)
+                OwnerPage.USERS, OwnerPage.DEVICES -> users = OwnerApi.users(baseUrl, token)
+                OwnerPage.ACTIVITY, OwnerPage.AUDIT -> events = OwnerApi.activity(baseUrl, token)
+                else -> Unit
+            }
+        } catch (e: Exception) {
+            message = e.message ?: "Unable to load server data"
+        } finally {
+            loading = false
+        }
+    }
 
     MaterialTheme(colorScheme = darkColorScheme(
-        primary = Color(0xFFBFC7D0),
-        secondary = Color(0xFF858F9A),
-        background = OwnerBg,
-        surface = OwnerPanel,
-        surfaceVariant = OwnerRaised,
-        onPrimary = OwnerBg,
-        onBackground = OwnerText,
-        onSurface = OwnerText,
-        onSurfaceVariant = OwnerMuted,
-        outline = OwnerEdge
+        primary = Color(0xFFBFC7D0), secondary = Color(0xFF858F9A),
+        background = OwnerBg, surface = OwnerPanel, surfaceVariant = OwnerRaised,
+        onPrimary = OwnerBg, onBackground = OwnerText, onSurface = OwnerText,
+        onSurfaceVariant = OwnerMuted, outline = OwnerEdge
     )) {
-        ModalNavigationDrawer(
-            drawerState = drawerState,
-            drawerContent = {
-                ModalDrawerSheet(
-                    drawerContainerColor = OwnerPanel,
-                    modifier = Modifier.fillMaxWidth(0.86f)
-                ) {
-                    Column(Modifier.padding(20.dp)) {
-                        Text("VYROX", color = OwnerText, fontSize = 25.sp, fontWeight = FontWeight.Black, letterSpacing = 3.sp)
-                        Text("OWNER CONTROL", color = OwnerMuted, fontSize = 10.sp, letterSpacing = 2.sp)
+        if (token.isBlank()) {
+            OwnerLoginScreen(
+                baseUrl = baseUrl,
+                onBaseUrlChange = { baseUrl = it },
+                ownerKey = ownerKey,
+                onOwnerKeyChange = { ownerKey = it },
+                loading = loading,
+                message = message,
+                onLogin = {
+                    scope.launch {
+                        loading = true
+                        message = ""
+                        try {
+                            val cleanUrl = baseUrl.trim().trimEnd('/')
+                            val newToken = OwnerApi.login(cleanUrl, ownerKey)
+                            prefs.edit().putString("api_url", cleanUrl).apply()
+                            token = newToken
+                            ownerKey = ""
+                        } catch (e: Exception) {
+                            message = e.message ?: "Owner login failed"
+                        } finally {
+                            loading = false
+                        }
                     }
-                    Divider(color = OwnerEdge)
-                    OwnerPage.entries.forEach { page ->
-                        NavigationDrawerItem(
-                            label = { Text(page.title, fontWeight = if (selectedPage == page) FontWeight.Bold else FontWeight.Medium) },
-                            icon = { Text(page.glyph, color = OwnerText, fontSize = 18.sp) },
-                            selected = selectedPage == page,
-                            onClick = {
-                                selectedPage = page
-                                scope.launch { drawerState.close() }
+                }
+            )
+        } else {
+            ModalNavigationDrawer(
+                drawerState = drawerState,
+                drawerContent = {
+                    ModalDrawerSheet(drawerContainerColor = OwnerPanel, modifier = Modifier.fillMaxWidth(.86f)) {
+                        Column(Modifier.padding(20.dp)) {
+                            Text("VYROX", color = OwnerText, fontSize = 25.sp, fontWeight = FontWeight.Black, letterSpacing = 3.sp)
+                            Text("OWNER CONTROL", color = OwnerMuted, fontSize = 10.sp, letterSpacing = 2.sp)
+                        }
+                        Divider(color = OwnerEdge)
+                        OwnerPage.entries.forEach { page ->
+                            NavigationDrawerItem(
+                                label = { Text(page.title, fontWeight = if (selectedPage == page) FontWeight.Bold else FontWeight.Medium) },
+                                icon = { Text(page.glyph, color = OwnerText, fontSize = 18.sp) },
+                                selected = selectedPage == page,
+                                onClick = { selectedPage = page; scope.launch { drawerState.close() } },
+                                modifier = Modifier.padding(horizontal = 10.dp, vertical = 2.dp)
+                            )
+                        }
+                        Spacer(Modifier.height(18.dp))
+                        Text("PRIVATE OWNER APP", color = OwnerMuted, fontSize = 9.sp, letterSpacing = 1.5.sp, modifier = Modifier.padding(horizontal = 20.dp, vertical = 10.dp))
+                    }
+                }
+            ) {
+                Scaffold(
+                    containerColor = OwnerBg,
+                    topBar = {
+                        TopAppBar(
+                            title = {
+                                Column {
+                                    Text("VYROX OWNER", fontWeight = FontWeight.Black, letterSpacing = 1.5.sp)
+                                    Text(selectedPage.title.uppercase(), color = OwnerMuted, fontSize = 9.sp, letterSpacing = 1.8.sp)
+                                }
                             },
-                            modifier = Modifier.padding(horizontal = 10.dp, vertical = 2.dp)
+                            navigationIcon = { IconButton(onClick = { scope.launch { drawerState.open() } }) { Text("☰", color = OwnerText, fontSize = 23.sp) } },
+                            actions = {
+                                Text(if (loading) "SYNCING" else "CONNECTED", color = if (loading) OwnerMuted else Color(0xFFB7C8B7), fontSize = 9.sp, fontWeight = FontWeight.Bold)
+                                IconButton(onClick = { refreshKey++ }) { Text("↻", color = OwnerText, fontSize = 21.sp) }
+                            },
+                            colors = TopAppBarDefaults.topAppBarColors(containerColor = OwnerBg, titleContentColor = OwnerText)
                         )
                     }
-                    Spacer(Modifier.height(18.dp))
-                    Text(
-                        "PRIVATE OWNER APP",
-                        color = OwnerMuted,
-                        fontSize = 9.sp,
-                        letterSpacing = 1.5.sp,
-                        modifier = Modifier.padding(horizontal = 20.dp, vertical = 10.dp)
-                    )
-                }
-            }
-        ) {
-            Scaffold(
-                containerColor = OwnerBg,
-                topBar = {
-                    TopAppBar(
-                        title = {
-                            Column {
-                                Text("VYROX OWNER", fontWeight = FontWeight.Black, letterSpacing = 1.5.sp)
-                                Text(selectedPage.title.uppercase(), color = OwnerMuted, fontSize = 9.sp, letterSpacing = 1.8.sp)
+                ) { insets ->
+                    Column(
+                        modifier = Modifier.fillMaxSize().padding(insets).background(OwnerBg)
+                            .verticalScroll(rememberScrollState()).padding(16.dp),
+                        verticalArrangement = Arrangement.spacedBy(14.dp)
+                    ) {
+                        if (message.isNotBlank()) OwnerMessage(message)
+                        when (selectedPage) {
+                            OwnerPage.OVERVIEW -> OverviewPage(dashboard)
+                            OwnerPage.USERS -> UsersPage(users, loading) { user, blocked ->
+                                scope.launch {
+                                    try { OwnerApi.setBlocked(baseUrl, token, user.id, blocked); refreshKey++ }
+                                    catch (e: Exception) { message = e.message ?: "User action failed" }
+                                }
                             }
-                        },
-                        navigationIcon = {
-                            IconButton(onClick = { scope.launch { drawerState.open() } }) {
-                                Text("☰", color = OwnerText, fontSize = 23.sp)
+                            OwnerPage.DEVICES -> DevicesPage(users)
+                            OwnerPage.ACTIVITY -> ActivityPage(events)
+                            OwnerPage.AUDIT -> ActivityPage(events.filter { it.installationId == "OWNER" })
+                            OwnerPage.SERVER -> ServerPage(dashboard, loading) { enabled ->
+                                scope.launch {
+                                    try { OwnerApi.setMaintenance(baseUrl, token, enabled); refreshKey++ }
+                                    catch (e: Exception) { message = e.message ?: "Server action failed" }
+                                }
                             }
-                        },
-                        actions = {
-                            Surface(color = OwnerRaised, shape = RoundedCornerShape(20.dp)) {
-                                Text(
-                                    "OFFLINE",
-                                    color = OwnerMuted,
-                                    fontSize = 9.sp,
-                                    fontWeight = FontWeight.Bold,
-                                    letterSpacing = 1.sp,
-                                    modifier = Modifier.padding(horizontal = 10.dp, vertical = 7.dp)
-                                )
-                            }
-                            Spacer(Modifier.width(12.dp))
-                        },
-                        colors = TopAppBarDefaults.topAppBarColors(
-                            containerColor = OwnerBg,
-                            titleContentColor = OwnerText
-                        )
-                    )
-                }
-            ) { insets ->
-                Column(
-                    modifier = Modifier
-                        .fillMaxSize()
-                        .padding(insets)
-                        .background(OwnerBg)
-                        .verticalScroll(rememberScrollState())
-                        .padding(16.dp),
-                    verticalArrangement = Arrangement.spacedBy(14.dp)
-                ) {
-                    if (selectedPage == OwnerPage.OVERVIEW) {
-                        OverviewPage()
-                    } else {
-                        SectionPage(selectedPage)
+                            OwnerPage.SETTINGS -> SettingsPage(baseUrl, { baseUrl = it }, {
+                                prefs.edit().putString("api_url", baseUrl.trim().trimEnd('/')).apply()
+                                token = ""
+                                selectedPage = OwnerPage.OVERVIEW
+                                message = ""
+                            })
+                            OwnerPage.UPDATES -> InfoPage("UPDATE CENTER", "Release publishing and update delivery need the signed APK release service to be connected.")
+                            OwnerPage.NOTIFICATIONS -> InfoPage("NOTIFICATIONS", "Push announcements need Firebase Cloud Messaging credentials and a configured notification sender.")
+                            OwnerPage.SECURITY -> InfoPage("SECURITY", "Owner access uses a short-lived server token. Keep the owner key private and protect this phone with a screen lock.")
+                        }
                     }
                 }
             }
@@ -176,102 +214,148 @@ fun OwnerApp() {
 }
 
 @Composable
-private fun OverviewPage() {
-    Surface(
-        color = OwnerPanel,
-        shape = RoundedCornerShape(18.dp),
-        modifier = Modifier.fillMaxWidth()
+private fun OwnerLoginScreen(baseUrl: String, onBaseUrlChange: (String) -> Unit, ownerKey: String, onOwnerKeyChange: (String) -> Unit, loading: Boolean, message: String, onLogin: () -> Unit) {
+    Column(
+        Modifier.fillMaxSize().background(OwnerBg).verticalScroll(rememberScrollState()).padding(22.dp),
+        verticalArrangement = Arrangement.Center
     ) {
-        Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                Text("SERVER CONNECTION", color = OwnerMuted, fontSize = 10.sp, letterSpacing = 1.5.sp, fontWeight = FontWeight.Bold)
-                Spacer(Modifier.weight(1f))
-                Text("NOT CONNECTED", color = Color(0xFFB9A78D), fontSize = 9.sp, fontWeight = FontWeight.Bold)
+        Text("VYROX", color = OwnerText, fontSize = 31.sp, fontWeight = FontWeight.Black, letterSpacing = 4.sp)
+        Text("OWNER CONTROL", color = OwnerMuted, fontSize = 11.sp, letterSpacing = 2.sp)
+        Spacer(Modifier.height(26.dp))
+        Surface(color = OwnerPanel, shape = RoundedCornerShape(18.dp), modifier = Modifier.fillMaxWidth()) {
+            Column(Modifier.padding(18.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                Text("OWNER SIGN IN", color = OwnerText, fontWeight = FontWeight.Bold)
+                OutlinedTextField(baseUrl, onBaseUrlChange, modifier = Modifier.fillMaxWidth(), label = { Text("HTTPS Worker URL") }, singleLine = true)
+                OutlinedTextField(ownerKey, onOwnerKeyChange, modifier = Modifier.fillMaxWidth(), label = { Text("Owner access key") }, singleLine = true)
+                if (message.isNotBlank()) Text(message, color = Color(0xFFE2B9B9), fontSize = 12.sp)
+                Button(onClick = onLogin, enabled = !loading && baseUrl.startsWith("https://") && ownerKey.isNotBlank(), modifier = Modifier.fillMaxWidth(), colors = ButtonDefaults.buttonColors(containerColor = OwnerRaised, contentColor = OwnerText)) {
+                    Text(if (loading) "CONNECTING..." else "CONNECT TO VYROX SERVER")
+                }
             }
-            Text("Owner backend setup required", color = OwnerText, fontSize = 18.sp, fontWeight = FontWeight.Bold)
-            Text(
-                "Live user records and server controls will appear after secure owner authentication and backend deployment.",
-                color = OwnerMuted,
-                fontSize = 12.sp,
-                lineHeight = 18.sp
-            )
+        }
+        Text("Owner credentials are checked by the server. The access key is not saved in app preferences.", color = OwnerMuted, fontSize = 11.sp, modifier = Modifier.padding(top = 14.dp))
+    }
+}
+
+@Composable
+private fun OverviewPage(data: OwnerDashboardData?) {
+    Surface(color = OwnerPanel, shape = RoundedCornerShape(18.dp), modifier = Modifier.fillMaxWidth()) {
+        Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            Text("SERVER CONNECTION", color = OwnerMuted, fontSize = 10.sp, letterSpacing = 1.5.sp, fontWeight = FontWeight.Bold)
+            Text(if (data == null) "Loading server overview" else if (data.maintenance) "VYROX SERVER OFF — MAINTENANCE" else "VYROX SERVER ONLINE", color = OwnerText, fontSize = 18.sp, fontWeight = FontWeight.Bold)
         }
     }
-
     Text("OVERVIEW", color = OwnerMuted, fontSize = 10.sp, letterSpacing = 1.8.sp, fontWeight = FontWeight.Bold)
     Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-        MetricCard("TOTAL USERS", "—", "Registered accounts", Modifier.weight(1f))
-        MetricCard("ONLINE NOW", "—", "Recent heartbeat", Modifier.weight(1f))
+        MetricCard("TOTAL USERS", data?.totalUsers?.toString() ?: "—", "Registered installs", Modifier.weight(1f))
+        MetricCard("ONLINE NOW", data?.onlineFiveMinutes?.toString() ?: "—", "Seen in last 5 min", Modifier.weight(1f))
     }
     Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-        MetricCard("DEVICES", "—", "Registered installs", Modifier.weight(1f))
-        MetricCard("APP OPENS", "—", "Recorded launches", Modifier.weight(1f))
+        MetricCard("BLOCKED", data?.blockedUsers?.toString() ?: "—", "Access revoked", Modifier.weight(1f))
+        MetricCard("EVENTS", data?.events?.toString() ?: "—", "Recorded app events", Modifier.weight(1f))
     }
-    Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-        MetricCard("BLOCKED", "—", "Access revoked", Modifier.weight(1f))
-        MetricCard("APP VERSION", "—", "Latest release", Modifier.weight(1f))
-    }
+}
 
-    Text("QUICK CONTROL", color = OwnerMuted, fontSize = 10.sp, letterSpacing = 1.8.sp, fontWeight = FontWeight.Bold)
-    Surface(color = OwnerPanel, shape = RoundedCornerShape(18.dp), modifier = Modifier.fillMaxWidth()) {
-        Column(Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(9.dp)) {
-            Text("SERVER MAINTENANCE", color = OwnerText, fontWeight = FontWeight.Bold)
-            Text("Controls stay locked until the authenticated backend is connected.", color = OwnerMuted, fontSize = 11.sp)
-            Button(
-                onClick = {},
-                enabled = false,
-                modifier = Modifier.fillMaxWidth(),
-                colors = ButtonDefaults.buttonColors(disabledContainerColor = OwnerRaised, disabledContentColor = OwnerMuted)
-            ) {
-                Text("ENABLE MAINTENANCE")
+@Composable
+private fun UsersPage(users: List<OwnerUserData>, loading: Boolean, onBlock: (OwnerUserData, Boolean) -> Unit) {
+    Text("REGISTERED INSTALLATIONS", color = OwnerMuted, fontSize = 10.sp, letterSpacing = 1.6.sp, fontWeight = FontWeight.Bold)
+    if (users.isEmpty() && !loading) Text("No opted-in installations recorded yet.", color = OwnerMuted, fontSize = 12.sp)
+    users.forEach { user ->
+        Surface(color = OwnerPanel, shape = RoundedCornerShape(14.dp), modifier = Modifier.fillMaxWidth()) {
+            Column(Modifier.padding(13.dp), verticalArrangement = Arrangement.spacedBy(5.dp)) {
+                Text(user.id, color = OwnerText, fontSize = 12.sp, fontWeight = FontWeight.Bold)
+                Text("${user.deviceModel} · Android ${user.androidVersion} · VYROX ${user.appVersion}", color = OwnerMuted, fontSize = 11.sp)
+                Text("First seen: ${user.createdAt}\nLast seen: ${user.lastSeen}", color = OwnerMuted, fontSize = 10.sp)
+                Button(onClick = { onBlock(user, !user.blocked) }, colors = ButtonDefaults.buttonColors(containerColor = OwnerRaised, contentColor = OwnerText)) {
+                    Text(if (user.blocked) "UNBLOCK USER" else "BLOCK USER")
+                }
             }
         }
+    }
+}
+
+@Composable
+private fun DevicesPage(users: List<OwnerUserData>) {
+    Text("REGISTERED DEVICES", color = OwnerMuted, fontSize = 10.sp, letterSpacing = 1.6.sp, fontWeight = FontWeight.Bold)
+    users.forEach { user ->
+        Surface(color = OwnerPanel, shape = RoundedCornerShape(14.dp), modifier = Modifier.fillMaxWidth()) {
+            Column(Modifier.padding(13.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                Text(user.deviceModel.ifBlank { "Unknown device" }, color = OwnerText, fontWeight = FontWeight.Bold)
+                Text("Android ${user.androidVersion} · App ${user.appVersion}", color = OwnerMuted, fontSize = 11.sp)
+                Text(user.id, color = OwnerMuted, fontSize = 10.sp)
+            }
+        }
+    }
+    if (users.isEmpty()) Text("No device records yet.", color = OwnerMuted, fontSize = 12.sp)
+}
+
+@Composable
+private fun ActivityPage(events: List<OwnerEventData>) {
+    Text("RECENT EVENTS", color = OwnerMuted, fontSize = 10.sp, letterSpacing = 1.6.sp, fontWeight = FontWeight.Bold)
+    events.forEach { event ->
+        Surface(color = OwnerPanel, shape = RoundedCornerShape(12.dp), modifier = Modifier.fillMaxWidth()) {
+            Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                Text(event.type.uppercase(), color = OwnerText, fontWeight = FontWeight.Bold, fontSize = 12.sp)
+                Text(event.installationId, color = OwnerMuted, fontSize = 10.sp)
+                Text(event.createdAt + if (event.detail.isBlank()) "" else " · " + event.detail, color = OwnerMuted, fontSize = 10.sp)
+            }
+        }
+    }
+    if (events.isEmpty()) Text("No activity events recorded yet.", color = OwnerMuted, fontSize = 12.sp)
+}
+
+@Composable
+private fun ServerPage(data: OwnerDashboardData?, loading: Boolean, onMaintenance: (Boolean) -> Unit) {
+    Surface(color = OwnerPanel, shape = RoundedCornerShape(18.dp), modifier = Modifier.fillMaxWidth()) {
+        Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+            Text("GLOBAL SERVICE CONTROL", color = OwnerText, fontWeight = FontWeight.Bold)
+            Text("Maintenance blocks server-dependent VYROX services. Phone-local drawing and Android permissions remain on the user's device.", color = OwnerMuted, fontSize = 11.sp)
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Column(Modifier.weight(1f)) {
+                    Text("VYROX SERVER OFF", color = OwnerText, fontWeight = FontWeight.Bold)
+                    Text(if (data?.maintenance == true) "Maintenance is enabled" else "Services are available", color = OwnerMuted, fontSize = 10.sp)
+                }
+                Switch(checked = data?.maintenance == true, onCheckedChange = onMaintenance, enabled = data != null && !loading)
+            }
+        }
+    }
+}
+
+@Composable
+private fun SettingsPage(baseUrl: String, onUrlChange: (String) -> Unit, onLogout: () -> Unit) {
+    Surface(color = OwnerPanel, shape = RoundedCornerShape(18.dp), modifier = Modifier.fillMaxWidth()) {
+        Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+            Text("BACKEND URL", color = OwnerText, fontWeight = FontWeight.Bold)
+            OutlinedTextField(baseUrl, onUrlChange, modifier = Modifier.fillMaxWidth(), singleLine = true)
+            Button(onClick = onLogout, colors = ButtonDefaults.buttonColors(containerColor = OwnerRaised, contentColor = OwnerText)) { Text("DISCONNECT OWNER SESSION") }
+        }
+    }
+}
+
+@Composable
+private fun InfoPage(title: String, description: String) {
+    Surface(color = OwnerPanel, shape = RoundedCornerShape(18.dp), modifier = Modifier.fillMaxWidth()) {
+        Column(Modifier.padding(18.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            Text(title, color = OwnerMuted, fontSize = 10.sp, letterSpacing = 1.5.sp, fontWeight = FontWeight.Bold)
+            Text(description, color = OwnerText, fontSize = 13.sp)
+        }
+    }
+}
+
+@Composable
+private fun OwnerMessage(message: String) {
+    Surface(color = OwnerRaised, shape = RoundedCornerShape(10.dp), modifier = Modifier.fillMaxWidth()) {
+        Text(message, color = OwnerText, fontSize = 11.sp, modifier = Modifier.padding(12.dp))
     }
 }
 
 @Composable
 private fun MetricCard(label: String, value: String, detail: String, modifier: Modifier = Modifier) {
-    Surface(
-        color = OwnerPanel,
-        shape = RoundedCornerShape(16.dp),
-        modifier = modifier
-    ) {
+    Surface(color = OwnerPanel, shape = RoundedCornerShape(16.dp), modifier = modifier) {
         Column(Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(5.dp)) {
             Text(label, color = OwnerMuted, fontSize = 9.sp, letterSpacing = 1.1.sp, fontWeight = FontWeight.Bold)
             Text(value, color = OwnerText, fontSize = 27.sp, fontWeight = FontWeight.Bold)
             Text(detail, color = OwnerMuted, fontSize = 10.sp)
-        }
-    }
-}
-
-@Composable
-private fun SectionPage(page: OwnerPage) {
-    Surface(color = OwnerPanel, shape = RoundedCornerShape(18.dp), modifier = Modifier.fillMaxWidth()) {
-        Column(Modifier.padding(18.dp), verticalArrangement = Arrangement.spacedBy(10.dp), horizontalAlignment = Alignment.Start) {
-            Text(page.title.uppercase(), color = OwnerMuted, fontSize = 10.sp, letterSpacing = 1.5.sp, fontWeight = FontWeight.Bold)
-            Text("Backend connection required", color = OwnerText, fontSize = 19.sp, fontWeight = FontWeight.Bold)
-            Text(
-                "This section is prepared in the Owner App layout. Live records and actions will be enabled only after owner authentication, database rules and API deployment are configured.",
-                color = OwnerMuted,
-                fontSize = 12.sp,
-                lineHeight = 18.sp
-            )
-            if (page == OwnerPage.SERVER) {
-                Divider(color = OwnerEdge)
-                Text("GLOBAL MAINTENANCE", color = OwnerText, fontWeight = FontWeight.Bold)
-                Button(
-                    onClick = {},
-                    enabled = false,
-                    modifier = Modifier.fillMaxWidth(),
-                    colors = ButtonDefaults.buttonColors(disabledContainerColor = OwnerRaised, disabledContentColor = OwnerMuted)
-                ) { Text("SHUT DOWN VYROX SERVICES") }
-                Button(
-                    onClick = {},
-                    enabled = false,
-                    modifier = Modifier.fillMaxWidth(),
-                    colors = ButtonDefaults.buttonColors(disabledContainerColor = OwnerRaised, disabledContentColor = OwnerMuted)
-                ) { Text("RESTORE SERVICES") }
-            }
         }
     }
 }

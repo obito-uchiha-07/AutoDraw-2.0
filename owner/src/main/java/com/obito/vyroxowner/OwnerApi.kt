@@ -1,0 +1,119 @@
+package com.obito.vyroxowner
+
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
+import org.json.JSONArray
+import org.json.JSONObject
+import java.net.HttpURLConnection
+import java.net.URL
+
+data class OwnerDashboardData(
+    val totalUsers: Int,
+    val onlineFiveMinutes: Int,
+    val blockedUsers: Int,
+    val events: Int,
+    val maintenance: Boolean
+)
+
+data class OwnerUserData(
+    val id: String,
+    val createdAt: String,
+    val lastSeen: String,
+    val appVersion: String,
+    val androidVersion: String,
+    val deviceModel: String,
+    val blocked: Boolean
+)
+
+data class OwnerEventData(
+    val id: Long,
+    val installationId: String,
+    val type: String,
+    val createdAt: String,
+    val appVersion: String,
+    val detail: String
+)
+
+object OwnerApi {
+    suspend fun login(baseUrl: String, ownerKey: String): String = request(
+        baseUrl, "/v1/owner/session", "POST",
+        body = JSONObject().put("owner_key", ownerKey)
+    ).getString("token")
+
+    suspend fun dashboard(baseUrl: String, token: String): OwnerDashboardData {
+        val j = request(baseUrl, "/v1/owner/dashboard", token = token)
+        return OwnerDashboardData(
+            j.optInt("total_users"), j.optInt("online_5m"),
+            j.optInt("blocked_users"), j.optInt("events"), j.optBoolean("maintenance")
+        )
+    }
+
+    suspend fun users(baseUrl: String, token: String): List<OwnerUserData> {
+        val rows = request(baseUrl, "/v1/owner/users", token = token).optJSONArray("users") ?: JSONArray()
+        return (0 until rows.length()).map { i ->
+            val j = rows.getJSONObject(i)
+            OwnerUserData(
+                j.optString("installation_id"), j.optString("created_at"),
+                j.optString("last_seen"), j.optString("app_version"),
+                j.optString("android_version"), j.optString("device_model"),
+                j.optInt("blocked") == 1
+            )
+        }
+    }
+
+    suspend fun activity(baseUrl: String, token: String): List<OwnerEventData> {
+        val rows = request(baseUrl, "/v1/owner/activity", token = token).optJSONArray("events") ?: JSONArray()
+        return (0 until rows.length()).map { i ->
+            val j = rows.getJSONObject(i)
+            OwnerEventData(
+                j.optLong("event_id"), j.optString("installation_id"),
+                j.optString("event_type"), j.optString("created_at"),
+                j.optString("app_version"), j.optString("detail")
+            )
+        }
+    }
+
+    suspend fun setMaintenance(baseUrl: String, token: String, enabled: Boolean) {
+        request(
+            baseUrl, "/v1/owner/maintenance", "PUT", token,
+            JSONObject().put("enabled", enabled)
+        )
+    }
+
+    suspend fun setBlocked(baseUrl: String, token: String, installationId: String, blocked: Boolean) {
+        val action = if (blocked) "block" else "unblock"
+        request(baseUrl, "/v1/owner/users/$installationId/$action", "POST", token, JSONObject())
+    }
+
+    private suspend fun request(
+        baseUrl: String,
+        path: String,
+        method: String = "GET",
+        token: String? = null,
+        body: JSONObject? = null
+    ): JSONObject = withContext(Dispatchers.IO) {
+        require(baseUrl.startsWith("https://")) { "Use a secure HTTPS Worker URL." }
+        val connection = (URL(baseUrl.trimEnd('/') + path).openConnection() as HttpURLConnection).apply {
+            requestMethod = method
+            connectTimeout = 12000
+            readTimeout = 15000
+            setRequestProperty("Accept", "application/json")
+            if (token != null) setRequestProperty("Authorization", "Bearer $token")
+            if (body != null) {
+                doOutput = true
+                setRequestProperty("Content-Type", "application/json; charset=utf-8")
+            }
+        }
+        try {
+            if (body != null) connection.outputStream.use { it.write(body.toString().toByteArray(Charsets.UTF_8)) }
+            val code = connection.responseCode
+            val stream = if (code in 200..299) connection.inputStream else connection.errorStream
+            val text = stream?.bufferedReader()?.use { it.readText() }.orEmpty()
+            val result = if (text.isBlank()) JSONObject() else JSONObject(text)
+            if (code !in 200..299) throw IllegalStateException(result.optString("error", "HTTP $code"))
+            result
+        } finally {
+            connection.disconnect()
+        }
+    }
+}
