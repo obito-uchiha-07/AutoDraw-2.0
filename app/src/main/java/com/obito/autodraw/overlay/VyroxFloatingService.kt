@@ -32,9 +32,9 @@ class VyroxFloatingService : Service() {
     private var root: View? = null
     private var expanded = false
     private var params: WindowManager.LayoutParams? = null
-    private val neon: Int get() = Color.rgb(0, 207, 255)
-    private val cyan = Color.rgb(0, 207, 255)
-    private val accentBlue = Color.rgb(40, 123, 255)
+    private val neon: Int get() = Color.rgb(191, 199, 208)
+    private val cyan = Color.rgb(191, 199, 208)
+    private val accentBlue = Color.rgb(133, 143, 154)
     private val controllerOpacity: Float
         get() = prefs.getFloat("controller_opacity", 0.94f).coerceIn(0.70f, 1f)
     private var pauseButton: TextView? = null
@@ -98,13 +98,13 @@ class VyroxFloatingService : Service() {
     }
 
     private fun panelBackground() = GradientDrawable().apply {
-        colors = intArrayOf(Color.rgb(16, 26, 43), Color.rgb(7, 11, 20))
+        colors = intArrayOf(Color.rgb(34, 41, 50), Color.rgb(9, 12, 16))
         cornerRadius = dp(5).toFloat()
         setStroke(dp(1), cyan)
     }
 
     private fun buttonBackground(pressed: Boolean = false) = GradientDrawable().apply {
-        colors = if (pressed) intArrayOf(Color.rgb(25, 83, 112), Color.rgb(13, 39, 61)) else intArrayOf(Color.rgb(20, 38, 59), Color.rgb(10, 20, 34))
+        colors = if (pressed) intArrayOf(Color.rgb(48, 57, 67), Color.rgb(34, 41, 50)) else intArrayOf(Color.rgb(23, 28, 34), Color.rgb(15, 20, 26))
         cornerRadius = dp(6).toFloat()
         setStroke(dp(if (pressed) 2 else 1), if (pressed) Color.WHITE else accentBlue)
     }
@@ -229,7 +229,7 @@ class VyroxFloatingService : Service() {
             background = GradientDrawable().apply {
                 shape = GradientDrawable.RECTANGLE
                 cornerRadius = dp(7).toFloat()
-                setColor(Color.rgb(3, 18, 26))
+                setColor(Color.rgb(9, 12, 16))
                 setStroke(dp(2), cyan)
             }
             elevation = dp(12).toFloat()
@@ -242,7 +242,7 @@ class VyroxFloatingService : Service() {
                 background = GradientDrawable().apply {
                     shape = GradientDrawable.RECTANGLE
                     cornerRadius = dp(5).toFloat()
-                    setColor(Color.rgb(3, 18, 26))
+                    setColor(Color.rgb(9, 12, 16))
                 }
                 clipToOutline = true
                 contentDescription = "VYROX profile picture"
@@ -313,14 +313,14 @@ class VyroxFloatingService : Service() {
         // so the controller reflects completed strokes without changing drawing execution.
         val progressTrack = FrameLayout(this).apply {
             background = GradientDrawable().apply {
-                setColor(Color.rgb(25, 39, 54))
+                setColor(Color.rgb(34, 41, 50))
                 cornerRadius = dp(3).toFloat()
             }
             clipToOutline = true
         }
         val progressFill = View(this).apply {
             background = GradientDrawable().apply {
-                colors = intArrayOf(Color.rgb(0, 207, 255), Color.rgb(40, 123, 255))
+                colors = intArrayOf(Color.rgb(191, 199, 208), Color.rgb(133, 143, 154))
                 cornerRadius = dp(3).toFloat()
             }
             pivotX = 0f
