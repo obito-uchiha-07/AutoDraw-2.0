@@ -318,6 +318,13 @@ private fun OverviewPage(data: OwnerDashboardData?) {
         MetricCard("BLOCKED", data?.blockedUsers?.toString() ?: "—", "Access revoked", Modifier.weight(1f))
         MetricCard("EVENTS", data?.events?.toString() ?: "—", "Recorded app events", Modifier.weight(1f))
     }
+    Text("ACTIVE USERS", color = OwnerMuted, fontSize = 10.sp, letterSpacing = 1.8.sp, fontWeight = FontWeight.Bold)
+    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+        MetricCard("DAILY", data?.activeDaily?.toString() ?: "—", "Last 24 hours", Modifier.weight(1f))
+        MetricCard("WEEKLY", data?.activeWeekly?.toString() ?: "—", "Last 7 days", Modifier.weight(1f))
+        MetricCard("MONTHLY", data?.activeMonthly?.toString() ?: "—", "Last 30 days", Modifier.weight(1f))
+    }
+    Text("Activity metrics count distinct opted-in installations with app-open or heartbeat events. They are not total downloads.", color = OwnerMuted, fontSize = 10.sp)
 }
 
 @Composable
