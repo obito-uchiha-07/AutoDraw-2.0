@@ -776,32 +776,46 @@ fun VyroxDashboard(page: String = "DRAWING", modifier: Modifier = Modifier, refr
             modifier.fillMaxSize()
                 .background(
                     when (page) {
-                        "DRAWING_VIEW" -> Brush.linearGradient(
-                            listOf(Color(0xFF07090D), Color(0xFF171D25), Color(0xFF090C10))
-                        )
+                        "DRAWING_VIEW" -> Brush.linearGradient(listOf(Color(0xFF07090D), Color(0xFF171D25), Color(0xFF090C10)))
                         "QUEUE" -> Brush.radialGradient(
-                            listOf(Color(0xFF39414A).copy(alpha = .20f), Color(0xFF171C22).copy(alpha = .10f), Color(0xFF090C10)),
+                            listOf(Color(0xFF56616D).copy(alpha = .17f), Color(0xFF252C34).copy(alpha = .12f), Color(0xFF090C10)),
                             center = Offset(0f, 0f), radius = 1250f
                         )
-                        else -> Brush.linearGradient(
-                            listOf(Color(0xFF090C10), Color(0xFF252C34), Color(0xFF11161C), Color(0xFF090C10))
-                        )
+                        else -> Brush.linearGradient(listOf(Color(0xFF090C10), Color(0xFF303943), Color(0xFF151B22), Color(0xFF080B0F)))
                     }
                 )
                 .drawBehind {
-                    if (page == "DRAWING_VIEW") {
-                        val gap = 34.dp.toPx()
-                        val line = Color(0xFF9AA4AE).copy(alpha = .075f)
-                        var x = -size.height
-                        while (x < size.width + size.height) {
-                            drawLine(line, Offset(x, 0f), Offset(x + size.height, size.height), strokeWidth = 1.dp.toPx())
-                            x += gap
+                    when (page) {
+                        "DRAWING_VIEW" -> {
+                            val gap = 34.dp.toPx()
+                            val line = Color(0xFF9AA4AE).copy(alpha = .075f)
+                            var x = -size.height
+                            while (x < size.width + size.height) {
+                                drawLine(line, Offset(x, 0f), Offset(x + size.height, size.height), strokeWidth = 1.dp.toPx())
+                                x += gap
+                            }
+                            var y = 0f
+                            while (y < size.height) {
+                                drawLine(line, Offset(0f, y), Offset(size.width, y), strokeWidth = 1.dp.toPx())
+                                y += gap
+                            }
                         }
-                        var y = 0f
-                        while (y < size.height) {
-                            drawLine(line, Offset(0f, y), Offset(size.width, y), strokeWidth = 1.dp.toPx())
-                            y += gap
+                        "DRAWING" -> {
+                            val ribbon = Color(0xFFBFC7D0).copy(alpha = .035f)
+                            for (i in 0..5) {
+                                val y = size.height * (i / 5f)
+                                drawLine(ribbon, Offset(-size.width * .15f, y), Offset(size.width * 1.1f, y - size.height * .12f), strokeWidth = 18.dp.toPx())
+                            }
+                            drawRect(Brush.radialGradient(listOf(Color(0xFFCAD1D8).copy(alpha = .055f), Color.Transparent),
+                                center = Offset(size.width * .72f, size.height * .18f), radius = size.minDimension * .72f))
                         }
+                        "QUEUE" -> {
+                            drawRect(Brush.radialGradient(listOf(Color(0xFFADB7C1).copy(alpha = .075f), Color.Transparent),
+                                center = Offset(size.width * .82f, size.height * .24f), radius = size.minDimension * .78f))
+                            drawRect(Brush.radialGradient(listOf(Color(0xFF697581).copy(alpha = .065f), Color.Transparent),
+                                center = Offset(size.width * .12f, size.height * .76f), radius = size.minDimension * .82f))
+                        }
+                        else -> Unit
                     }
                 }
                 .nestedScroll(refreshConnection)
