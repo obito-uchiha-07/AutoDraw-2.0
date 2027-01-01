@@ -20,6 +20,9 @@ object VyroxTelemetry {
     fun apiUrl(context: Context): String =
         context.getSharedPreferences(PREFS, Context.MODE_PRIVATE).getString("api_url", "") ?: ""
 
+    fun isBlocked(context: Context): Boolean =
+        context.getSharedPreferences(PREFS, Context.MODE_PRIVATE).getBoolean("blocked", false)
+
     fun consent(context: Context): Boolean =
         context.getSharedPreferences(PREFS, Context.MODE_PRIVATE).getBoolean("consent", false)
 
@@ -79,7 +82,12 @@ object VyroxTelemetry {
                 .put("android_version", Build.VERSION.RELEASE ?: "")
                 .put("device_model", (Build.MANUFACTURER + " " + Build.MODEL).take(80))
                 .put("telemetry_consent", true)
-            token = request(base, "/v1/install/register", null, registration).optString("token")
+            val registrationResult = request(base, "/v1/install/register", null, registration)
+            if (registrationResult.optString("error") == "access_revoked") {
+                prefs.edit().putBoolean("blocked", true).apply()
+                return
+            }
+            token = registrationResult.optString("token")
             if (token.isBlank()) return
             prefs.edit().putString("token", token).putBoolean("blocked", false).apply()
         }
@@ -87,10 +95,13 @@ object VyroxTelemetry {
             @Suppress("DEPRECATION")
             context.packageManager.getPackageInfo(context.packageName, 0).versionName ?: ""
         }.getOrDefault("")
-        request(base, "/v1/events", token, JSONObject()
+        val eventResult = request(base, "/v1/events", token, JSONObject()
             .put("event_type", eventType)
             .put("detail", detail.take(40))
             .put("app_version", appVersion))
+        if (eventResult.optString("error") == "access_revoked") {
+            prefs.edit().putBoolean("blocked", true).apply()
+        }
     }
 
     private fun request(base: String, path: String, token: String?, body: JSONObject): JSONObject {
