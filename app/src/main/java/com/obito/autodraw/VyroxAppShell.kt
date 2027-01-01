@@ -508,7 +508,7 @@ private fun VyroxSettingsPage(theme: String, onThemeChange: (String) -> Unit) {
                 Column(Modifier.weight(1f)) {
                     Text("Accessibility service", color = ShellText, fontSize = 12.sp, fontWeight = FontWeight.Bold)
                     Text(if (accessibilityEnabled) "ENABLED" else "OFF · ENABLE WHEN NEEDED",
-                        color = if (accessibilityEnabled) Color(0xFF00CFFF) else ShellMuted, fontSize = 10.sp)
+                        color = if (accessibilityEnabled) Color(0xFFBFC7D0) else ShellMuted, fontSize = 10.sp)
                 }
                 Switch(checked = accessibilityEnabled, onCheckedChange = {
                     permissionPrefs.edit().putBoolean("accessibility_settings_opened", true).apply()
@@ -704,10 +704,10 @@ private fun PermissionSetupCard(
             label = "status-blink"
         ).value
     } else 1f
-    val statusColor = if (enabled) Color(0xFF31E58A) else Color(0xFFFF5368)
+    val statusColor = if (enabled) Color(0xFFBFC7D0) else Color(0xFF929DA8)
     Column(
         Modifier.fillMaxWidth().animateContentSize()
-            .background(Brush.linearGradient(listOf(Color(0xFF211217), Color(0xFF111014), Color(0xFF1B1116))), RoundedCornerShape(12.dp))
+            .background(Brush.linearGradient(listOf(Color(0xFF171C22), Color(0xFF090C10), Color(0xFF222932))), RoundedCornerShape(12.dp))
             .border(1.4.dp, Color(0xFF929DA8).copy(alpha = .88f), RoundedCornerShape(12.dp))
             .padding(14.dp),
         verticalArrangement = Arrangement.spacedBy(8.dp)
@@ -727,9 +727,9 @@ private fun PermissionSetupCard(
             enabled = !enabled,
             modifier = Modifier.fillMaxWidth(),
             colors = ButtonDefaults.buttonColors(
-                containerColor = Color(0xFFB0002D),
-                disabledContainerColor = Color(0xFF3A101D),
-                disabledContentColor = Color(0xFFFF9AB0)
+                containerColor = Color(0xFF626D78),
+                disabledContainerColor = Color(0xFF303943),
+                disabledContentColor = Color(0xFFE0E5EA)
             )
         ) { Text(actionLabel, fontWeight = FontWeight.Bold, fontSize = 11.sp) }
     }
