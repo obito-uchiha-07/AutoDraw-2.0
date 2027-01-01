@@ -176,6 +176,15 @@ private fun VyroxCinematicIntro() {
     } else 0f
     Box(Modifier.fillMaxSize().background(Color(0xFF090C10)), contentAlignment = Alignment.Center) {
         Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            androidx.compose.foundation.Image(
+                painter = androidx.compose.ui.res.painterResource(id = R.drawable.ic_vyrox),
+                contentDescription = "VYROX metallic V emblem",
+                modifier = Modifier.size(78.dp).graphicsLayer {
+                    alpha = entrance
+                    scaleX = .82f + .18f * entrance
+                    scaleY = .82f + .18f * entrance
+                }
+            )
             Box(Modifier.width(220.dp).height(70.dp), contentAlignment = Alignment.Center) {
                 Text(
                     "VYROX", color = Color(0xFFE0E5EA), fontSize = 36.sp,
@@ -469,8 +478,7 @@ private fun VyroxAppShellContent(theme: String, onThemeChange: (String) -> Unit)
                             VyroxPage.DRAWING_VIEW -> "DRAWING_VIEW"
                             else -> page.name
                         },
-                        modifier = if (dashboardPage) Modifier.fillMaxSize() else Modifier.size(0.dp),
-                        refreshSignal = 0
+                        modifier = if (dashboardPage) Modifier.fillMaxSize() else Modifier.size(0.dp)
                     )
                     AnimatedContent(
                         targetState = page,
