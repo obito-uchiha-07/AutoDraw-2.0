@@ -1,3 +1,5 @@
+import java.util.Base64
+
 plugins {
     id("com.android.application")
     id("org.jetbrains.kotlin.android")
@@ -30,7 +32,7 @@ android {
             ) {
                 val keystoreFile = layout.buildDirectory.file("vyrox-owner-release.jks").get().asFile
                 keystoreFile.parentFile.mkdirs()
-                keystoreFile.writeBytes(java.util.Base64.getDecoder().decode(encodedKeystore))
+                keystoreFile.writeBytes(Base64.getDecoder().decode(encodedKeystore))
                 storeFile = keystoreFile
                 storePassword = storePass
                 keyAlias = aliasName
