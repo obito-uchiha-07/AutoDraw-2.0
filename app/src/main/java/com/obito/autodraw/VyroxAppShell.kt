@@ -1122,10 +1122,35 @@ private fun VyroxWePlayRegistrationPage(
                 Column(Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
                     Text("CONFIRM YOUR WEPLAY ID", color = Color(0xFFF0F2F4),
                         fontSize = 12.sp, fontWeight = FontWeight.Bold)
-                    Text("Entered WePlay ID", color = Color(0xFFA5AFB9), fontSize = 10.sp)
-                    Text(userId, color = Color(0xFFF0F2F4), fontSize = 21.sp, fontWeight = FontWeight.Bold)
+                    Text("WEPLAY PROFILE", color = Color(0xFFA5AFB9), fontSize = 10.sp, fontWeight = FontWeight.Bold, letterSpacing = .8.sp)
+                    Row(
+                        Modifier.fillMaxWidth().background(Color(0xFF222932), RoundedCornerShape(12.dp)).padding(12.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(12.dp)
+                    ) {
+                        Box(
+                            Modifier.size(58.dp).background(Color(0xFF343D47), RoundedCornerShape(12.dp))
+                                .border(1.dp, Color(0xFF626D78), RoundedCornerShape(12.dp)),
+                            contentAlignment = Alignment.Center
+                        ) {
+                            Text("?", color = Color(0xFFBFC7D0), fontSize = 27.sp, fontWeight = FontWeight.Bold)
+                        }
+                        Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                            Text("PROFILE: UNKNOWN", color = Color(0xFFF0F2F4), fontSize = 12.sp, fontWeight = FontWeight.Bold)
+                            Text("NICKNAME: UNKNOWN", color = Color(0xFFA5AFB9), fontSize = 10.sp)
+                        }
+                    }
+                    Column(
+                        Modifier.fillMaxWidth().background(Color(0xFF222932), RoundedCornerShape(10.dp)).padding(12.dp),
+                        verticalArrangement = Arrangement.spacedBy(7.dp)
+                    ) {
+                        Text("WEPLAY ID", color = Color(0xFFA5AFB9), fontSize = 9.sp, fontWeight = FontWeight.Bold)
+                        Text(userId, color = Color(0xFFF0F2F4), fontSize = 21.sp, fontWeight = FontWeight.Bold)
+                        HorizontalDivider(color = Color(0xFF626D78).copy(alpha = .5f))
+                        Text("CHARMS: UNKNOWN", color = Color(0xFFF0F2F4), fontSize = 11.sp, fontWeight = FontWeight.Bold)
+                    }
                     Text(
-                        "Live WePlay profile lookup is not connected yet. VYROX has not verified this ID or retrieved a nickname, photo, or charms. Open WePlay separately and check that this is your correct ID before continuing.",
+                        "Profile details and charms are temporarily unavailable. The ID shown above is the one you entered and has not been verified by WePlay.",
                         color = Color(0xFFA5AFB9), fontSize = 11.sp
                     )
                     Row(
