@@ -771,7 +771,22 @@ fun VyroxDashboard(page: String = "DRAWING", modifier: Modifier = Modifier, refr
     }
     MaterialTheme(colorScheme = dashboardColorScheme) {
         Box(
-            modifier.fillMaxSize().background(Background).nestedScroll(refreshConnection)
+            modifier.fillMaxSize()
+                .background(
+                    when (page) {
+                        "DRAWING_VIEW" -> Brush.linearGradient(
+                            listOf(Color(0xFF07090D), Color(0xFF171D25), Color(0xFF090C10))
+                        )
+                        "QUEUE" -> Brush.radialGradient(
+                            listOf(Color(0xFF39414A).copy(alpha = .20f), Color(0xFF171C22).copy(alpha = .10f), Color(0xFF090C10)),
+                            center = Offset(0f, 0f), radius = 1250f
+                        )
+                        else -> Brush.linearGradient(
+                            listOf(Color(0xFF090C10), Color(0xFF252C34), Color(0xFF11161C), Color(0xFF090C10))
+                        )
+                    }
+                )
+                .nestedScroll(refreshConnection)
         ) {
             if (pullDistance > 0f || isRefreshing) {
                 Surface(
