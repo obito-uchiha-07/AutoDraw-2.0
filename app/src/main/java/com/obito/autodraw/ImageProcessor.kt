@@ -211,22 +211,42 @@ object ImageProcessor {
                 for (i in output.indices) { if ((i and 4095) == 0) currentCoroutineContext().ensureActive(); output[i] = opaqueGray(if (edges[i] > threshold) 0 else 255) }
             }
             "12-SHADE" -> {
-                // Preserve grayscale values for the dedicated 12-pen palette.
+                // Preview uses the same twelve real grayscale pens as the stroke planner.
+                // Quantize each pixel to the nearest supplied pen so the preview and
+                // eventual drawing cannot disagree about the selected shade.
                 val contrasted = autoContrast(working)
+                val pens = IntArray(12) { ColorPalette.swatchAt(it) ?: android.graphics.Color.BLACK }
+                val penLuminance = IntArray(12) { c ->
+                    (299 * android.graphics.Color.red(pens[c]) +
+                        587 * android.graphics.Color.green(pens[c]) +
+                        114 * android.graphics.Color.blue(pens[c])) / 1000
+                }
                 for (i in contrasted.indices) {
                     if ((i and 4095) == 0) currentCoroutineContext().ensureActive()
-                    output[i] = opaqueGray(contrasted[i])
+                    var best = 0
+                    var distance = Int.MAX_VALUE
+                    for (pen in 0 until 12) {
+                        val candidate = abs(penLuminance[pen] - contrasted[i])
+                        if (candidate < distance) { distance = candidate; best = pen }
+                    }
+                    output[i] = pens[best] or (0xFF shl 24)
                 }
             }
             "BLACK & WHITE" -> {
-                // Preserve the complete tonal range for every B&W preset.
-                // The stroke planner maps these values to the 12 grayscale
-                // palette slots, so shading is drawn with pen lines, not fills.
                 val contrasted = autoContrast(working)
-                val contrast = if (subMode == "PURE B&W") 1.08f else 1.0f
-                for (i in contrasted.indices) {
-                    if ((i and 4095) == 0) currentCoroutineContext().ensureActive()
-                    output[i] = opaqueGray(((contrasted[i] - 128f) * contrast + 128f).toInt().coerceIn(0, 255))
+                if (subMode == "PURE B&W") {
+                    // A true two-tone black/white result, intentionally distinct
+                    // from SHADING and the twelve-step grayscale mode.
+                    val threshold = otsuThreshold(contrasted)
+                    for (i in contrasted.indices) {
+                        if ((i and 4095) == 0) currentCoroutineContext().ensureActive()
+                        output[i] = opaqueGray(if (contrasted[i] < threshold) 0 else 255)
+                    }
+                } else {
+                    for (i in contrasted.indices) {
+                        if ((i and 4095) == 0) currentCoroutineContext().ensureActive()
+                        output[i] = opaqueGray(contrasted[i])
+                    }
                 }
             }
             "SHADING" -> {
@@ -268,7 +288,9 @@ object ImageProcessor {
                     for (x in 0 until width) {
                         val i = y * width + x
                         val old = diffusion[i].coerceIn(0, 255)
-                        val quantized = if (old < 128) 0 else 255
+                        // Four-tone error diffusion retains detail while making
+                        // the stippled/dithered texture clearly different from shading.
+                        val quantized = ((old + 42) / 85).coerceIn(0, 3) * 85
                         output[i] = opaqueGray(quantized)
                         val error = old - quantized
                         fun spread(dx: Int, dy: Int, factor: Float) {
@@ -321,6 +343,34 @@ object ImageProcessor {
         return Bitmap.createBitmap(width, height, Bitmap.Config.ARGB_8888).apply {
             setPixels(output, 0, width, 0, 0, width, height)
         }
+    }
+
+    private fun otsuThreshold(gray: IntArray): Int {
+        val histogram = IntArray(256)
+        gray.forEach { histogram[it.coerceIn(0, 255)]++ }
+        val total = gray.size.toDouble()
+        var sum = 0.0
+        for (value in 0..255) sum += value * histogram[value]
+        var backgroundWeight = 0.0
+        var backgroundSum = 0.0
+        var bestVariance = -1.0
+        var threshold = 127
+        for (value in 0..255) {
+            backgroundWeight += histogram[value]
+            if (backgroundWeight <= 0.0) continue
+            val foregroundWeight = total - backgroundWeight
+            if (foregroundWeight <= 0.0) break
+            backgroundSum += value * histogram[value]
+            val backgroundMean = backgroundSum / backgroundWeight
+            val foregroundMean = (sum - backgroundSum) / foregroundWeight
+            val difference = backgroundMean - foregroundMean
+            val variance = backgroundWeight * foregroundWeight * difference * difference
+            if (variance > bestVariance) {
+                bestVariance = variance
+                threshold = value
+            }
+        }
+        return threshold
     }
 
     private suspend fun sharpenGray(gray: IntArray, width: Int, height: Int, amount: Float): IntArray {
