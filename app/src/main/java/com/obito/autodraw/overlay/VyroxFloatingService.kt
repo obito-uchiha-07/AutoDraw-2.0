@@ -8,6 +8,10 @@ import android.app.PendingIntent
 import android.app.Service
 import android.content.Intent
 import android.graphics.Color
+import android.graphics.Canvas
+import android.graphics.Paint
+import android.graphics.Path
+import android.graphics.PointF
 import android.graphics.PixelFormat
 import android.graphics.drawable.GradientDrawable
 import android.os.Build
@@ -28,6 +32,34 @@ import com.obito.autodraw.VyroxDrawingSession
 import com.obito.autodraw.ColorPalette
 import kotlin.math.max
 
+private class DragTrailView(context: android.content.Context) : View(context) {
+    private val points = ArrayDeque<PointF>()
+    private val trailPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+        color = Color.argb(185, 220, 228, 236)
+        style = Paint.Style.STROKE
+        strokeWidth = 5f * resources.displayMetrics.density
+        strokeCap = Paint.Cap.ROUND
+        strokeJoin = Paint.Join.ROUND
+        setShadowLayer(7f * resources.displayMetrics.density, 0f, 0f, Color.WHITE)
+    }
+
+    fun addPoint(x: Float, y: Float) {
+        points.addLast(PointF(x, y))
+        while (points.size > 14) points.removeFirst()
+        invalidate()
+    }
+
+    override fun onDraw(canvas: Canvas) {
+        super.onDraw(canvas)
+        if (points.size < 2) return
+        val path = Path()
+        points.forEachIndexed { index, point ->
+            if (index == 0) path.moveTo(point.x, point.y) else path.lineTo(point.x, point.y)
+        }
+        canvas.drawPath(path, trailPaint)
+    }
+}
+
 class VyroxFloatingService : Service() {
     private lateinit var wm: WindowManager
     private var root: View? = null
@@ -41,6 +73,7 @@ class VyroxFloatingService : Service() {
     private var pauseButton: TextView? = null
     private var lastLiveColorIndex: Int = Int.MIN_VALUE
     private var bubblePulseAnimator: ValueAnimator? = null
+    private var dragTrailView: DragTrailView? = null
     private var controllerTouchThrough = false
     private val prefs by lazy { getSharedPreferences(PREFS, MODE_PRIVATE) }
 
@@ -264,12 +297,14 @@ class VyroxFloatingService : Service() {
                     bubble.scaleX = 1f
                     bubble.scaleY = 1f
                     bubble.setTag(intArrayOf(lp.x, lp.y, event.rawX.toInt(), event.rawY.toInt()))
+                    beginDragTrail(event.rawX, event.rawY)
                     true
                 }
                 MotionEvent.ACTION_MOVE -> {
                     val a = bubble.getTag() as? IntArray ?: return@setOnTouchListener true
                     lp.x = (a[0] + event.rawX.toInt() - a[2]).coerceIn(0, max(0, resources.displayMetrics.widthPixels - lp.width))
                     lp.y = (a[1] + event.rawY.toInt() - a[3]).coerceIn(0, max(0, resources.displayMetrics.heightPixels - lp.height))
+                    updateDragTrail(event.rawX, event.rawY)
                     runCatching { wm.updateViewLayout(bubble, lp) }
                     true
                 }
@@ -277,6 +312,7 @@ class VyroxFloatingService : Service() {
                     val a = bubble.getTag() as? IntArray
                     val moved = a != null && kotlin.math.abs(event.rawX.toInt() - a[2]) + kotlin.math.abs(event.rawY.toInt() - a[3]) > dp(6)
                     prefs.edit().putInt("x", lp.x).putInt("y", lp.y).apply()
+                    finishDragTrail()
                     if (moved) magneticSnap(bubble)
                     else showExpanded()
                     true
@@ -643,6 +679,40 @@ class VyroxFloatingService : Service() {
         }
     }
 
+    // A lightweight non-touchable overlay paints a short silver trail behind the
+    // floating bubble while it is dragged, then fades away without intercepting taps.
+    private fun beginDragTrail(x: Float, y: Float) {
+        finishDragTrail(immediate = true)
+        val trail = DragTrailView(this).apply { addPoint(x, y) }
+        val trailParams = WindowManager.LayoutParams(
+            WindowManager.LayoutParams.MATCH_PARENT,
+            WindowManager.LayoutParams.MATCH_PARENT,
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O)
+                WindowManager.LayoutParams.TYPE_APPLICATION_OVERLAY else WindowManager.LayoutParams.TYPE_PHONE,
+            WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE or
+                WindowManager.LayoutParams.FLAG_NOT_TOUCHABLE or
+                WindowManager.LayoutParams.FLAG_LAYOUT_IN_SCREEN,
+            PixelFormat.TRANSLUCENT
+        ).apply { gravity = Gravity.TOP or Gravity.START }
+        runCatching { wm.addView(trail, trailParams); dragTrailView = trail }
+    }
+
+    private fun updateDragTrail(x: Float, y: Float) {
+        dragTrailView?.addPoint(x, y)
+    }
+
+    private fun finishDragTrail(immediate: Boolean = false) {
+        val trail = dragTrailView ?: return
+        dragTrailView = null
+        if (immediate || motionDuration(170L) == 0L) {
+            runCatching { wm.removeView(trail) }
+            return
+        }
+        trail.animate().alpha(0f).setDuration(motionDuration(170L)).withEndAction {
+            runCatching { wm.removeView(trail) }
+        }.start()
+    }
+
     private fun animateCollapseToBubble(panel: View) {
         if (root !== panel) return
         panel.isEnabled = false
@@ -816,6 +886,7 @@ class VyroxFloatingService : Service() {
     private fun removeCurrent() {
         bubblePulseAnimator?.cancel()
         bubblePulseAnimator = null
+        finishDragTrail(immediate = true)
         pauseButton = null
         root?.let { runCatching { wm.removeView(it) } }
         root = null
