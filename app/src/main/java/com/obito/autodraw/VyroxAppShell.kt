@@ -972,7 +972,7 @@ private fun HelpSupportPage() {
                 }
             }
             Text(
-                "Use this ID to find the official VYROX owner profile on WePlay.",
+                "OFFICIAL OWNER CONTACT ID · WEPLAY",
                 color = ShellMuted, fontSize = 11.sp
             )
         }
@@ -991,7 +991,7 @@ private fun HelpSupportPage() {
                 "1. Tap COPY ID above.",
                 "2. Open the WePlay app.",
                 "3. Search for WePlay ID 384969427.",
-                "4. Open the profile named Obito Uchiha and send a message."
+                "4. Find Obito Uchiha and send a message on WePlay."
             ).forEach { step ->
                 Row(horizontalArrangement = Arrangement.spacedBy(9.dp), verticalAlignment = Alignment.Top) {
                     Box(Modifier.padding(top = 4.dp).size(5.dp).background(ShellViolet, RoundedCornerShape(50)))
