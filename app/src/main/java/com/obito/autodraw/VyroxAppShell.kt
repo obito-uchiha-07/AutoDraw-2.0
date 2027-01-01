@@ -105,15 +105,15 @@ fun VyroxAppShell() {
         else -> true
     }
     val scheme = if (darkTheme) darkColorScheme(
-        primary = Color(0xFFFF1744), secondary = Color(0xFFB3123A),
-        background = Color(0xFF08080B), surface = Color(0xFF151217), surfaceVariant = Color(0xFF211820), outlineVariant = Color(0xFF6E3546),
-        onBackground = Color(0xFFF5F1F3), onSurface = Color(0xFFF5F1F3),
-        onSurfaceVariant = Color(0xFFB8AEB3)
+        primary = Color(0xFFBFC7D0), secondary = Color(0xFF858F9A),
+        background = Color(0xFF090C10), surface = Color(0xFF171C22), surfaceVariant = Color(0xFF222932), outlineVariant = Color(0xFF626D78),
+        onBackground = Color(0xFFF0F2F4), onSurface = Color(0xFFF0F2F4),
+        onSurfaceVariant = Color(0xFFA5AFB9)
     ) else lightColorScheme(
-        primary = Color(0xFFD50032), secondary = Color(0xFF8E1737),
-        background = Color(0xFFF7F2F4), surface = Color(0xFFFFFFFF), surfaceVariant = Color(0xFFF0E4E8), outlineVariant = Color(0xFFB98A99),
-        onBackground = Color(0xFF21151A), onSurface = Color(0xFF21151A),
-        onSurfaceVariant = Color(0xFF66545B)
+        primary = Color(0xFF424B55), secondary = Color(0xFF68737E),
+        background = Color(0xFFF1F3F5), surface = Color(0xFFFFFFFF), surfaceVariant = Color(0xFFE4E8EC), outlineVariant = Color(0xFF9AA4AE),
+        onBackground = Color(0xFF171C22), onSurface = Color(0xFF171C22),
+        onSurfaceVariant = Color(0xFF59636E)
     )
     androidx.compose.runtime.SideEffect {
         (context as? android.app.Activity)?.window?.let { window ->
@@ -325,7 +325,7 @@ private fun VyroxAppShellContent(theme: String, onThemeChange: (String) -> Unit)
             )),
             containerColor = Color.Transparent,
             topBar = {
-                Row(
+                if (!needsPermissionSetup) Row(
                     Modifier.fillMaxWidth().statusBarsPadding().background(ShellBg).padding(horizontal = 12.dp, vertical = 5.dp),
                     verticalAlignment = Alignment.CenterVertically,
                     horizontalArrangement = Arrangement.spacedBy(7.dp)
@@ -623,10 +623,16 @@ private fun VyroxFirstLaunchPermissionSetup(
     onOpenOverlay: () -> Unit
 ) {
     Column(
-        Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(horizontal = 16.dp, vertical = 20.dp),
+        Modifier.fillMaxSize().background(Color(0xFF08080B)).verticalScroll(rememberScrollState()).padding(horizontal = 16.dp, vertical = 14.dp),
         verticalArrangement = Arrangement.spacedBy(12.dp),
         horizontalAlignment = Alignment.CenterHorizontally
     ) {
+        Text("◉", color = Color(0xFFFF1744), fontSize = 52.sp, fontWeight = FontWeight.Black)
+        Text("VYROX-DRAW", color = Color.White, fontSize = 31.sp, fontWeight = FontWeight.Black, letterSpacing = 1.2.sp)
+        Text("OBITO UCHIHA", color = Color.White, fontSize = 11.sp, fontWeight = FontWeight.Bold, letterSpacing = 4.sp)
+        Spacer(Modifier.height(12.dp))
+        Text("INITIAL PERMISSION SETUP", color = Color(0xFFBFC2C8), fontSize = 14.sp, fontWeight = FontWeight.ExtraBold, letterSpacing = 1.4.sp)
+        Text("Enable the required access once. VYROX will remember the app and verify permissions automatically.", color = Color(0xFFB8B8BE), fontSize = 12.sp)
         PermissionSetupCard(
             "01  ·  ACCESSIBILITY",
             "Required for VYROX drawing automation. Enable VYROX Drawing Automation in Android Accessibility settings.",
@@ -699,8 +705,8 @@ private fun PermissionSetupCard(
     val statusColor = if (enabled) Color(0xFF31E58A) else Color(0xFFFF5368)
     Column(
         Modifier.fillMaxWidth().animateContentSize()
-            .background(VyroxDesign.GlassBrush, RoundedCornerShape(7.dp))
-            .border(1.dp, statusColor.copy(alpha = if (enabled) .7f else .55f), RoundedCornerShape(7.dp))
+            .background(Brush.linearGradient(listOf(Color(0xFF211217), Color(0xFF111014), Color(0xFF1B1116))), RoundedCornerShape(12.dp))
+            .border(1.4.dp, Color(0xFFFF1744).copy(alpha = .88f), RoundedCornerShape(12.dp))
             .padding(14.dp),
         verticalArrangement = Arrangement.spacedBy(8.dp)
     ) {
@@ -719,8 +725,8 @@ private fun PermissionSetupCard(
             enabled = !enabled,
             modifier = Modifier.fillMaxWidth(),
             colors = ButtonDefaults.buttonColors(
-                containerColor = Color(0xFFB3123A),
-                disabledContainerColor = Color(0xFF3A2029),
+                containerColor = Color(0xFFB0002D),
+                disabledContainerColor = Color(0xFF3A101D),
                 disabledContentColor = Color(0xFFFF9AB0)
             )
         ) { Text(actionLabel, fontWeight = FontWeight.Bold, fontSize = 11.sp) }
