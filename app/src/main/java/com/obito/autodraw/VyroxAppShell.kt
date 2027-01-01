@@ -569,9 +569,7 @@ private fun VyroxAppShellContent(theme: String, onThemeChange: (String) -> Unit)
                         },
                         modifier = if (dashboardPage) Modifier.fillMaxSize() else Modifier.size(0.dp)
                     )
-                    if (page == VyroxPage.HELP) {
-                        HelpSupportPage()
-                    } else AnimatedContent(
+                    AnimatedContent(
                         targetState = page,
                         transitionSpec = {
                             (slideInHorizontally(animationSpec = tween(vyroxMotionDuration(context, 220))) { it / 12 } +
@@ -588,7 +586,7 @@ private fun VyroxAppShellContent(theme: String, onThemeChange: (String) -> Unit)
                             VyroxPage.SMART_FRAME -> SmartDrawingFramePage(onSaveAndExit = { page = VyroxPage.HOME })
                             VyroxPage.DRAWING, VyroxPage.TOOLS, VyroxPage.QUEUE -> Unit
                             VyroxPage.SETTINGS -> VyroxSettingsPage(theme, onThemeChange)
-                            VyroxPage.HELP -> Unit
+                            VyroxPage.HELP -> HelpSupportPage()
                         }
                     }
             }
