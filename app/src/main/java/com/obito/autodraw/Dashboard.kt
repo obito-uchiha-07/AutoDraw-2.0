@@ -1675,7 +1675,9 @@ private fun uiAccent(label: String): Color {
 private fun uiGlyph(label: String): String {
     val value = label.uppercase()
     return when {
-        listOf("DELETE", "REMOVE", "CLEAR ALL", "STOP", "EXIT", "CANCEL").any { value.contains(it) } -> "×"
+        listOf("DELETE", "REMOVE", "CLEAR ALL", "STOP", "EXIT", "CANCEL", "CLOSE STUDIO").any { value.contains(it) } -> "×"
+        listOf("OPEN STUDIO").any { value.contains(it) } -> "▣"
+        listOf("PREVIEW").any { value.contains(it) } -> "◉"
         listOf("RESTART", "RESET").any { value.contains(it) } -> "↺"
         listOf("START", "RESUME").any { value.contains(it) } -> "▶"
         listOf("PAUSE").any { value.contains(it) } -> "Ⅱ"
