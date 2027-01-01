@@ -37,6 +37,15 @@ data class OwnerEventData(
     val detail: String
 )
 
+data class OwnerReleaseData(
+    val tag: String,
+    val name: String,
+    val publishedAt: String,
+    val notes: String,
+    val assets: List<String>,
+    val htmlUrl: String
+)
+
 object OwnerApi {
     suspend fun login(baseUrl: String, ownerKey: String): String = request(
         baseUrl, "/v1/owner/session", "POST",
@@ -65,6 +74,30 @@ object OwnerApi {
                 j.optInt("blocked") == 1
             )
         }
+    }
+
+    suspend fun releases(): List<OwnerReleaseData> = withContext(Dispatchers.IO) {
+        val connection = (URL("https://api.github.com/repos/obito-uchiha-07/VYROX-DRAW/releases?per_page=10").openConnection() as HttpURLConnection).apply {
+            connectTimeout = 12000
+            readTimeout = 20000
+            setRequestProperty("Accept", "application/vnd.github+json")
+            setRequestProperty("User-Agent", "VYROX-OWNER-Android")
+        }
+        try {
+            val code = connection.responseCode
+            if (code !in 200..299) throw IllegalStateException("Release service returned HTTP $code")
+            val rows = JSONArray(connection.inputStream.bufferedReader().use { it.readText() })
+            (0 until rows.length()).map { i ->
+                val j = rows.getJSONObject(i)
+                val assets = j.optJSONArray("assets") ?: JSONArray()
+                OwnerReleaseData(
+                    j.optString("tag_name"), j.optString("name"), j.optString("published_at"),
+                    j.optString("body").take(1200),
+                    (0 until assets.length()).map { assets.getJSONObject(it).optString("name") },
+                    j.optString("html_url")
+                )
+            }
+        } finally { connection.disconnect() }
     }
 
     suspend fun activity(baseUrl: String, token: String): List<OwnerEventData> {
