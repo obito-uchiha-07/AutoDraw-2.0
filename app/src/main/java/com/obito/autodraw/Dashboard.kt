@@ -30,6 +30,12 @@ import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.input.nestedscroll.NestedScrollConnection
+import androidx.compose.ui.input.nestedscroll.NestedScrollSource
+import androidx.compose.ui.input.nestedscroll.nestedScroll
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.unit.Velocity
+import kotlinx.coroutines.launch
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -711,29 +717,72 @@ fun VyroxDashboard(page: String = "DRAWING", modifier: Modifier = Modifier) {
     // Cache the Compose bitmap wrapper so progress updates do not recreate it.
     val previewImage = remember(processedPreview) { processedPreview?.asImageBitmap() }
     val dashboardColorScheme = MaterialTheme.colorScheme.copy(primary = Neon, secondary = Cyan)
+    var pullDistance by remember { mutableFloatStateOf(0f) }
+    var isRefreshing by remember { mutableStateOf(false) }
+    val refreshScope = rememberCoroutineScope()
+    val refreshThresholdPx = with(androidx.compose.ui.platform.LocalDensity.current) { 84.dp.toPx() }
+    val refreshConnection = remember(refreshThresholdPx) {
+        object : NestedScrollConnection {
+            override fun onPostScroll(consumed: Offset, available: Offset, source: NestedScrollSource): Offset {
+                if (source == NestedScrollSource.UserInput && available.y > 0f && !isRefreshing) {
+                    pullDistance = (pullDistance + available.y).coerceAtMost(refreshThresholdPx * 1.5f)
+                } else if (available.y < 0f) {
+                    pullDistance = 0f
+                }
+                return Offset.Zero
+            }
+
+            override suspend fun onPostFling(consumed: Velocity, available: Velocity): Velocity {
+                val shouldRefresh = pullDistance >= refreshThresholdPx && !isRefreshing
+                pullDistance = 0f
+                if (shouldRefresh) {
+                    isRefreshing = true
+                    refreshScope.launch {
+                        savedProjects = VyroxProjectStore.list(context)
+                        selectedProjectIds = selectedProjectIds.intersect(savedProjects.map { it.id }.toSet())
+                        accessibilityEnabled = isVyroxAccessibilityEnabled(context)
+                        drawingSpeed = VyroxDrawingSpeed.normalize(drawingPrefs.getFloat("default_speed", VyroxDrawingSpeed.DEFAULT))
+                        completedStrokes = VyroxDrawingSession.completed
+                        drawingActive = VyroxDrawingSession.running
+                        drawingPaused = VyroxDrawingSession.paused || VyroxDrawingSession.awaitingColor
+                        delay(280)
+                        isRefreshing = false
+                        VyroxNoticeBus.show("SCREEN REFRESHED")
+                    }
+                }
+                return Velocity.Zero
+            }
+        }
+    }
     MaterialTheme(colorScheme = dashboardColorScheme) {
         Box(
-            modifier.fillMaxSize().background(Background)
-                .pointerInput(Unit) {
-                    var pullDistance = 0f
-                    androidx.compose.foundation.gestures.detectVerticalDragGestures(
-                        onVerticalDrag = { _, amount ->
-                            if (amount > 0f) pullDistance += amount else pullDistance = 0f
-                        },
-                        onDragEnd = {
-                            if (pullDistance > 110f) {
-                                savedProjects = VyroxProjectStore.list(context)
-                                completedStrokes = VyroxDrawingSession.completed
-                                drawingActive = VyroxDrawingSession.running
-                                drawingPaused = VyroxDrawingSession.paused || VyroxDrawingSession.awaitingColor
-                                VyroxNoticeBus.show("SCREEN REFRESHED")
-                            }
-                            pullDistance = 0f
-                        },
-                        onDragCancel = { pullDistance = 0f }
-                    )
-                }
+            modifier.fillMaxSize().background(Background).nestedScroll(refreshConnection)
         ) {
+            if (pullDistance > 0f || isRefreshing) {
+                Surface(
+                    modifier = Modifier.align(Alignment.TopCenter).padding(top = 7.dp),
+                    color = MaterialTheme.colorScheme.surfaceVariant,
+                    contentColor = MaterialTheme.colorScheme.onSurface,
+                    shape = RoundedCornerShape(22.dp),
+                    shadowElevation = 5.dp
+                ) {
+                    Row(
+                        Modifier.padding(horizontal = 12.dp, vertical = 7.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(7.dp)
+                    ) {
+                        if (isRefreshing) {
+                            CircularProgressIndicator(Modifier.size(14.dp), strokeWidth = 1.7.dp, color = Neon)
+                        } else {
+                            Text(if (pullDistance >= refreshThresholdPx) "↓" else "⌄", color = Neon, fontWeight = FontWeight.Bold)
+                        }
+                        Text(
+                            if (isRefreshing) "REFRESHING…" else if (pullDistance >= refreshThresholdPx) "RELEASE TO REFRESH" else "PULL TO REFRESH",
+                            fontSize = 9.sp, fontWeight = FontWeight.Bold
+                        )
+                    }
+                }
+            }
             Column(
                 Modifier.fillMaxSize()
                     .padding(horizontal = 10.dp, vertical = 8.dp),
@@ -1093,7 +1142,11 @@ fun VyroxDashboard(page: String = "DRAWING", modifier: Modifier = Modifier) {
                                             val selected = kotlin.math.abs(drawingSpeed - value) < .01f
                                             OutlinedButton(
                                                 onClick = {
-                                                    drawingSpeed = value
+                                                    // Tapping the active preset clears its preset selection
+                                                    // and leaves a valid in-between speed on the slider.
+                                                    drawingSpeed = if (selected) {
+                                                        if (value == VyroxDrawingSpeed.MAX) value - 1f else value + 1f
+                                                    } else value
                                                     drawingPrefs.edit().putFloat("default_speed", drawingSpeed).apply()
                                                     VyroxDrawingSession.updateMasterSpeed(drawingSpeed)
                                                 },
@@ -1236,12 +1289,12 @@ fun VyroxDashboard(page: String = "DRAWING", modifier: Modifier = Modifier) {
                             OutlinedTextField(value = projectSearch, onValueChange = { projectSearch = it }, label = { Text("Search projects") }, singleLine = true, modifier = Modifier.fillMaxWidth())
                             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                                 listOf("Newest", "Oldest", "Name").forEach { option ->
-                                    FilterChip(selected = projectSort == option, onClick = { projectSort = option }, label = { Text(option) })
+                                    FilterChip(selected = projectSort == option, onClick = { projectSort = if (projectSort == option) "Newest" else option }, label = { Text(option) })
                                 }
                             }
                             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                                 listOf("List", "Grid").forEach { option ->
-                                    FilterChip(selected = projectLayout == option, onClick = { projectLayout = option }, label = { Text("$option view") })
+                                    FilterChip(selected = projectLayout == option, onClick = { projectLayout = if (projectLayout == option) "List" else option }, label = { Text("$option view") })
                                 }
                             }
                             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(5.dp)) {
