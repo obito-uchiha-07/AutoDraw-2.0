@@ -74,6 +74,8 @@ fun OwnerApp() {
     var selectedPage by rememberSaveable { mutableStateOf(OwnerPage.OVERVIEW) }
     var message by remember { mutableStateOf("") }
     var loading by remember { mutableStateOf(false) }
+    var apiConnected by remember { mutableStateOf(false) }
+    var userQuery by rememberSaveable { mutableStateOf("") }
     var refreshKey by remember { mutableIntStateOf(0) }
     var dashboard by remember { mutableStateOf<OwnerDashboardData?>(null) }
     var users by remember { mutableStateOf<List<OwnerUserData>>(emptyList()) }
@@ -92,7 +94,9 @@ fun OwnerApp() {
                 OwnerPage.ACTIVITY, OwnerPage.AUDIT -> events = OwnerApi.activity(baseUrl, token)
                 else -> Unit
             }
+            apiConnected = true
         } catch (e: Exception) {
+            apiConnected = false
             message = e.message ?: "Unable to load server data"
         } finally {
             loading = false
@@ -167,7 +171,7 @@ fun OwnerApp() {
                             },
                             navigationIcon = { IconButton(onClick = { scope.launch { drawerState.open() } }) { Text("☰", color = OwnerText, fontSize = 23.sp) } },
                             actions = {
-                                Text(if (loading) "SYNCING" else "CONNECTED", color = if (loading) OwnerMuted else Color(0xFFB7C8B7), fontSize = 9.sp, fontWeight = FontWeight.Bold)
+                                Text(if (loading) "SYNCING" else if (apiConnected) "CONNECTED" else "OFFLINE", color = if (loading) OwnerMuted else if (apiConnected) Color(0xFFB7C8B7) else Color(0xFFE2B9B9), fontSize = 9.sp, fontWeight = FontWeight.Bold)
                                 IconButton(onClick = { refreshKey++ }) { Text("↻", color = OwnerText, fontSize = 21.sp) }
                             },
                             colors = TopAppBarDefaults.topAppBarColors(containerColor = OwnerBg, titleContentColor = OwnerText)
@@ -182,13 +186,13 @@ fun OwnerApp() {
                         if (message.isNotBlank()) OwnerMessage(message)
                         when (selectedPage) {
                             OwnerPage.OVERVIEW -> OverviewPage(dashboard)
-                            OwnerPage.USERS -> UsersPage(users, loading) { user, blocked ->
+                            OwnerPage.USERS -> UsersPage(users, loading, userQuery, { userQuery = it }) { user, blocked ->
                                 scope.launch {
                                     try { OwnerApi.setBlocked(baseUrl, token, user.id, blocked); refreshKey++ }
                                     catch (e: Exception) { message = e.message ?: "User action failed" }
                                 }
                             }
-                            OwnerPage.DEVICES -> DevicesPage(users)
+                            OwnerPage.DEVICES -> DevicesPage(users, userQuery, { userQuery = it })
                             OwnerPage.ACTIVITY -> ActivityPage(events)
                             OwnerPage.AUDIT -> ActivityPage(events.filter { it.installationId == "OWNER" })
                             OwnerPage.SERVER -> ServerPage(dashboard, loading) { enabled ->
@@ -258,10 +262,16 @@ private fun OverviewPage(data: OwnerDashboardData?) {
 }
 
 @Composable
-private fun UsersPage(users: List<OwnerUserData>, loading: Boolean, onBlock: (OwnerUserData, Boolean) -> Unit) {
+private fun UsersPage(users: List<OwnerUserData>, loading: Boolean, query: String, onQueryChange: (String) -> Unit, onBlock: (OwnerUserData, Boolean) -> Unit) {
     Text("REGISTERED INSTALLATIONS", color = OwnerMuted, fontSize = 10.sp, letterSpacing = 1.6.sp, fontWeight = FontWeight.Bold)
+    OutlinedTextField(query, onQueryChange, modifier = Modifier.fillMaxWidth(), label = { Text("Search ID, device or app version") }, singleLine = true)
+    val visibleUsers = users.filter { user ->
+        val q = query.trim().lowercase()
+        q.isBlank() || listOf(user.id, user.deviceModel, user.appVersion, user.androidVersion).any { it.lowercase().contains(q) }
+    }
     if (users.isEmpty() && !loading) Text("No opted-in installations recorded yet.", color = OwnerMuted, fontSize = 12.sp)
-    users.forEach { user ->
+    else if (visibleUsers.isEmpty()) Text("No matching installations.", color = OwnerMuted, fontSize = 12.sp)
+    visibleUsers.forEach { user ->
         Surface(color = OwnerPanel, shape = RoundedCornerShape(14.dp), modifier = Modifier.fillMaxWidth()) {
             Column(Modifier.padding(13.dp), verticalArrangement = Arrangement.spacedBy(5.dp)) {
                 Text(user.id, color = OwnerText, fontSize = 12.sp, fontWeight = FontWeight.Bold)
@@ -276,9 +286,14 @@ private fun UsersPage(users: List<OwnerUserData>, loading: Boolean, onBlock: (Ow
 }
 
 @Composable
-private fun DevicesPage(users: List<OwnerUserData>) {
+private fun DevicesPage(users: List<OwnerUserData>, query: String, onQueryChange: (String) -> Unit) {
     Text("REGISTERED DEVICES", color = OwnerMuted, fontSize = 10.sp, letterSpacing = 1.6.sp, fontWeight = FontWeight.Bold)
-    users.forEach { user ->
+    OutlinedTextField(query, onQueryChange, modifier = Modifier.fillMaxWidth(), label = { Text("Search device, ID or version") }, singleLine = true)
+    val visibleUsers = users.filter { user ->
+        val q = query.trim().lowercase()
+        q.isBlank() || listOf(user.id, user.deviceModel, user.appVersion, user.androidVersion).any { it.lowercase().contains(q) }
+    }
+    visibleUsers.forEach { user ->
         Surface(color = OwnerPanel, shape = RoundedCornerShape(14.dp), modifier = Modifier.fillMaxWidth()) {
             Column(Modifier.padding(13.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
                 Text(user.deviceModel.ifBlank { "Unknown device" }, color = OwnerText, fontWeight = FontWeight.Bold)
