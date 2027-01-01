@@ -81,7 +81,7 @@ object VyroxTelemetry {
                 .put("telemetry_consent", true)
             token = request(base, "/v1/install/register", null, registration).optString("token")
             if (token.isBlank()) return
-            prefs.edit().putString("token", token).apply()
+            prefs.edit().putString("token", token).putBoolean("blocked", false).apply()
         }
         val appVersion = runCatching {
             @Suppress("DEPRECATION")

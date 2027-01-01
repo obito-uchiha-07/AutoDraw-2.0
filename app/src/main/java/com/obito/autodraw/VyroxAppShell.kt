@@ -138,6 +138,7 @@ fun VyroxAppShell() {
             }
         }
         var serverOff by remember { mutableStateOf(false) }
+        var accessBlocked by remember { mutableStateOf(VyroxTelemetry.isBlocked(context)) }
         LaunchedEffect(Unit) {
             while (true) {
                 VyroxTelemetry.checkMaintenance(context)?.let { serverOff = it }
@@ -150,6 +151,22 @@ fun VyroxAppShell() {
                 uiPrefs.edit().putString("theme", selected).apply()
             })
             VyroxAnimatedNoticeHost()
+            if (accessBlocked) {
+                Surface(
+                    color = Color(0xFF3A2428),
+                    shape = RoundedCornerShape(12.dp),
+                    modifier = Modifier.align(Alignment.TopCenter).fillMaxWidth(.94f).padding(top = 8.dp)
+                ) {
+                    Text(
+                        "VYROX ACCESS BLOCKED  ·  CONTACT OWNER",
+                        color = Color(0xFFF0DADD),
+                        fontSize = 11.sp,
+                        fontWeight = FontWeight.Bold,
+                        letterSpacing = .8.sp,
+                        modifier = Modifier.padding(horizontal = 14.dp, vertical = 11.dp)
+                    )
+                }
+            }
             if (serverOff) {
                 Surface(
                     color = Color(0xFF252A30),
