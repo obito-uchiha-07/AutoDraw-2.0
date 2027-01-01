@@ -135,6 +135,7 @@ fun VyroxAppShell() {
             while (true) {
                 kotlinx.coroutines.delay(60_000)
                 runCatching { VyroxTelemetry.track(context, "heartbeat") }
+                accessBlocked = VyroxTelemetry.isBlocked(context)
             }
         }
         var serverOff by remember { mutableStateOf(false) }
