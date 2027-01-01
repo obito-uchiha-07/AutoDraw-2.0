@@ -56,24 +56,15 @@ fun VyroxLiveCenter(
             Text(status, color = statusColor, fontSize = VyroxDesign.TYPE_BODY.sp, fontWeight = FontWeight.ExtraBold)
         }
         Text("$currentMode  ·  $currentSubMode", color = LiveMuted, fontSize = VyroxDesign.TYPE_BODY.sp)
-        Box(Modifier.fillMaxWidth().height(184.dp).background(Color(0xFF090C10), RoundedCornerShape(7.dp))
-            .border(1.dp, LiveNeon.copy(alpha = .5f), RoundedCornerShape(7.dp)), contentAlignment = Alignment.Center) {
-            if (plan != null) VyroxStrokeCanvas(plan, completed, Modifier.fillMaxSize().padding(5.dp))
-            else Text(if (processing) "Preparing stroke path…" else "Select an image on Home", color = LiveMuted, fontSize = VyroxDesign.TYPE_CONTROL.sp)
-            Canvas(Modifier.fillMaxSize().padding(7.dp)) {
-                val guide = LiveNeon.copy(alpha = .16f)
-                val arm = size.minDimension * .07f
-                val stroke = androidx.compose.ui.graphics.drawscope.Stroke(width = 1.5.dp.toPx())
-                listOf(0f to 0f, size.width to 0f, 0f to size.height, size.width to size.height).forEach { (x, y) ->
-                    val sx = if (x == 0f) 1f else -1f
-                    val sy = if (y == 0f) 1f else -1f
-                    drawLine(guide, androidx.compose.ui.geometry.Offset(x, y + sy * arm), androidx.compose.ui.geometry.Offset(x, y), strokeWidth = stroke.width)
-                    drawLine(guide, androidx.compose.ui.geometry.Offset(x + sx * arm, y), androidx.compose.ui.geometry.Offset(x, y), strokeWidth = stroke.width)
-                }
-                drawLine(guide.copy(alpha = .07f), androidx.compose.ui.geometry.Offset(size.width / 2f, 0f), androidx.compose.ui.geometry.Offset(size.width / 2f, size.height), 1.dp.toPx())
-                drawLine(guide.copy(alpha = .07f), androidx.compose.ui.geometry.Offset(0f, size.height / 2f), androidx.compose.ui.geometry.Offset(size.width, size.height / 2f), 1.dp.toPx())
-            }
-            if (processing) LinearProgressIndicator(Modifier.align(Alignment.BottomCenter).fillMaxWidth(), color = LiveNeon)
+        Row(
+            Modifier.fillMaxWidth().background(Color(0xFF11161C), RoundedCornerShape(7.dp))
+                .border(1.dp, LiveNeon.copy(alpha = .28f), RoundedCornerShape(7.dp))
+                .padding(horizontal = 10.dp, vertical = 8.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.SpaceBetween
+        ) {
+            Text("DRAWING EXECUTION", color = LiveMuted, fontSize = 9.sp, fontWeight = FontWeight.Bold)
+            Text(status, color = statusColor, fontSize = 10.sp, fontWeight = FontWeight.ExtraBold)
         }
         if (total > 0) {
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
