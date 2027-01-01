@@ -82,7 +82,7 @@ private val ShellText: Color @Composable get() = MaterialTheme.colorScheme.onSur
 
 private enum class VyroxPage(val label: String, val icon: String) {
     HOME("Home", "⌂"), SMART_FRAME("Smart Drawing Frame", "▣"), DRAWING_VIEW("Drawing View", "◉"), SETTINGS("Settings", "⚙"),
-    HELP("Help & Support", "?"), PERMISSIONS("Permissions", "⚙"),
+    HELP("Help & Support", "?"),
     DRAWING("Drawing", "✎"), TOOLS("Image Tools", "◈"), QUEUE("Image Queue", "▤")
 }
 @Composable
@@ -93,7 +93,7 @@ private fun shellAccent(page: VyroxPage): Color = MaterialTheme.colorScheme.prim
 fun VyroxAppShell() {
     val context = LocalContext.current
     val uiPrefs = remember(context) { context.getSharedPreferences("vyrox_ui_settings", android.content.Context.MODE_PRIVATE) }
-    var theme by remember(uiPrefs) { mutableStateOf(uiPrefs.getString("theme", "Dark") ?: "Dark") }
+    var theme by remember { mutableStateOf("Dark") }
     SideEffect {
         (context as? android.app.Activity)?.window?.let { window ->
             if (uiPrefs.getBoolean("keep_screen_on", false)) {
@@ -103,11 +103,8 @@ fun VyroxAppShell() {
             }
         }
     }
-    val darkTheme = when (theme) {
-        "Light" -> false
-        "System" -> androidx.compose.foundation.isSystemInDarkTheme()
-        else -> true
-    }
+    // Fixed monochrome black-and-grey interface.
+    val darkTheme = true
     val scheme = if (darkTheme) darkColorScheme(
         primary = Color(0xFFBFC7D0), secondary = Color(0xFF858F9A),
         background = Color(0xFF090C10), surface = Color(0xFF171C22), surfaceVariant = Color(0xFF222932), outlineVariant = Color(0xFF626D78),
@@ -220,6 +217,9 @@ private fun VyroxAppShellContent(theme: String, onThemeChange: (String) -> Unit)
     val drawer = rememberDrawerState(DrawerValue.Closed)
     val scope = rememberCoroutineScope()
     val setupPrefs = remember(context) { context.getSharedPreferences("vyrox_permission_setup", android.content.Context.MODE_PRIVATE) }
+    var firstRunSetupComplete by remember(setupPrefs) {
+        mutableStateOf(setupPrefs.getBoolean("first_run_complete", false))
+    }
     var restrictionsConfirmed by remember(setupPrefs) { mutableStateOf(setupPrefs.getBoolean("restricted_settings_confirmed", false)) }
     var restrictionsVisible by remember(setupPrefs) { mutableStateOf(setupPrefs.getBoolean("accessibility_settings_opened", false)) }
     var overlayGranted by remember { mutableStateOf(Build.VERSION.SDK_INT < 23 || Settings.canDrawOverlays(context)) }
@@ -245,6 +245,10 @@ private fun VyroxAppShellContent(theme: String, onThemeChange: (String) -> Unit)
         backgroundUnrestricted = Build.VERSION.SDK_INT < Build.VERSION_CODES.M ||
             (context.getSystemService(android.content.Context.POWER_SERVICE) as android.os.PowerManager)
                 .isIgnoringBatteryOptimizations(context.packageName)
+        if (!firstRunSetupComplete && accessibilityGranted && overlayGranted) {
+            setupPrefs.edit().putBoolean("first_run_complete", true).apply()
+            firstRunSetupComplete = true
+        }
     }
     val hostLifecycle = (context as? androidx.activity.ComponentActivity)?.lifecycle
     LaunchedEffect(Unit) { refreshSetupPermissions() }
@@ -263,12 +267,12 @@ private fun VyroxAppShellContent(theme: String, onThemeChange: (String) -> Unit)
     // header and Floating ON/OFF control are identical on first launch and later launches.
     ModalNavigationDrawer(
         drawerState = drawer,
-        gesturesEnabled = false,
-        modifier = Modifier.pointerInput(drawer) {
+        gesturesEnabled = firstRunSetupComplete,
+        modifier = Modifier.pointerInput(drawer, firstRunSetupComplete) {
             var edgeDrag = false
             var dragged = 0f
             detectHorizontalDragGestures(
-                onDragStart = { start -> edgeDrag = start.x <= 28.dp.toPx(); dragged = 0f },
+                onDragStart = { start -> edgeDrag = firstRunSetupComplete && start.x <= 28.dp.toPx(); dragged = 0f },
                 onHorizontalDrag = { _, amount ->
                     if (edgeDrag) {
                         dragged += amount
@@ -292,7 +296,7 @@ private fun VyroxAppShellContent(theme: String, onThemeChange: (String) -> Unit)
                     Text("DRAWING WORKSPACE", color = ShellBlue, fontSize = 10.sp)
                 }
                 HorizontalDivider(color = ShellViolet.copy(alpha = .48f))
-                listOf(VyroxPage.HOME, VyroxPage.SMART_FRAME, VyroxPage.DRAWING_VIEW, VyroxPage.SETTINGS, VyroxPage.PERMISSIONS, VyroxPage.HELP).forEachIndexed { index, item ->
+                listOf(VyroxPage.HOME, VyroxPage.SMART_FRAME, VyroxPage.DRAWING_VIEW, VyroxPage.SETTINGS, VyroxPage.HELP).forEachIndexed { index, item ->
                     var rowVisible by remember(item) { mutableStateOf(false) }
                     LaunchedEffect(drawer.isOpen, item) {
                         if (drawer.isOpen) { kotlinx.coroutines.delay(index * 32L); rowVisible = true }
@@ -414,7 +418,7 @@ private fun VyroxAppShellContent(theme: String, onThemeChange: (String) -> Unit)
                 },
             containerColor = Color.Transparent,
             topBar = {
-                Row(
+                if (firstRunSetupComplete) Row(
                     Modifier.fillMaxWidth().statusBarsPadding().background(ShellBg).padding(horizontal = 12.dp, vertical = 5.dp),
                     verticalAlignment = Alignment.CenterVertically,
                     horizontalArrangement = Arrangement.spacedBy(7.dp)
@@ -428,7 +432,12 @@ private fun VyroxAppShellContent(theme: String, onThemeChange: (String) -> Unit)
                         Box(Modifier.width(19.dp).height(2.dp).background(ShellBlue, RoundedCornerShape(2.dp)))
                         Box(Modifier.width(19.dp).height(2.dp).background(ShellBlue, RoundedCornerShape(2.dp)))
                     }
-                    Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(1.dp)) {
+                    Column(
+                        Modifier.weight(1f).clickable(enabled = drawer.isOpen) {
+                            scope.launch { drawer.close() }
+                        },
+                        verticalArrangement = Arrangement.spacedBy(1.dp)
+                    ) {
                         Text(
                             if (page == VyroxPage.HOME) "VYROX" else page.label.uppercase(),
                             color = ShellText, fontSize = VyroxDesign.TYPE_SECTION.sp, fontWeight = FontWeight.ExtraBold,
@@ -446,7 +455,34 @@ private fun VyroxAppShellContent(theme: String, onThemeChange: (String) -> Unit)
             },
             bottomBar = {},
         ) { padding ->
-            Box(Modifier.fillMaxSize().padding(padding)) {
+            if (!firstRunSetupComplete) {
+                VyroxPermissionsPage(
+                    restrictionsConfirmed, restrictionsVisible, accessibilityGranted,
+                    notificationGranted, overlayGranted, backgroundUnrestricted,
+                    onOpenBackgroundSettings = {
+                        context.startActivity(Intent(Settings.ACTION_IGNORE_BATTERY_OPTIMIZATION_SETTINGS))
+                    },
+                    onOpenRestrictedSettings = {
+                        context.startActivity(Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.parse("package:${context.packageName}")))
+                    },
+                    onConfirmRestrictions = {
+                        setupPrefs.edit().putBoolean("restricted_settings_confirmed", true).apply()
+                        restrictionsConfirmed = true
+                    },
+                    onOpenAccessibility = {
+                        setupPrefs.edit().putBoolean("accessibility_settings_opened", true).apply()
+                        restrictionsVisible = true
+                        context.startActivity(Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS))
+                    },
+                    onRequestNotification = {
+                        if (Build.VERSION.SDK_INT >= 33) notificationPermissionLauncher.launch(android.Manifest.permission.POST_NOTIFICATIONS)
+                        else context.startActivity(Intent(Settings.ACTION_APP_NOTIFICATION_SETTINGS).putExtra(Settings.EXTRA_APP_PACKAGE, context.packageName))
+                    },
+                    onOpenOverlay = {
+                        context.startActivity(Intent(Settings.ACTION_MANAGE_OVERLAY_PERMISSION, Uri.parse("package:${context.packageName}")))
+                    }
+                )
+            } else Box(Modifier.fillMaxSize().padding(padding)) {
                     val dashboardPage = page in setOf(VyroxPage.HOME, VyroxPage.DRAWING_VIEW, VyroxPage.QUEUE)
                     VyroxDashboard(
                         page = when (page) {
@@ -473,32 +509,6 @@ private fun VyroxAppShellContent(theme: String, onThemeChange: (String) -> Unit)
                             VyroxPage.SMART_FRAME -> SmartDrawingFramePage(onSaveAndExit = { page = VyroxPage.HOME })
                             VyroxPage.DRAWING, VyroxPage.TOOLS, VyroxPage.QUEUE -> Unit
                             VyroxPage.SETTINGS -> VyroxSettingsPage(theme, onThemeChange)
-                            VyroxPage.PERMISSIONS -> VyroxPermissionsPage(
-                                restrictionsConfirmed, restrictionsVisible, accessibilityGranted,
-                                notificationGranted, overlayGranted, backgroundUnrestricted,
-                                onOpenBackgroundSettings = {
-                                    context.startActivity(Intent(Settings.ACTION_IGNORE_BATTERY_OPTIMIZATION_SETTINGS))
-                                },
-                                onOpenRestrictedSettings = {
-                                    context.startActivity(Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.parse("package:${context.packageName}")))
-                                },
-                                onConfirmRestrictions = {
-                                    setupPrefs.edit().putBoolean("restricted_settings_confirmed", true).apply()
-                                    restrictionsConfirmed = true
-                                },
-                                onOpenAccessibility = {
-                                    setupPrefs.edit().putBoolean("accessibility_settings_opened", true).apply()
-                                    restrictionsVisible = true
-                                    context.startActivity(Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS))
-                                },
-                                onRequestNotification = {
-                                    if (Build.VERSION.SDK_INT >= 33) notificationPermissionLauncher.launch(android.Manifest.permission.POST_NOTIFICATIONS)
-                                    else context.startActivity(Intent(Settings.ACTION_APP_NOTIFICATION_SETTINGS).putExtra(Settings.EXTRA_APP_PACKAGE, context.packageName))
-                                },
-                                onOpenOverlay = {
-                                    context.startActivity(Intent(Settings.ACTION_MANAGE_OVERLAY_PERMISSION, Uri.parse("package:${context.packageName}")))
-                                }
-                            )
                             VyroxPage.HELP -> Unit
                         }
                     }
@@ -582,12 +592,9 @@ private fun VyroxSettingsPage(theme: String, onThemeChange: (String) -> Unit) {
     }
     Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(16.dp),
         verticalArrangement = Arrangement.spacedBy(12.dp)) {
-        ShellCard("Appearance", "Interface appearance", "◐") {
-            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                listOf("Dark", "Light", "System").forEach { option ->
-                    FilterChip(selected = theme == option, onClick = { onThemeChange(option) }, label = { Text(option) })
-                }
-            }
+        ShellCard("Appearance", "Fixed monochrome interface", "◐") {
+            Text("BLACK & GREY  ·  DARK MODE", color = ShellText, fontSize = 12.sp, fontWeight = FontWeight.Bold)
+            Text("VYROX uses a consistent black, charcoal and silver palette across every screen.", color = ShellMuted, fontSize = 10.sp)
         }
         ShellCard("Drawing Speed", "Default pace used for new drawing sessions", "↗") {
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween,
