@@ -123,25 +123,14 @@ fun VyroxAppShell() {
                 android.view.View.SYSTEM_UI_FLAG_LIGHT_STATUS_BAR or android.view.View.SYSTEM_UI_FLAG_LIGHT_NAVIGATION_BAR
         }
     }
-    var introVisible by remember { mutableStateOf(true) }
-    LaunchedEffect(Unit) {
-        kotlinx.coroutines.delay(1150L)
-        introVisible = false
-    }
-    MaterialTheme(colorScheme = scheme) {
+     MaterialTheme(colorScheme = scheme) {
         Box(Modifier.fillMaxSize()) {
             VyroxAppShellContent(theme, onThemeChange = { selected ->
                 theme = selected
                 uiPrefs.edit().putString("theme", selected).apply()
             })
             VyroxAnimatedNoticeHost()
-            AnimatedVisibility(
-                visible = introVisible,
-                exit = fadeOut(tween(vyroxMotionDuration(context, 380))) + scaleOut(targetScale = 1.025f, animationSpec = tween(vyroxMotionDuration(context, 380)))
-            ) {
-                VyroxCinematicIntro()
-            }
-        }
+         }
     }
 }
 
@@ -312,8 +301,8 @@ private fun VyroxAppShellContent(theme: String, onThemeChange: (String) -> Unit)
                     verticalAlignment = Alignment.CenterVertically,
                     horizontalArrangement = Arrangement.spacedBy(14.dp)
                 ) {
-                    Text("⏻", color = Color(0xFFB56A73), fontSize = 20.sp, fontWeight = FontWeight.Bold)
-                    Text("EXIT APP", color = Color(0xFFD08A92), fontSize = 14.sp, fontWeight = FontWeight.Bold)
+                    Text("⏻", color = Color(0xFF858F9A), fontSize = 20.sp, fontWeight = FontWeight.Bold)
+                    Text("EXIT APP", color = Color(0xFFBFC7D0), fontSize = 14.sp, fontWeight = FontWeight.Bold)
                 }
             }
         }
@@ -627,10 +616,14 @@ private fun VyroxFirstLaunchPermissionSetup(
         verticalArrangement = Arrangement.spacedBy(12.dp),
         horizontalAlignment = Alignment.CenterHorizontally
     ) {
-        Text("◉", color = Color(0xFFFF1744), fontSize = 52.sp, fontWeight = FontWeight.Black)
-        Text("VYROX-DRAW", color = Color.White, fontSize = 31.sp, fontWeight = FontWeight.Black, letterSpacing = 1.2.sp)
-        Text("OBITO UCHIHA", color = Color.White, fontSize = 11.sp, fontWeight = FontWeight.Bold, letterSpacing = 4.sp)
-        Spacer(Modifier.height(12.dp))
+        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+            Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                Text("VYROX-DRAW", color = Color(0xFFE0E5EA), fontSize = 21.sp, fontWeight = FontWeight.Black, letterSpacing = .8.sp)
+                Text("PERMISSION SETUP", color = Color(0xFF929DA8), fontSize = 9.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.5.sp)
+            }
+            Text("◈", color = Color(0xFF929DA8), fontSize = 25.sp, fontWeight = FontWeight.Bold)
+        }
+        Spacer(Modifier.height(8.dp))
         Text("INITIAL PERMISSION SETUP", color = Color(0xFFBFC2C8), fontSize = 14.sp, fontWeight = FontWeight.ExtraBold, letterSpacing = 1.4.sp)
         Text("Enable the required access once. VYROX will remember the app and verify permissions automatically.", color = Color(0xFFB8B8BE), fontSize = 12.sp)
         PermissionSetupCard(
@@ -679,7 +672,7 @@ private fun VyroxFirstLaunchPermissionSetup(
             if (backgroundUnrestricted) ({}) else onOpenBackgroundSettings
         )
         if (accessibilityGranted && overlayGranted) {
-            Text("Required permissions are ready. Opening VYROX…", color = Color(0xFF35E58B), fontSize = 12.sp, fontWeight = FontWeight.Bold)
+            Text("Required permissions are ready. Opening VYROX…", color = Color(0xFFBFC7D0), fontSize = 12.sp, fontWeight = FontWeight.Bold)
         }
     }
 }
@@ -706,7 +699,7 @@ private fun PermissionSetupCard(
     Column(
         Modifier.fillMaxWidth().animateContentSize()
             .background(Brush.linearGradient(listOf(Color(0xFF211217), Color(0xFF111014), Color(0xFF1B1116))), RoundedCornerShape(12.dp))
-            .border(1.4.dp, Color(0xFFFF1744).copy(alpha = .88f), RoundedCornerShape(12.dp))
+            .border(1.4.dp, Color(0xFF929DA8).copy(alpha = .88f), RoundedCornerShape(12.dp))
             .padding(14.dp),
         verticalArrangement = Arrangement.spacedBy(8.dp)
     ) {
