@@ -4,6 +4,8 @@ import android.content.Context
 import android.provider.Settings
 import kotlin.math.roundToInt
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.draw.shadow
+import androidx.compose.foundation.border
 import androidx.compose.ui.unit.sp
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -73,7 +75,12 @@ internal fun VyroxAnimatedNoticeHost() {
             androidx.compose.material3.Surface(
                 modifier = androidx.compose.ui.Modifier
                     .fillMaxWidth(.90f)
-                    .padding(bottom = 24.dp),
+                    .padding(bottom = 24.dp)
+                    .shadow(12.dp, androidx.compose.foundation.shape.RoundedCornerShape(9.dp),
+                        ambientColor = androidx.compose.material3.MaterialTheme.colorScheme.primary.copy(alpha = .22f),
+                        spotColor = androidx.compose.material3.MaterialTheme.colorScheme.secondary.copy(alpha = .18f))
+                    .border(1.dp, androidx.compose.material3.MaterialTheme.colorScheme.primary.copy(alpha = .38f),
+                        androidx.compose.foundation.shape.RoundedCornerShape(9.dp)),
                 shape = androidx.compose.foundation.shape.RoundedCornerShape(9.dp),
                 color = androidx.compose.material3.MaterialTheme.colorScheme.inverseSurface,
                 shadowElevation = 8.dp
