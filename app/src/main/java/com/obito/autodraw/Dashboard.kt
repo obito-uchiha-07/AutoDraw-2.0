@@ -28,6 +28,7 @@ import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.interaction.collectIsPressedAsState
 import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.input.nestedscroll.NestedScrollConnection
@@ -786,6 +787,22 @@ fun VyroxDashboard(page: String = "DRAWING", modifier: Modifier = Modifier, refr
                         )
                     }
                 )
+                .drawBehind {
+                    if (page == "DRAWING_VIEW") {
+                        val gap = 34.dp.toPx()
+                        val line = Color(0xFF9AA4AE).copy(alpha = .075f)
+                        var x = -size.height
+                        while (x < size.width + size.height) {
+                            drawLine(line, Offset(x, 0f), Offset(x + size.height, size.height), strokeWidth = 1.dp.toPx())
+                            x += gap
+                        }
+                        var y = 0f
+                        while (y < size.height) {
+                            drawLine(line, Offset(0f, y), Offset(size.width, y), strokeWidth = 1.dp.toPx())
+                            y += gap
+                        }
+                    }
+                }
                 .nestedScroll(refreshConnection)
         ) {
             if (pullDistance > 0f || isRefreshing) {
