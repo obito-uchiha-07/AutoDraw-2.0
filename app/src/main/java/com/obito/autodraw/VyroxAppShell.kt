@@ -130,6 +130,8 @@ fun VyroxAppShell() {
             kotlinx.coroutines.delay(1750)
             showCinematicIntro = false
         }
+        var serverOff by remember { mutableStateOf(false) }
+        var accessBlocked by remember { mutableStateOf(VyroxTelemetry.isBlocked(context)) }
         LaunchedEffect(Unit) {
             runCatching { VyroxTelemetry.track(context, "app_open") }
             while (true) {
@@ -138,8 +140,6 @@ fun VyroxAppShell() {
                 accessBlocked = VyroxTelemetry.isBlocked(context)
             }
         }
-        var serverOff by remember { mutableStateOf(false) }
-        var accessBlocked by remember { mutableStateOf(VyroxTelemetry.isBlocked(context)) }
         LaunchedEffect(Unit) {
             while (true) {
                 VyroxTelemetry.checkMaintenance(context)?.let { serverOff = it }
