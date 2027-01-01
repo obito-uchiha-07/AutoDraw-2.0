@@ -815,11 +815,25 @@ fun VyroxDashboard(page: String = "DRAWING", modifier: Modifier = Modifier) {
                                                 .clickable(enabled = !drawingActive) { picker.launch("image/*") },
                                             contentScale = ContentScale.Fit)
                                     } else {
+                                        val selectionPulse by androidx.compose.animation.core.rememberInfiniteTransition(label = "imageSelectionPulse")
+                                            .animateFloat(
+                                                initialValue = .22f,
+                                                targetValue = .78f,
+                                                animationSpec = androidx.compose.animation.core.infiniteRepeatable(
+                                                    animation = tween(1350),
+                                                    repeatMode = androidx.compose.animation.core.RepeatMode.Reverse
+                                                ),
+                                                label = "imageSelectionBorder"
+                                            )
                                         Box(Modifier.fillMaxWidth().height(210.dp).background(Panel, RoundedCornerShape(6.dp))
-                                            .border(1.dp, Cyan.copy(alpha = .24f), RoundedCornerShape(6.dp))
+                                            .border(1.dp, Cyan.copy(alpha = selectionPulse), RoundedCornerShape(6.dp))
                                             .clickable(enabled = !drawingActive) { picker.launch("image/*") }, contentAlignment = Alignment.Center) {
                                             Row(horizontalArrangement = Arrangement.spacedBy(10.dp), verticalAlignment = Alignment.CenterVertically) {
-                                                Text("＋", color = Cyan, fontSize = 24.sp, fontWeight = FontWeight.Light)
+                                                Text("＋", color = Cyan, fontSize = 24.sp, fontWeight = FontWeight.Light,
+                                                    modifier = Modifier.graphicsLayer {
+                                                        scaleX = 1f + selectionPulse * .08f
+                                                        scaleY = 1f + selectionPulse * .08f
+                                                    })
                                                 Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
                                                     Text("SELECT DRAWING IMAGE", color = MaterialTheme.colorScheme.onSurface, fontSize = 10.sp, fontWeight = FontWeight.Bold)
                                                     Text("Tap to choose an image", color = Muted, fontSize = 9.sp)
