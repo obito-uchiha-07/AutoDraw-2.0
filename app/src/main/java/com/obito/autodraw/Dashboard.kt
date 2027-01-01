@@ -819,29 +819,70 @@ fun VyroxDashboard(page: String = "DRAWING", modifier: Modifier = Modifier) {
                                                 .clickable(enabled = !drawingActive) { picker.launch("image/*") },
                                             contentScale = ContentScale.Fit)
                                     } else {
-                                        val selectionPulse by androidx.compose.animation.core.rememberInfiniteTransition(label = "imageSelectionPulse")
-                                            .animateFloat(
-                                                initialValue = .22f,
-                                                targetValue = .78f,
-                                                animationSpec = androidx.compose.animation.core.infiniteRepeatable(
-                                                    animation = tween(1350),
-                                                    repeatMode = androidx.compose.animation.core.RepeatMode.Reverse
-                                                ),
-                                                label = "imageSelectionBorder"
-                                            )
-                                        Box(Modifier.fillMaxWidth().height(210.dp).background(Panel, RoundedCornerShape(6.dp))
-                                            .border(1.dp, Cyan.copy(alpha = selectionPulse), RoundedCornerShape(6.dp))
-                                            .clickable(enabled = !drawingActive) { picker.launch("image/*") }, contentAlignment = Alignment.Center) {
-                                            Row(horizontalArrangement = Arrangement.spacedBy(10.dp), verticalAlignment = Alignment.CenterVertically) {
-                                                Text("＋", color = Cyan, fontSize = 24.sp, fontWeight = FontWeight.Light,
-                                                    modifier = Modifier.graphicsLayer {
-                                                        scaleX = 1f + selectionPulse * .08f
-                                                        scaleY = 1f + selectionPulse * .08f
-                                                    })
-                                                Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                                                    Text("SELECT DRAWING IMAGE", color = MaterialTheme.colorScheme.onSurface, fontSize = 10.sp, fontWeight = FontWeight.Bold)
-                                                    Text("Tap to choose an image", color = Muted, fontSize = 9.sp)
+                                        val emptyMotion = androidx.compose.animation.core.rememberInfiniteTransition(label = "drawingEmptyMotion")
+                                        val selectionPulse by emptyMotion.animateFloat(
+                                            initialValue = .18f, targetValue = .72f,
+                                            animationSpec = androidx.compose.animation.core.infiniteRepeatable(
+                                                animation = tween(1500),
+                                                repeatMode = androidx.compose.animation.core.RepeatMode.Reverse
+                                            ), label = "drawingEmptyPulse"
+                                        )
+                                        val orbitRotation by emptyMotion.animateFloat(
+                                            initialValue = 0f, targetValue = 360f,
+                                            animationSpec = androidx.compose.animation.core.infiniteRepeatable(
+                                                animation = tween(9000, easing = androidx.compose.animation.core.LinearEasing)
+                                            ), label = "drawingEmptyOrbit"
+                                        )
+                                        val scanPosition by emptyMotion.animateFloat(
+                                            initialValue = -1f, targetValue = 1f,
+                                            animationSpec = androidx.compose.animation.core.infiniteRepeatable(
+                                                animation = tween(2200, easing = androidx.compose.animation.core.LinearEasing)
+                                            ), label = "drawingEmptyScan"
+                                        )
+                                        Box(
+                                            Modifier.fillMaxWidth().height(230.dp)
+                                                .background(
+                                                    Brush.radialGradient(
+                                                        listOf(Color(0xFF303943).copy(alpha = .52f), Panel, Background),
+                                                        radius = 430f
+                                                    ), RoundedCornerShape(8.dp)
+                                                )
+                                                .border(1.dp, Color(0xFF8793A0).copy(alpha = selectionPulse), RoundedCornerShape(8.dp))
+                                                .clip(RoundedCornerShape(8.dp))
+                                                .clickable(enabled = !drawingActive) { picker.launch("image/*") },
+                                            contentAlignment = Alignment.Center
+                                        ) {
+                                            Box(Modifier.fillMaxWidth().height(1.dp)
+                                                .offset(y = (scanPosition * 104f).dp)
+                                                .background(Color(0xFFBFC7D0).copy(alpha = .16f)))
+                                            Column(horizontalAlignment = Alignment.CenterHorizontally,
+                                                verticalArrangement = Arrangement.spacedBy(9.dp)) {
+                                                Box(Modifier.size(112.dp), contentAlignment = Alignment.Center) {
+                                                    Box(Modifier.size(108.dp)
+                                                        .graphicsLayer { rotationZ = orbitRotation }
+                                                        .border(1.dp, Color(0xFF929DA8).copy(alpha = .28f), RoundedCornerShape(28.dp)))
+                                                    Box(Modifier.size(88.dp)
+                                                        .graphicsLayer {
+                                                            scaleX = .96f + selectionPulse * .08f
+                                                            scaleY = .96f + selectionPulse * .08f
+                                                        }
+                                                        .background(Color(0xFF20262D), RoundedCornerShape(23.dp))
+                                                        .border(1.dp, Color(0xFFBFC7D0).copy(alpha = .48f), RoundedCornerShape(23.dp)),
+                                                        contentAlignment = Alignment.Center) {
+                                                        Text("▧", color = Color(0xFFD5DAE0), fontSize = 43.sp, fontWeight = FontWeight.Light)
+                                                    }
+                                                    Box(Modifier.align(Alignment.BottomEnd).size(30.dp)
+                                                        .background(Color(0xFFBFC7D0), RoundedCornerShape(15.dp))
+                                                        .border(2.dp, Panel, RoundedCornerShape(15.dp)),
+                                                        contentAlignment = Alignment.Center) {
+                                                        Text("+", color = Color(0xFF101419), fontSize = 22.sp, fontWeight = FontWeight.Medium)
+                                                    }
                                                 }
+                                                Text("SELECT DRAWING IMAGE", color = MaterialTheme.colorScheme.onSurface,
+                                                    fontSize = 11.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.1.sp)
+                                                Text("Choose an image to begin your creation", color = Muted, fontSize = 9.sp)
+                                                Text("TAP ANYWHERE TO BROWSE", color = Color(0xFFBFC7D0).copy(alpha = .82f),
+                                                    fontSize = 8.sp, fontWeight = FontWeight.SemiBold, letterSpacing = 1.3.sp)
                                             }
                                         }
                                     }
