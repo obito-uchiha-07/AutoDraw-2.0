@@ -32,8 +32,9 @@ class VyroxFloatingService : Service() {
     private var root: View? = null
     private var expanded = false
     private var params: WindowManager.LayoutParams? = null
-    private val neon: Int get() = Color.rgb(184, 194, 204)
-    private val cyan = Color.rgb(126, 140, 154)
+    private val neon: Int get() = Color.rgb(0, 207, 255)
+    private val cyan = Color.rgb(0, 207, 255)
+    private val accentBlue = Color.rgb(40, 123, 255)
     private val controllerOpacity: Float
         get() = prefs.getFloat("controller_opacity", 0.94f).coerceIn(0.70f, 1f)
     private var pauseButton: TextView? = null
@@ -97,15 +98,15 @@ class VyroxFloatingService : Service() {
     }
 
     private fun panelBackground() = GradientDrawable().apply {
-        colors = intArrayOf(Color.rgb(25, 29, 35), Color.rgb(9, 12, 16))
+        colors = intArrayOf(Color.rgb(16, 26, 43), Color.rgb(7, 11, 20))
         cornerRadius = dp(5).toFloat()
-        setStroke(dp(1), Color.rgb(104, 116, 128))
+        setStroke(dp(1), cyan)
     }
 
     private fun buttonBackground(pressed: Boolean = false) = GradientDrawable().apply {
-        colors = if (pressed) intArrayOf(Color.rgb(62, 70, 79), Color.rgb(34, 40, 47)) else intArrayOf(Color.rgb(37, 43, 50), Color.rgb(19, 24, 30))
+        colors = if (pressed) intArrayOf(Color.rgb(25, 83, 112), Color.rgb(13, 39, 61)) else intArrayOf(Color.rgb(20, 38, 59), Color.rgb(10, 20, 34))
         cornerRadius = dp(6).toFloat()
-        setStroke(dp(if (pressed) 2 else 1), if (pressed) Color.rgb(210, 218, 226) else Color.rgb(105, 117, 129))
+        setStroke(dp(if (pressed) 2 else 1), if (pressed) Color.WHITE else accentBlue)
     }
 
     private fun label(text: String, size: Float = 12f): TextView = TextView(this).apply {
@@ -296,7 +297,7 @@ class VyroxFloatingService : Service() {
         }
         header.addView(title, LinearLayout.LayoutParams(0, dp(22), 1f))
         val collapse = label("—", 16f)
-        collapse.setOnClickListener { showBubble() }
+        collapse.setOnClickListener { animateCollapseToBubble(panel) }
         header.addView(collapse, LinearLayout.LayoutParams(dp(26), dp(23)))
         panel.addView(header)
 
@@ -586,11 +587,33 @@ class VyroxFloatingService : Service() {
                 }
                 MotionEvent.ACTION_UP, MotionEvent.ACTION_CANCEL -> {
                     prefs.edit().putInt("x", lp.x).putInt("y", lp.y).apply()
+                    springRelease(header)
                     true
                 }
                 else -> true
             }
         }
+    }
+
+    private fun animateCollapseToBubble(panel: View) {
+        if (root !== panel) return
+        panel.isEnabled = false
+        val duration = motionDuration(165L)
+        if (duration == 0L) {
+            showBubble()
+            return
+        }
+        panel.animate().cancel()
+        panel.animate()
+            .alpha(0f)
+            .scaleX(.88f)
+            .scaleY(.88f)
+            .setDuration(duration)
+            .setInterpolator(android.view.animation.AccelerateInterpolator(1.4f))
+            .withEndAction {
+                if (root === panel) showBubble()
+            }
+            .start()
     }
 
     private fun motionDuration(baseMillis: Long): Long {
