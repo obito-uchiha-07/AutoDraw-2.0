@@ -11,10 +11,6 @@ on:
           - debug
           - release
         default: release
-  push:
-    branches:
-      - vyrox-practical-features
-      - vyrox-full-ui-redesign
 
 # Keep a requested verification run alive. New commits are batched before
 # the final workflow trigger so intermediate builds are not started/cancelled.
