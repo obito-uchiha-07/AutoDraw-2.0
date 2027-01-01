@@ -54,7 +54,6 @@ import androidx.compose.ui.unit.sp
 import com.obito.autodraw.overlay.SmartDrawingFrameService
 import com.obito.autodraw.overlay.VyroxFloatingService
 import kotlinx.coroutines.launch
-import coil.compose.AsyncImage
 
 object VyroxDesign {
     const val SPACE_1 = 8
@@ -524,11 +523,9 @@ private fun VyroxAppShellContent(theme: String, onThemeChange: (String) -> Unit)
             if (!weplayRegistrationComplete) {
                 VyroxWePlayRegistrationPage(
                     initialUserId = savedWeplayId,
-                    onConfirmed = { enteredId, nickname, charm ->
+                    onConfirmed = { enteredId ->
                         weplayPrefs.edit()
                             .putString("weplay_user_id", enteredId)
-                            .putString("weplay_nickname", nickname)
-                            .putString("weplay_charm", charm)
                             .putBoolean("registration_complete", true)
                             .apply()
                         savedWeplayId = enteredId
@@ -1024,19 +1021,12 @@ private fun HelpSupportPage() {
 @Composable
 private fun VyroxWePlayRegistrationPage(
     initialUserId: String,
-    onConfirmed: (String, String, String) -> Unit
+    onConfirmed: (String) -> Unit
 ) {
-    val context = LocalContext.current
     var userId by rememberSaveable { mutableStateOf(initialUserId) }
-    var nickname by rememberSaveable { mutableStateOf("") }
-    var charm by rememberSaveable { mutableStateOf("") }
-    var profileScreenshot by remember { mutableStateOf<Uri?>(null) }
     var confirmationVisible by rememberSaveable { mutableStateOf(false) }
     var userAgreed by rememberSaveable { mutableStateOf(false) }
-    val validId = userId.length in 6..15 && userId.all { it.isDigit() }
-    val screenshotPicker = androidx.activity.compose.rememberLauncherForActivityResult(
-        androidx.activity.result.contract.ActivityResultContracts.GetContent()
-    ) { uri -> profileScreenshot = uri; userAgreed = false }
+    val validId = userId.length in 5..15 && userId.all { it.isDigit() }
 
     Column(
         Modifier.fillMaxSize().background(Color(0xFF090C10)).statusBarsPadding()
@@ -1069,7 +1059,7 @@ private fun VyroxWePlayRegistrationPage(
                 fontWeight = FontWeight.Bold, letterSpacing = 1.7.sp)
             Text("Connect WePlay", color = Color(0xFFF0F2F4), fontSize = 27.sp,
                 fontWeight = FontWeight.ExtraBold)
-            Text("Enter your own WePlay ID and add the profile details shown in your WePlay app.",
+            Text("Enter your WePlay ID, then confirm that the ID belongs to you.",
                 color = Color(0xFFA5AFB9), fontSize = 12.sp)
         }
         Surface(
@@ -1079,8 +1069,12 @@ private fun VyroxWePlayRegistrationPage(
             border = androidx.compose.foundation.BorderStroke(1.dp, Color(0xFF626D78).copy(alpha = .7f))
         ) {
             Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                Text("WEPLAY ACCOUNT", color = Color(0xFFF0F2F4), fontSize = 12.sp,
-                    fontWeight = FontWeight.Bold, letterSpacing = .8.sp)
+                Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                    Text("WEPLAY ACCOUNT", color = Color(0xFFF0F2F4), fontSize = 12.sp,
+                        fontWeight = FontWeight.Bold, letterSpacing = .8.sp)
+                    Spacer(Modifier.weight(1f))
+                    Text("ID REQUIRED", color = Color(0xFFBFC7D0), fontSize = 9.sp, fontWeight = FontWeight.Bold)
+                }
                 Text("WEPLAY USER ID", color = Color(0xFFA5AFB9), fontSize = 10.sp,
                     fontWeight = FontWeight.Bold, letterSpacing = .7.sp)
                 OutlinedTextField(
@@ -1093,9 +1087,6 @@ private fun VyroxWePlayRegistrationPage(
                     modifier = Modifier.fillMaxWidth(),
                     singleLine = true,
                     placeholder = { Text("Enter numeric WePlay ID", color = Color(0xFF858F9A)) },
-                    keyboardOptions = androidx.compose.foundation.text.KeyboardOptions(
-                        keyboardType = androidx.compose.ui.text.input.KeyboardType.Number
-                    ),
                     shape = RoundedCornerShape(12.dp),
                     colors = OutlinedTextFieldDefaults.colors(
                         focusedTextColor = Color(0xFFF0F2F4),
@@ -1105,42 +1096,6 @@ private fun VyroxWePlayRegistrationPage(
                         cursorColor = Color(0xFFBFC7D0)
                     )
                 )
-                OutlinedTextField(
-                    value = nickname,
-                    onValueChange = { nickname = it.take(60); userAgreed = false },
-                    modifier = Modifier.fillMaxWidth(),
-                    singleLine = true,
-                    label = { Text("WePlay nickname (optional)") },
-                    shape = RoundedCornerShape(12.dp)
-                )
-                OutlinedTextField(
-                    value = charm,
-                    onValueChange = { charm = it.filter(Char::isDigit).take(12); userAgreed = false },
-                    modifier = Modifier.fillMaxWidth(),
-                    singleLine = true,
-                    label = { Text("Charm value (optional)") },
-                    keyboardOptions = androidx.compose.foundation.text.KeyboardOptions(
-                        keyboardType = androidx.compose.ui.text.input.KeyboardType.Number
-                    ),
-                    shape = RoundedCornerShape(12.dp)
-                )
-                OutlinedButton(
-                    onClick = { screenshotPicker.launch("image/*") },
-                    modifier = Modifier.fillMaxWidth()
-                ) {
-                    Text(if (profileScreenshot == null) "ATTACH WEPLAY PROFILE SCREENSHOT" else "CHANGE PROFILE SCREENSHOT")
-                }
-                profileScreenshot?.let { uri ->
-                    AsyncImage(
-                        model = uri,
-                        contentDescription = "User-selected WePlay profile screenshot",
-                        contentScale = ContentScale.Fit,
-                        modifier = Modifier.fillMaxWidth().heightIn(max = 230.dp)
-                            .clip(RoundedCornerShape(12.dp))
-                    )
-                    Text("Screenshot selected from your device. VYROX does not read or verify its contents.",
-                        color = Color(0xFFA5AFB9), fontSize = 10.sp)
-                }
                 Button(
                     onClick = { confirmationVisible = true; userAgreed = false },
                     enabled = validId,
@@ -1165,22 +1120,12 @@ private fun VyroxWePlayRegistrationPage(
                 border = androidx.compose.foundation.BorderStroke(1.dp, Color(0xFF858F9A))
             ) {
                 Column(Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                    Text("CONFIRM YOUR WEPLAY DETAILS", color = Color(0xFFF0F2F4),
+                    Text("CONFIRM YOUR WEPLAY ID", color = Color(0xFFF0F2F4),
                         fontSize = 12.sp, fontWeight = FontWeight.Bold)
-                    Text("WEPLAY ID", color = Color(0xFFA5AFB9), fontSize = 10.sp)
-                    Row(verticalAlignment = Alignment.CenterVertically) {
-                        Text(userId, color = Color(0xFFF0F2F4), fontSize = 21.sp, fontWeight = FontWeight.Bold,
-                            modifier = Modifier.weight(1f))
-                        TextButton(onClick = {
-                            val clipboard = context.getSystemService(android.content.Context.CLIPBOARD_SERVICE) as android.content.ClipboardManager
-                            clipboard.setPrimaryClip(android.content.ClipData.newPlainText("WePlay ID", userId))
-                            Toast.makeText(context, "UID copied", Toast.LENGTH_SHORT).show()
-                        }) { Text("COPY ID") }
-                    }
-                    if (nickname.isNotBlank()) Text("Nickname: $nickname", color = Color(0xFFF0F2F4), fontSize = 13.sp)
-                    if (charm.isNotBlank()) Text("Charm: $charm", color = Color(0xFFF0F2F4), fontSize = 13.sp)
+                    Text("Entered WePlay ID", color = Color(0xFFA5AFB9), fontSize = 10.sp)
+                    Text(userId, color = Color(0xFFF0F2F4), fontSize = 21.sp, fontWeight = FontWeight.Bold)
                     Text(
-                        "These details are entered or attached by you. VYROX has not contacted WePlay and cannot independently verify the UID, nickname, charm, or screenshot.",
+                        "Live WePlay profile lookup is not connected yet. VYROX has not verified this ID or retrieved a nickname, photo, or charms. Open WePlay separately and check that this is your correct ID before continuing.",
                         color = Color(0xFFA5AFB9), fontSize = 11.sp
                     )
                     Row(
@@ -1190,11 +1135,11 @@ private fun VyroxWePlayRegistrationPage(
                         horizontalArrangement = Arrangement.spacedBy(10.dp)
                     ) {
                         Checkbox(checked = userAgreed, onCheckedChange = { userAgreed = it })
-                        Text("I confirm these are my own account details and want to continue.",
+                        Text("I confirm this is my own WePlay ID and agree to continue.",
                             color = Color(0xFFF0F2F4), fontSize = 11.sp)
                     }
                     Button(
-                        onClick = { onConfirmed(userId, nickname.trim(), charm) },
+                        onClick = { onConfirmed(userId) },
                         enabled = userAgreed,
                         modifier = Modifier.fillMaxWidth().height(46.dp),
                         shape = RoundedCornerShape(12.dp),
