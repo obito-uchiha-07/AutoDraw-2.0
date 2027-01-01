@@ -1166,6 +1166,12 @@ fun VyroxDashboard(page: String = "DRAWING", modifier: Modifier = Modifier) {
                                             }
                                             sessionMessage = VyroxDrawingSession.status
                                         }
+                                        SmallButton("STOP", enabled = !processing && VyroxDrawingSession.running,
+                                            modifier = Modifier.weight(1f)) {
+                                            VyroxDrawingSession.stop()
+                                            sessionMessage = VyroxDrawingSession.status
+                                            addEvent("Drawing stopped by user")
+                                        }
                                         SmallButton("RESTART", enabled = !processing && studioPlan != null && !VyroxDrawingSession.running,
                                             modifier = Modifier.weight(1f)) {
                                             VyroxDrawingSession.setPlan(studioPlan, mode)
