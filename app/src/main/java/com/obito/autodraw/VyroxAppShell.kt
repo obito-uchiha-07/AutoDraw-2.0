@@ -134,6 +134,7 @@ fun VyroxAppShell() {
                 theme = selected
                 uiPrefs.edit().putString("theme", selected).apply()
             })
+            VyroxAnimatedNoticeHost()
             AnimatedVisibility(
                 visible = introVisible,
                 exit = fadeOut(tween(vyroxMotionDuration(context, 380))) + scaleOut(targetScale = 1.025f, animationSpec = tween(vyroxMotionDuration(context, 380)))
