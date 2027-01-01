@@ -523,22 +523,17 @@ fun VyroxDashboard(page: String = "DRAWING", modifier: Modifier = Modifier) {
 
     LaunchedEffect(Unit) {
         paletteMessage = if (ColorPalette.restore(context)) "EXACT 120-COLOUR PALETTE RESTORED" else if (ColorPalette.loadBundledDefault(context)) "ORIGINAL 120-COLOUR PALETTE READY · BUNDLED" else "PALETTE LOAD FAILED"
-        if (VyroxDrawingSession.restorePlan(context)) {
-            strokePlan = VyroxDrawingSession.plan
-            completedStrokes = VyroxDrawingSession.completed
-            mode = VyroxDrawingSession.mode
-            sessionMessage = "RECOVERED STROKE PLAN · READY TO RESUME"
-            addEvent("Previous stroke plan recovered · resume from floating controller in WePlay")
-        }
-    }
-
-    LaunchedEffect(VyroxDrawingSession.status) {
-        if (strokePlan == null && VyroxDrawingSession.plan != null) {
-            strokePlan = VyroxDrawingSession.plan
-            completedStrokes = VyroxDrawingSession.completed
-            mode = VyroxDrawingSession.mode
-            sessionMessage = "RECOVERED STROKE PLAN · READY TO RESUME"
-        }
+        // Start each app session with an empty drawing studio. The image queue remains saved,
+        // but the active image, preview and stroke checkpoint must be selected/generated again.
+        VyroxDrawingSession.setPlan(null, "")
+        VyroxDrawingSession.clearSavedPlan(context)
+        strokePlan = null
+        completedStrokes = 0
+        mode = ""
+        drawingActive = false
+        drawingPaused = false
+        waitingForColor = false
+        sessionMessage = "READY · SELECT AN IMAGE"
     }
 
 
@@ -1110,7 +1105,7 @@ fun VyroxDashboard(page: String = "DRAWING", modifier: Modifier = Modifier) {
                                     }
                                 }
                             }
-                            if (page == "DRAWING_VIEW" && mode.isNotBlank() && strokePlan != null) {
+                            if (page == "DRAWING_VIEW" && imageUri != null && mode.isNotBlank() && strokePlan != null) {
                                 PanelCard("LIVE DRAWING STUDIO", "STROKE OVERVIEW · COLOUR INSPECTION") {
                                     val studioPlan = strokePlan
                                     val total = studioPlan?.strokes?.size ?: 0
