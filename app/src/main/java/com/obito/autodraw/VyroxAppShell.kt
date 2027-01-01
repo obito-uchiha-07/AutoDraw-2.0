@@ -931,33 +931,33 @@ private fun HelpSupportPage() {
 
         Column(
             Modifier.fillMaxWidth()
-                .background(Brush.linearGradient(listOf(Color(0xFF252C34), Color(0xFF151A20), Color(0xFF303943))), cardShape)
-                .border(1.dp, ShellViolet.copy(alpha = .48f), cardShape)
+                .background(Brush.linearGradient(listOf(Color(0xFF073744), Color(0xFF10191D), Color(0xFF4A3A12))), cardShape)
+                .border(1.dp, Color(0xFF00C9E8).copy(alpha = .55f), cardShape)
                 .padding(16.dp),
             verticalArrangement = Arrangement.spacedBy(13.dp)
         ) {
             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                 Box(
                     Modifier.size(58.dp)
-                        .background(Brush.linearGradient(listOf(Color(0xFF697581), Color(0xFF171C22))), RoundedCornerShape(50))
+                        .background(Brush.linearGradient(listOf(Color(0xFF00BBD8), Color(0xFF126071))), RoundedCornerShape(50))
                         .border(1.5.dp, Color(0xFFBFC7D0), RoundedCornerShape(50)),
                     contentAlignment = Alignment.Center
                 ) {
-                    Text("O", color = Color.White, fontSize = 30.sp, fontWeight = FontWeight.Black)
+                    Text("W", color = Color(0xFFFFE36A), fontSize = 30.sp, fontWeight = FontWeight.Black)
                 }
                 Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
                     Text("OBITO UCHIHA", color = ShellText, fontSize = 17.sp, fontWeight = FontWeight.ExtraBold, letterSpacing = .45.sp)
                     Text("VYROX OWNER", color = ShellMuted, fontSize = 9.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.5.sp)
                     Text("WePlay Profile", color = ShellMuted, fontSize = 11.sp)
                 }
-                Text("OWNER", color = ShellText, fontSize = 8.sp, fontWeight = FontWeight.Bold,
+                Text("OWNER", color = Color(0xFFFFE36A), fontSize = 8.sp, fontWeight = FontWeight.Bold,
                     modifier = Modifier.background(ShellViolet.copy(alpha = .16f), RoundedCornerShape(5.dp)).padding(horizontal = 8.dp, vertical = 5.dp))
             }
-            HorizontalDivider(color = ShellViolet.copy(alpha = .28f))
+            HorizontalDivider(color = Color(0xFF00C9E8).copy(alpha = .35f))
             Text("OFFICIAL OWNER · WEPLAY ID", color = ShellMuted, fontSize = 9.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.3.sp)
             Row(
                 Modifier.fillMaxWidth().background(Color.Black.copy(alpha = .22f), RoundedCornerShape(9.dp))
-                    .border(1.dp, ShellViolet.copy(alpha = .32f), RoundedCornerShape(9.dp))
+                    .border(1.dp, Color(0xFF00C9E8).copy(alpha = .4f), RoundedCornerShape(9.dp))
                     .padding(start = 12.dp, end = 7.dp, top = 10.dp, bottom = 10.dp),
                 verticalAlignment = Alignment.CenterVertically
             ) {
@@ -968,7 +968,7 @@ private fun HelpSupportPage() {
                     clipboard.setPrimaryClip(ClipData.newPlainText("VYROX Owner WePlay ID", ownerId))
                     Toast.makeText(context, "Owner WePlay ID copied", Toast.LENGTH_SHORT).show()
                 }) {
-                    Text("COPY ID", color = ShellText, fontSize = 10.sp, fontWeight = FontWeight.ExtraBold)
+                    Text("COPY ID", color = Color(0xFF7DEBFA), fontSize = 10.sp, fontWeight = FontWeight.ExtraBold)
                 }
             }
             Text(
@@ -979,7 +979,7 @@ private fun HelpSupportPage() {
 
         Column(
             Modifier.fillMaxWidth().background(ShellCard, cardShape)
-                .border(1.dp, ShellViolet.copy(alpha = .28f), cardShape).padding(15.dp),
+                .border(1.dp, Color(0xFF00C9E8).copy(alpha = .35f), cardShape).padding(15.dp),
             verticalArrangement = Arrangement.spacedBy(10.dp)
         ) {
             Text("CONTACT THE OWNER ON WEPLAY", color = ShellText, fontSize = 13.sp, fontWeight = FontWeight.ExtraBold, letterSpacing = .35.sp)
@@ -994,7 +994,7 @@ private fun HelpSupportPage() {
                 "4. Search for Obito Uchiha and send a message on WePlay."
             ).forEach { step ->
                 Row(horizontalArrangement = Arrangement.spacedBy(9.dp), verticalAlignment = Alignment.Top) {
-                    Box(Modifier.padding(top = 4.dp).size(5.dp).background(ShellViolet, RoundedCornerShape(50)))
+                    Box(Modifier.padding(top = 4.dp).size(5.dp).background(Color(0xFFFFD83D), RoundedCornerShape(50)))
                     Text(step, color = ShellText, fontSize = 11.sp, lineHeight = 16.sp)
                 }
             }
