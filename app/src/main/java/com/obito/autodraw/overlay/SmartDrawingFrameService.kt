@@ -149,11 +149,11 @@ class SmartDrawingFrameService : Service() {
             text = "◈"
             textSize = 13f
             gravity = Gravity.CENTER
-            setTextColor(0xFFE1E6EB.toInt())
+            setTextColor(0xFFE8FBFF.toInt())
             background = android.graphics.drawable.GradientDrawable().apply {
-                colors = intArrayOf(0xEE424B55.toInt(), 0xEE11161C.toInt())
+                colors = intArrayOf(0xEE12415A.toInt(), 0xEE071522.toInt())
                 cornerRadius = 7f * density
-                setStroke((2f * density).toInt(), 0xFFD0D7DE.toInt())
+                setStroke((2f * density).toInt(), 0xFF00CFFF.toInt())
             }
             contentDescription = if (isMove) "Move Smart Drawing Frame" else "Resize Smart Drawing Frame"
         }
@@ -232,7 +232,7 @@ class SmartDrawingFrameService : Service() {
         val thickness = (14f * resources.displayMetrics.density).toInt().coerceAtLeast(8)
         repeat(4) { edge ->
             val view = View(this).apply {
-                setBackgroundColor(0x1AADB7C2)
+                setBackgroundColor(0x2600CFFF)
                 contentDescription = "Drag Smart Drawing Frame border to move"
             }
             val p = params ?: return
@@ -344,11 +344,11 @@ class SmartDrawingFrameService : Service() {
             text = "×"
             textSize = 23f
             gravity = Gravity.CENTER
-            setTextColor(0xFFE1E6EB.toInt())
+            setTextColor(0xFFE8FBFF.toInt())
             background = android.graphics.drawable.GradientDrawable().apply {
-                colors = intArrayOf(0xEE424B55.toInt(), 0xEE11161C.toInt())
+                colors = intArrayOf(0xEE12415A.toInt(), 0xEE071522.toInt())
                 cornerRadius = 6f * density
-                setStroke((2f * density).toInt(), 0xFF9AA4AE.toInt())
+                setStroke((2f * density).toInt(), 0xFF00CFFF.toInt())
             }
             contentDescription = "Hide Smart Drawing Frame"
             setOnClickListener {
@@ -433,52 +433,85 @@ class SmartDrawingFrameService : Service() {
         private var startH = 0
         private var resizing = false
 
+        private var sweepProgress = 0f
+        private var sweepAnimator: android.animation.ValueAnimator? = null
+
+        override fun onAttachedToWindow() {
+            super.onAttachedToWindow()
+            val scale = runCatching {
+                Settings.Global.getFloat(contentResolver, Settings.Global.ANIMATOR_DURATION_SCALE, 1f)
+            }.getOrDefault(1f)
+            if (scale > 0f && sweepAnimator == null) {
+                sweepAnimator = android.animation.ValueAnimator.ofFloat(0f, 1f).apply {
+                    duration = (3200L * scale).toLong().coerceAtLeast(800L)
+                    repeatCount = android.animation.ValueAnimator.INFINITE
+                    interpolator = android.view.animation.LinearInterpolator()
+                    addUpdateListener {
+                        sweepProgress = it.animatedValue as Float
+                        invalidate()
+                    }
+                    start()
+                }
+            }
+        }
+
+        override fun onDetachedFromWindow() {
+            sweepAnimator?.cancel()
+            sweepAnimator = null
+            super.onDetachedFromWindow()
+        }
+
         override fun onDraw(canvas: Canvas) {
             super.onDraw(canvas)
-            val cyan = 0xFF9AA4AE.toInt()
-            val bright = 0xFFE0E5EA.toInt()
-            val muted = 0xAA66717D.toInt()
             val inset = 5.5f * density
             val right = width - inset
             val bottom = height - inset
+            val cyan = 0xFF00CFFF.toInt()
+            val bright = 0xFFE8FBFF.toInt()
+            val soft = 0xAA00CFFF.toInt()
+            val muted = 0x667EDFFF
 
-            // Clean precision rectangle inspired by the supplied reference:
-            // double-line perimeter, restrained measurement marks and no centre fill.
+            // Transparent centre: never paint a tint over the user's drawing/image.
             val outer = Paint(Paint.ANTI_ALIAS_FLAG).apply {
                 color = cyan
                 style = Paint.Style.STROKE
-                strokeWidth = 3.4f * density
+                strokeWidth = 3.2f * density
+                setShadowLayer(8f * density, 0f, 0f, 0x9900CFFF.toInt())
             }
             val inner = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-                color = muted
+                color = soft
                 style = Paint.Style.STROKE
-                strokeWidth = 1.6f * density
+                strokeWidth = 1.15f * density
             }
             val detail = Paint(Paint.ANTI_ALIAS_FLAG).apply {
                 color = bright
                 style = Paint.Style.STROKE
-                strokeWidth = 1.4f * density
+                strokeWidth = 1.65f * density
+                setShadowLayer(6f * density, 0f, 0f, 0xCC00CFFF.toInt())
+            }
+            val fine = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+                color = muted
+                style = Paint.Style.STROKE
+                strokeWidth = 1f * density
             }
             val label = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-                color = 0xFFE0E5EA.toInt()
-                textSize = 9f * density
+                color = bright
+                textSize = 8.5f * density
                 typeface = Typeface.create(Typeface.MONOSPACE, Typeface.BOLD)
-                letterSpacing = 0.08f
+                letterSpacing = .08f
             }
             val small = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-                color = 0xAA9AA4AE.toInt()
+                color = 0xAA7EDFFF.toInt()
                 textSize = 6.5f * density
                 typeface = Typeface.create(Typeface.MONOSPACE, Typeface.NORMAL)
             }
 
-            val glassFill = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = 0x12090C10; style = Paint.Style.FILL }
-            canvas.drawRect(inset, inset, right, bottom, glassFill)
             canvas.drawRect(inset, inset, right, bottom, outer)
-            val gap = 4f * density
+            val gap = 4.5f * density
             canvas.drawRect(inset + gap, inset + gap, right - gap, bottom - gap, inner)
 
-            val corner = min(24f * density, min(width, height) * .12f)
-            // Crisp reinforced corner segments.
+            val corner = min(27f * density, min(width, height) * .13f)
+            // Four reinforced HUD corner brackets with a soft cyan glow.
             canvas.drawLine(inset, inset + corner, inset, inset, detail)
             canvas.drawLine(inset, inset, inset + corner, inset, detail)
             canvas.drawLine(right - corner, inset, right, inset, detail)
@@ -488,23 +521,49 @@ class SmartDrawingFrameService : Service() {
             canvas.drawLine(right - corner, bottom, right, bottom, detail)
             canvas.drawLine(right, bottom - corner, right, bottom, detail)
 
-            // Minimal calibration ticks on the long edges.
+            // Calibration crosshair ticks remain on the frame perimeter only.
             val midX = width / 2f
             val midY = height / 2f
-            val tick = 5f * density
+            val tick = 7f * density
             canvas.drawLine(midX, inset, midX, inset + tick, detail)
             canvas.drawLine(midX, bottom - tick, midX, bottom, detail)
-            canvas.drawLine(inset, midY, inset + tick, midY, inner)
-            canvas.drawLine(right - tick, midY, right, midY, inner)
+            canvas.drawLine(inset, midY, inset + tick, midY, fine)
+            canvas.drawLine(right - tick, midY, right, midY, fine)
+            val shortTick = 3f * density
+            for (step in 1..5) {
+                val x = inset + (right - inset) * step / 6f
+                canvas.drawLine(x, inset, x, inset + shortTick, fine)
+                canvas.drawLine(x, bottom - shortTick, x, bottom, fine)
+            }
 
-            // Signature tucked into the lower-right corner, clear of the drawing area.
+            // Moving highlight is constrained to the top frame rail, not the canvas.
+            val sweepX = inset + (right - inset) * sweepProgress
+            val sweepPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+                style = Paint.Style.STROKE
+                strokeWidth = 4f * density
+                shader = android.graphics.LinearGradient(
+                    sweepX - 24f * density, inset, sweepX + 24f * density, inset,
+                    intArrayOf(0x0000CFFF, bright, 0x0000CFFF),
+                    null, android.graphics.Shader.TileMode.CLAMP
+                )
+                setShadowLayer(7f * density, 0f, 0f, cyan)
+            }
+            canvas.drawLine(
+                (sweepX - 24f * density).coerceIn(inset, right),
+                inset,
+                (sweepX + 24f * density).coerceIn(inset, right),
+                inset,
+                sweepPaint
+            )
+
+            // Brand marks stay in the border safe area.
+            canvas.drawText("VYROX", inset + 11f * density, inset + 15f * density, label)
             val signature = "OBITO"
             val sigWidth = label.measureText(signature)
-            val sigX = (right - 13f * density - sigWidth).coerceAtLeast(inset + 8f * density)
+            val sigX = (right - 12f * density - sigWidth).coerceAtLeast(inset + 8f * density)
             val sigY = bottom - 10f * density
             canvas.drawText(signature, sigX, sigY, label)
-            val underlineY = sigY + 3f * density
-            canvas.drawLine(sigX, underlineY, right - 10f * density, underlineY, small)
+            canvas.drawLine(sigX, sigY + 3f * density, right - 10f * density, sigY + 3f * density, small)
         }
 
         override fun onTouchEvent(event: MotionEvent): Boolean {
