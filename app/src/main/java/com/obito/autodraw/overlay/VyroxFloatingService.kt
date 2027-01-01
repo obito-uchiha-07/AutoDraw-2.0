@@ -1,6 +1,7 @@
 package com.obito.autodraw.overlay
 
 import android.app.Notification
+import android.animation.ValueAnimator
 import android.app.NotificationChannel
 import android.app.NotificationManager
 import android.app.PendingIntent
@@ -39,6 +40,7 @@ class VyroxFloatingService : Service() {
         get() = prefs.getFloat("controller_opacity", 0.94f).coerceIn(0.70f, 1f)
     private var pauseButton: TextView? = null
     private var lastLiveColorIndex: Int = Int.MIN_VALUE
+    private var bubblePulseAnimator: ValueAnimator? = null
     private var controllerTouchThrough = false
     private val prefs by lazy { getSharedPreferences(PREFS, MODE_PRIVATE) }
 
@@ -253,11 +255,15 @@ class VyroxFloatingService : Service() {
         val bubbleSize = 44
         addOverlay(bubble, dp(bubbleSize), dp(bubbleSize), bubble, compact = true)
         animateOverlayEntrance(bubble, 190L)
+        animateBubblePulse(bubble)
         bubble.setOnTouchListener { _, event ->
             val lp = params ?: return@setOnTouchListener false
             when (event.actionMasked) {
                 MotionEvent.ACTION_DOWN -> {
-                    bubble.setTag( intArrayOf(lp.x, lp.y, event.rawX.toInt(), event.rawY.toInt()))
+                    bubblePulseAnimator?.cancel()
+                    bubble.scaleX = 1f
+                    bubble.scaleY = 1f
+                    bubble.setTag(intArrayOf(lp.x, lp.y, event.rawX.toInt(), event.rawY.toInt()))
                     true
                 }
                 MotionEvent.ACTION_MOVE -> {
@@ -271,7 +277,7 @@ class VyroxFloatingService : Service() {
                     val a = bubble.getTag() as? IntArray
                     val moved = a != null && kotlin.math.abs(event.rawX.toInt() - a[2]) + kotlin.math.abs(event.rawY.toInt() - a[3]) > dp(6)
                     prefs.edit().putInt("x", lp.x).putInt("y", lp.y).apply()
-                    if (moved) springRelease(bubble)
+                    if (moved) magneticSnap(bubble)
                     else showExpanded()
                     true
                 }
@@ -629,7 +635,7 @@ class VyroxFloatingService : Service() {
                 }
                 MotionEvent.ACTION_UP, MotionEvent.ACTION_CANCEL -> {
                     prefs.edit().putInt("x", lp.x).putInt("y", lp.y).apply()
-                    springRelease(header)
+                    magneticSnap(header)
                     true
                 }
                 else -> true
@@ -681,6 +687,62 @@ class VyroxFloatingService : Service() {
             .setDuration(duration).setInterpolator(android.view.animation.DecelerateInterpolator(1.6f)).start()
     }
 
+    private fun animateBubblePulse(view: View) {
+        bubblePulseAnimator?.cancel()
+        if (motionDuration(900L) == 0L) return
+        val animator = ValueAnimator.ofFloat(1f, 1.045f).apply {
+            duration = motionDuration(950L)
+            repeatCount = ValueAnimator.INFINITE
+            repeatMode = ValueAnimator.REVERSE
+            addUpdateListener {
+                val scale = it.animatedValue as Float
+                view.scaleX = scale
+                view.scaleY = scale
+            }
+        }
+        bubblePulseAnimator = animator
+        view.addOnAttachStateChangeListener(object : View.OnAttachStateChangeListener {
+            override fun onViewAttachedToWindow(v: View) = Unit
+            override fun onViewDetachedFromWindow(v: View) {
+                animator.cancel()
+                if (bubblePulseAnimator === animator) bubblePulseAnimator = null
+                v.removeOnAttachStateChangeListener(this)
+            }
+        })
+        animator.start()
+    }
+
+    // Magnetic edge snap keeps the controller reachable and stores its final position.
+    private fun magneticSnap(view: View) {
+        val lp = params ?: return
+        val host = root ?: return
+        val screenWidth = resources.displayMetrics.widthPixels
+        val maxX = (screenWidth - lp.width).coerceAtLeast(0)
+        val targetX = if (lp.x + lp.width / 2 < screenWidth / 2) 0 else maxX
+        val duration = motionDuration(280L)
+        if (duration == 0L || lp.x == targetX) {
+            lp.x = targetX
+            runCatching { wm.updateViewLayout(host, lp) }
+            prefs.edit().putInt("x", lp.x).putInt("y", lp.y).apply()
+            springRelease(view)
+            return
+        }
+        ValueAnimator.ofInt(lp.x, targetX).apply {
+            this.duration = duration
+            interpolator = OvershootInterpolator(.72f)
+            addUpdateListener {
+                lp.x = it.animatedValue as Int
+                runCatching { wm.updateViewLayout(host, lp) }
+            }
+            addListener(object : android.animation.AnimatorListenerAdapter() {
+                override fun onAnimationEnd(animation: android.animation.Animator) {
+                    prefs.edit().putInt("x", lp.x).putInt("y", lp.y).apply()
+                    springRelease(view)
+                }
+            })
+            start()
+        }
+    }
     private fun springRelease(view: View) {
         if (motionDuration(260L) == 0L) {
             view.animate().cancel()
@@ -749,6 +811,8 @@ class VyroxFloatingService : Service() {
     }
 
     private fun removeCurrent() {
+        bubblePulseAnimator?.cancel()
+        bubblePulseAnimator = null
         pauseButton = null
         root?.let { runCatching { wm.removeView(it) } }
         root = null
