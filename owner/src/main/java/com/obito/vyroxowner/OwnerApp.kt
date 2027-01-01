@@ -304,12 +304,28 @@ private fun OverviewPage(data: OwnerDashboardData?) {
 
 @Composable
 private fun UsersPage(users: List<OwnerUserData>, loading: Boolean, query: String, onQueryChange: (String) -> Unit, onBlock: (OwnerUserData, Boolean) -> Unit) {
+    var filter by rememberSaveable { mutableStateOf("ALL") }
+    var selectedUser by remember { mutableStateOf<OwnerUserData?>(null) }
     Text("REGISTERED INSTALLATIONS", color = OwnerMuted, fontSize = 10.sp, letterSpacing = 1.6.sp, fontWeight = FontWeight.Bold)
     OutlinedTextField(query, onQueryChange, modifier = Modifier.fillMaxWidth(), label = { Text("Search ID, device or app version") }, singleLine = true)
+    Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+        listOf("ALL", "ACTIVE", "BLOCKED").forEach { option ->
+            TextButton(onClick = { filter = option }) {
+                Text(option, color = if (filter == option) OwnerText else OwnerMuted, fontWeight = if (filter == option) FontWeight.Bold else FontWeight.Normal)
+            }
+        }
+    }
     val visibleUsers = users.filter { user ->
         val q = query.trim().lowercase()
-        q.isBlank() || listOf(user.id, user.deviceModel, user.appVersion, user.androidVersion).any { it.lowercase().contains(q) }
+        val matchesQuery = q.isBlank() || listOf(user.id, user.deviceModel, user.appVersion, user.androidVersion).any { it.lowercase().contains(q) }
+        val matchesFilter = when (filter) {
+            "ACTIVE" -> !user.blocked
+            "BLOCKED" -> user.blocked
+            else -> true
+        }
+        matchesQuery && matchesFilter
     }
+    Text("${visibleUsers.size} RESULTS · SHOWING UP TO 200", color = OwnerMuted, fontSize = 9.sp)
     if (users.isEmpty() && !loading) Text("No opted-in installations recorded yet.", color = OwnerMuted, fontSize = 12.sp)
     else if (visibleUsers.isEmpty()) Text("No matching installations.", color = OwnerMuted, fontSize = 12.sp)
     visibleUsers.forEach { user ->
@@ -317,12 +333,36 @@ private fun UsersPage(users: List<OwnerUserData>, loading: Boolean, query: Strin
             Column(Modifier.padding(13.dp), verticalArrangement = Arrangement.spacedBy(5.dp)) {
                 Text(user.id, color = OwnerText, fontSize = 12.sp, fontWeight = FontWeight.Bold)
                 Text("${user.deviceModel} · Android ${user.androidVersion} · VYROX ${user.appVersion}", color = OwnerMuted, fontSize = 11.sp)
-                Text("First seen: ${user.createdAt}\nLast seen: ${user.lastSeen}", color = OwnerMuted, fontSize = 10.sp)
-                Button(onClick = { onBlock(user, !user.blocked) }, colors = ButtonDefaults.buttonColors(containerColor = OwnerRaised, contentColor = OwnerText)) {
-                    Text(if (user.blocked) "UNBLOCK USER" else "BLOCK USER")
+                Text(if (user.blocked) "ACCESS BLOCKED" else "SERVER ACCESS ACTIVE", color = if (user.blocked) Color(0xFFE2B9B9) else Color(0xFFB7C8B7), fontSize = 10.sp, fontWeight = FontWeight.Bold)
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    TextButton(onClick = { selectedUser = user }) { Text("DETAILS") }
+                    Button(onClick = { onBlock(user, !user.blocked) }, colors = ButtonDefaults.buttonColors(containerColor = OwnerRaised, contentColor = OwnerText)) {
+                        Text(if (user.blocked) "UNBLOCK" else "BLOCK")
+                    }
                 }
             }
         }
+    }
+    selectedUser?.let { user ->
+        AlertDialog(
+            onDismissRequest = { selectedUser = null },
+            title = { Text("INSTALLATION DETAILS") },
+            text = {
+                Column(verticalArrangement = Arrangement.spacedBy(7.dp)) {
+                    Text("Installation ID\n${user.id}")
+                    Text("Device\n${user.deviceModel}")
+                    Text("Android version\n${user.androidVersion}")
+                    Text("VYROX version\n${user.appVersion}")
+                    Text("First registered\n${user.createdAt}")
+                    Text("Last seen\n${user.lastSeen}")
+                    Text("Access\n${if (user.blocked) "Blocked" else "Active"}")
+                }
+            },
+            confirmButton = { TextButton(onClick = { selectedUser = null }) { Text("CLOSE") } },
+            containerColor = OwnerPanel,
+            titleContentColor = OwnerText,
+            textContentColor = OwnerMuted
+        )
     }
 }
 
@@ -348,8 +388,29 @@ private fun DevicesPage(users: List<OwnerUserData>, query: String, onQueryChange
 
 @Composable
 private fun ActivityPage(events: List<OwnerEventData>) {
+    var query by rememberSaveable { mutableStateOf("") }
+    var typeFilter by rememberSaveable { mutableStateOf("ALL") }
     Text("RECENT EVENTS", color = OwnerMuted, fontSize = 10.sp, letterSpacing = 1.6.sp, fontWeight = FontWeight.Bold)
-    events.forEach { event ->
+    OutlinedTextField(query, { query = it }, modifier = Modifier.fillMaxWidth(), label = { Text("Search installation or event") }, singleLine = true)
+    Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+        listOf("ALL", "APP", "OWNER").forEach { option ->
+            TextButton(onClick = { typeFilter = option }) {
+                Text(option, color = if (typeFilter == option) OwnerText else OwnerMuted, fontWeight = if (typeFilter == option) FontWeight.Bold else FontWeight.Normal)
+            }
+        }
+    }
+    val visible = events.filter { event ->
+        val q = query.trim().lowercase()
+        val matchesQuery = q.isBlank() || event.installationId.lowercase().contains(q) || event.type.lowercase().contains(q) || event.detail.lowercase().contains(q)
+        val matchesType = when (typeFilter) {
+            "OWNER" -> event.installationId == "OWNER"
+            "APP" -> event.installationId != "OWNER"
+            else -> true
+        }
+        matchesQuery && matchesType
+    }
+    Text("${visible.size} EVENTS · LATEST 200", color = OwnerMuted, fontSize = 9.sp)
+    visible.forEach { event ->
         Surface(color = OwnerPanel, shape = RoundedCornerShape(12.dp), modifier = Modifier.fillMaxWidth()) {
             Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
                 Text(event.type.uppercase(), color = OwnerText, fontWeight = FontWeight.Bold, fontSize = 12.sp)
@@ -358,7 +419,7 @@ private fun ActivityPage(events: List<OwnerEventData>) {
             }
         }
     }
-    if (events.isEmpty()) Text("No activity events recorded yet.", color = OwnerMuted, fontSize = 12.sp)
+    if (visible.isEmpty()) Text("No matching activity events.", color = OwnerMuted, fontSize = 12.sp)
 }
 
 @Composable
