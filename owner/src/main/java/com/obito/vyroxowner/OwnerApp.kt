@@ -88,14 +88,14 @@ fun OwnerApp() {
     val scope = rememberCoroutineScope()
     val drawerState = androidx.compose.material3.rememberDrawerState(androidx.compose.material3.DrawerValue.Closed)
 
-    LaunchedEffect(token, selectedPage, refreshKey) {
+    LaunchedEffect(token, selectedPage, refreshKey, userQuery) {
         if (token.isBlank()) return@LaunchedEffect
         loading = true
         message = ""
         try {
             when (selectedPage) {
                 OwnerPage.OVERVIEW, OwnerPage.SERVER -> dashboard = OwnerApi.dashboard(baseUrl, token)
-                OwnerPage.USERS, OwnerPage.DEVICES -> users = OwnerApi.users(baseUrl, token)
+                OwnerPage.USERS, OwnerPage.DEVICES -> users = OwnerApi.users(baseUrl, token, userQuery)
                 OwnerPage.ACTIVITY, OwnerPage.AUDIT -> events = OwnerApi.activity(baseUrl, token)
                 else -> Unit
             }
