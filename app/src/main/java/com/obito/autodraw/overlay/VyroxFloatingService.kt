@@ -330,10 +330,10 @@ class VyroxFloatingService : Service() {
                 else -> VyroxDrawingSession.start()
             }
             syncControllerTouchThrough()
-            toggle.text = if (VyroxDrawingSession.awaitingColor) "CONTINUE" else
+            animateTextUpdate(toggle, if (VyroxDrawingSession.awaitingColor) "CONTINUE" else
                 if (VyroxDrawingSession.running && !VyroxDrawingSession.paused) "PAUSE" else
-                    if (VyroxDrawingSession.completed > 0) "CONTINUE" else "START"
-            stats.text = progressText()
+                    if (VyroxDrawingSession.completed > 0) "CONTINUE" else "START")
+            animateTextUpdate(stats, progressText())
             statusLine.text = VyroxDrawingSession.status
             if (!VyroxDrawingSession.running && !VyroxDrawingSession.awaitingColor) {
                 Toast.makeText(this@VyroxFloatingService, VyroxDrawingSession.status, Toast.LENGTH_LONG).show()
@@ -414,7 +414,7 @@ class VyroxFloatingService : Service() {
                             if (index == VyroxDrawingSession.requiredColorIndex) Color.WHITE else 0x66000000)
                     }
                     contentDescription = "Palette colour ${index + 1}, ${ColorPalette.colorNameAt(index) ?: "unknown"}, ${ColorPalette.hexAt(index) ?: "unknown"}"
-                    setOnClickListener { paletteGrid.visibility = View.GONE }
+                    setOnClickListener { animatePaletteVisibility(false) }
                 }
                 paletteCells.add(index to cell)
                 swatchRow.addView(cell, LinearLayout.LayoutParams(0, dp(10), 1f).apply {
@@ -425,8 +425,25 @@ class VyroxFloatingService : Service() {
         }
         colourPrompt.addView(paletteGrid)
 
+        fun animatePaletteVisibility(show: Boolean) {
+            if (show) {
+                paletteGrid.animate().cancel()
+                paletteGrid.visibility = View.VISIBLE
+                paletteGrid.alpha = 0f
+                paletteGrid.scaleY = .88f
+                paletteGrid.pivotY = 0f
+                paletteGrid.animate().alpha(1f).scaleY(1f).setDuration(190L).start()
+            } else {
+                paletteGrid.animate().cancel()
+                paletteGrid.animate().alpha(0f).scaleY(.92f).setDuration(140L).withEndAction {
+                    paletteGrid.visibility = View.GONE
+                    paletteGrid.alpha = 1f
+                    paletteGrid.scaleY = 1f
+                }.start()
+            }
+        }
         showPalette.setOnClickListener {
-            paletteGrid.visibility = if (paletteGrid.visibility == View.VISIBLE) View.GONE else View.VISIBLE
+            animatePaletteVisibility(paletteGrid.visibility != View.VISIBLE)
             val lp = params ?: return@setOnClickListener
             val maxH = (resources.displayMetrics.heightPixels - dp(48)).coerceAtLeast(dp(160))
             panel.measure(
@@ -470,11 +487,11 @@ class VyroxFloatingService : Service() {
             override fun run() {
                 if (root === panel) {
                     syncControllerTouchThrough()
-                    stats.text = progressText()
+                    animateTextUpdate(stats, progressText())
                     statusLine.text = VyroxDrawingSession.status
-                    toggle.text = if (VyroxDrawingSession.awaitingColor) "CONTINUE" else
+                    animateTextUpdate(toggle, if (VyroxDrawingSession.awaitingColor) "CONTINUE" else
                         if (VyroxDrawingSession.running && !VyroxDrawingSession.paused) "PAUSE" else
-                            if (VyroxDrawingSession.completed > 0) "CONTINUE" else "START"
+                            if (VyroxDrawingSession.completed > 0) "CONTINUE" else "START")
                     colourPrompt.visibility = if (VyroxDrawingSession.mode in setOf("COLOR", "COLOR-QUANTIZATION", "12-SHADE")) View.VISIBLE else View.GONE
                     manualHint.visibility = if (VyroxDrawingSession.awaitingColor) View.VISIBLE else View.GONE
                     val liveIndex = VyroxDrawingSession.requiredColorIndex
@@ -549,6 +566,15 @@ class VyroxFloatingService : Service() {
                 else -> true
             }
         }
+    }
+
+    private fun animateTextUpdate(view: TextView, nextText: String) {
+        if (view.text.toString() == nextText) return
+        view.animate().cancel()
+        view.animate().alpha(.35f).scaleY(.92f).setDuration(75L).withEndAction {
+            view.text = nextText
+            view.animate().alpha(1f).scaleY(1f).setDuration(125L).start()
+        }.start()
     }
 
     private fun progressText(): String {
