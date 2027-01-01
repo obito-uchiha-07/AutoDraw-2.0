@@ -306,9 +306,6 @@ fun VyroxDashboard(page: String = "DRAWING", modifier: Modifier = Modifier) {
     var currentColorIndex by remember { mutableIntStateOf(-1) }
     var showPaletteColors by remember { mutableStateOf(false) }
     var selectedPalettePreviewIndex by remember { mutableIntStateOf(0) }
-    var studioPreviewVisible by remember { mutableStateOf(true) }
-    var studioPlaying by remember { mutableStateOf(false) }
-    var studioProgress by remember { mutableIntStateOf(0) }
     var completedColors by remember { mutableIntStateOf(0) }
     var paused by remember { mutableStateOf(false) }
 
@@ -704,11 +701,6 @@ fun VyroxDashboard(page: String = "DRAWING", modifier: Modifier = Modifier) {
                 sessionMessage = "PREVIEW FAILED · TRY ANOTHER IMAGE"
             }
         }
-    }
-
-     LaunchedEffect(strokePlan) {
-        studioPlaying = false
-        studioProgress = 0
     }
 
     // Mirror the real Accessibility service checkpoint. Never simulate drawing
