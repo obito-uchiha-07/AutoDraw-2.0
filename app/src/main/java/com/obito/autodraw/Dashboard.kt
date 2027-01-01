@@ -1139,8 +1139,16 @@ fun VyroxDashboard(page: String = "DRAWING", modifier: Modifier = Modifier) {
                                             (studioProgress - 1).coerceAtLeast(0)
                                         )
                                         val currentColor = currentStroke?.color ?: android.graphics.Color.WHITE
-                                        val nextColor = studioPlan?.strokes?.drop(studioProgress.coerceAtMost(total))
-                                            ?.firstOrNull { it.color != currentColor }?.color ?: currentColor
+                                        val nextColor = studioPlan?.strokes?.let { strokes ->
+                                            var upcoming = currentColor
+                                            for (index in studioProgress.coerceAtMost(total) until strokes.size) {
+                                                if (strokes[index].color != currentColor) {
+                                                    upcoming = strokes[index].color
+                                                    break
+                                                }
+                                            }
+                                            upcoming
+                                        } ?: currentColor
                                         val studioColorSequence = remember(studioPlan) {
                                             val sequence = mutableListOf<Int>()
                                             studioPlan?.strokes?.forEach { stroke ->
