@@ -1666,8 +1666,8 @@ private fun uiAccent(label: String): Color {
     val value = label.uppercase()
     return when {
         listOf("DELETE", "REMOVE", "CLEAR ALL", "STOP", "EXIT", "CANCEL").any { value.contains(it) } -> Color(0xFFE36B73)
+        listOf("RESTART", "RESET", "PAUSE").any { value.contains(it) } -> Color(0xFFE2A95C)
         listOf("START", "RESUME", "SAVE", "APPLY", "ENABLE", "ALLOW").any { value.contains(it) } -> Color(0xFF62C995)
-        listOf("PAUSE", "RESTART", "RESET").any { value.contains(it) } -> Color(0xFFE2A95C)
         listOf("EXPORT", "SHARE").any { value.contains(it) } -> Color(0xFF6FA9E8)
         listOf("OPEN", "PREVIEW", "STUDIO", "PROJECT").any { value.contains(it) } -> Color(0xFFAD91E8)
         listOf("NEXT", "PREVIOUS", "MOVE", "QUEUE").any { value.contains(it) } -> Color(0xFF71B8D8)
@@ -1688,11 +1688,11 @@ private fun uiGlyph(label: String): String {
     val value = label.uppercase()
     return when {
         listOf("DELETE", "REMOVE", "CLEAR ALL", "STOP", "EXIT", "CANCEL").any { value.contains(it) } -> "×"
+        listOf("RESTART", "RESET").any { value.contains(it) } -> "↺"
         listOf("START", "RESUME").any { value.contains(it) } -> "▶"
         listOf("PAUSE").any { value.contains(it) } -> "Ⅱ"
         listOf("SAVE", "PROJECT").any { value.contains(it) } -> "▣"
         listOf("EXPORT", "SHARE").any { value.contains(it) } -> "⇧"
-        listOf("RESET", "RESTART").any { value.contains(it) } -> "↺"
         listOf("NEXT").any { value.contains(it) } -> "→"
         listOf("PREVIOUS").any { value.contains(it) } -> "←"
         listOf("MOVE").any { value.contains(it) } -> "↕"
