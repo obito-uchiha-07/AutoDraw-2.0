@@ -7,6 +7,7 @@ import android.net.Uri
 import android.os.Build
 import android.provider.Settings
 import android.widget.Toast
+import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.background
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.gestures.detectHorizontalDragGestures
@@ -267,6 +268,7 @@ private fun VyroxCinematicIntro() {
 private fun VyroxAppShellContent(theme: String, onThemeChange: (String) -> Unit) {
     val context = LocalContext.current
     var page by rememberSaveable { mutableStateOf(VyroxPage.HOME) }
+    BackHandler(enabled = page == VyroxPage.HELP) { page = VyroxPage.HOME }
     // Refresh UI was removed; permission state still updates automatically on resume.
     val drawer = rememberDrawerState(DrawerValue.Closed)
     val scope = rememberCoroutineScope()
@@ -548,7 +550,9 @@ private fun VyroxAppShellContent(theme: String, onThemeChange: (String) -> Unit)
                         },
                         modifier = if (dashboardPage) Modifier.fillMaxSize() else Modifier.size(0.dp)
                     )
-                    AnimatedContent(
+                    if (page == VyroxPage.HELP) {
+                        HelpSupportPage()
+                    } else AnimatedContent(
                         targetState = page,
                         transitionSpec = {
                             (slideInHorizontally(animationSpec = tween(vyroxMotionDuration(context, 220))) { it / 12 } +
@@ -565,7 +569,7 @@ private fun VyroxAppShellContent(theme: String, onThemeChange: (String) -> Unit)
                             VyroxPage.SMART_FRAME -> SmartDrawingFramePage(onSaveAndExit = { page = VyroxPage.HOME })
                             VyroxPage.DRAWING, VyroxPage.TOOLS, VyroxPage.QUEUE -> Unit
                             VyroxPage.SETTINGS -> VyroxSettingsPage(theme, onThemeChange)
-                            VyroxPage.HELP -> HelpSupportPage()
+                            VyroxPage.HELP -> Unit
                         }
                     }
             }
