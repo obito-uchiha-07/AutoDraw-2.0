@@ -422,6 +422,34 @@ class VyroxFloatingService : Service() {
             visibility = View.GONE
             setPadding(0, dp(3), 0, dp(2))
         }
+        fun animatePaletteVisibility(show: Boolean) {
+            if (show) {
+                paletteGrid.animate().cancel()
+                paletteGrid.visibility = View.VISIBLE
+                paletteGrid.pivotY = 0f
+                if (motionDuration(190L) == 0L) {
+                    paletteGrid.alpha = 1f
+                    paletteGrid.scaleY = 1f
+                } else {
+                    paletteGrid.alpha = 0f
+                    paletteGrid.scaleY = .88f
+                    paletteGrid.animate().alpha(1f).scaleY(1f).setDuration(motionDuration(190L)).start()
+                }
+            } else {
+                paletteGrid.animate().cancel()
+                if (motionDuration(140L) == 0L) {
+                    paletteGrid.visibility = View.GONE
+                    paletteGrid.alpha = 1f
+                    paletteGrid.scaleY = 1f
+                } else {
+                    paletteGrid.animate().alpha(0f).scaleY(.92f).setDuration(motionDuration(140L)).withEndAction {
+                        paletteGrid.visibility = View.GONE
+                        paletteGrid.alpha = 1f
+                        paletteGrid.scaleY = 1f
+                    }.start()
+                }
+            }
+        }
         val visiblePaletteCount = if (VyroxDrawingSession.mode == "12-SHADE") 12 else ColorPalette.SLOT_COUNT
         val paletteRows = (visiblePaletteCount + 11) / 12
         val paletteCells = ArrayList<Pair<Int, View>>(visiblePaletteCount)
@@ -456,34 +484,7 @@ class VyroxFloatingService : Service() {
         }
         colourPrompt.addView(paletteGrid)
 
-        fun animatePaletteVisibility(show: Boolean) {
-            if (show) {
-                paletteGrid.animate().cancel()
-                paletteGrid.visibility = View.VISIBLE
-                paletteGrid.pivotY = 0f
-                if (motionDuration(190L) == 0L) {
-                    paletteGrid.alpha = 1f
-                    paletteGrid.scaleY = 1f
-                } else {
-                    paletteGrid.alpha = 0f
-                    paletteGrid.scaleY = .88f
-                    paletteGrid.animate().alpha(1f).scaleY(1f).setDuration(motionDuration(190L)).start()
-                }
-            } else {
-                paletteGrid.animate().cancel()
-                if (motionDuration(140L) == 0L) {
-                    paletteGrid.visibility = View.GONE
-                    paletteGrid.alpha = 1f
-                    paletteGrid.scaleY = 1f
-                } else {
-                    paletteGrid.animate().alpha(0f).scaleY(.92f).setDuration(motionDuration(140L)).withEndAction {
-                        paletteGrid.visibility = View.GONE
-                        paletteGrid.alpha = 1f
-                        paletteGrid.scaleY = 1f
-                    }.start()
-                }
-            }
-        }
+
         showPalette.setOnClickListener {
             animatePaletteVisibility(paletteGrid.visibility != View.VISIBLE)
             val lp = params ?: return@setOnClickListener
