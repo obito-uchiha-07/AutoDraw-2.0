@@ -1,6 +1,9 @@
 name: VYROX-DRAW Android Build
 
 on:
+  push:
+    branches:
+      - vyrox-full-ui-redesign
   workflow_dispatch:
     inputs:
       build_type:
