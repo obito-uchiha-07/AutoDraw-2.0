@@ -72,7 +72,7 @@ fun AppUpdaterCard() {
                                 var apkUrl: String? = null
                                 for (index in 0 until assets.length()) {
                                     val asset = assets.getJSONObject(index)
-                                    if (asset.optString("name") == "VYROX-DRAW-update.apk") {
+                                    if (asset.optString("name") == "VYROX-update.apk") {
                                         apkUrl = asset.optString("browser_download_url")
                                         break
                                     }
