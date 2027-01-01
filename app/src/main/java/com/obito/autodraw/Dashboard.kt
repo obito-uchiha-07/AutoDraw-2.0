@@ -257,7 +257,7 @@ fun VyroxDashboard(page: String = "DRAWING", modifier: Modifier = Modifier) {
     var queueIndex by remember(queuePrefs) {
         mutableIntStateOf(queuePrefs.getInt("active_index", 0).coerceIn(0, (restoredQueue.size - 1).coerceAtLeast(0)))
     }
-    var imageUri by remember { mutableStateOf(restoredQueue.getOrNull(queueIndex)) }
+    var imageUri by remember { mutableStateOf<Uri?>(null) }
     var queuedImages by remember { mutableStateOf(restoredQueue) }
     var cropInsetPercent by remember { mutableIntStateOf(adjustmentPrefs.getInt("crop_inset", 0)) }
     var invertImage by remember { mutableStateOf(adjustmentPrefs.getBoolean("invert", false)) }
@@ -299,6 +299,7 @@ fun VyroxDashboard(page: String = "DRAWING", modifier: Modifier = Modifier) {
     var completedStrokes by remember { mutableIntStateOf(0) }
     var drawingActive by remember { mutableStateOf(false) }
     var drawingPaused by remember { mutableStateOf(false) }
+    var waitingForColor by remember { mutableStateOf(false) }
     var processing by remember { mutableStateOf(false) }
     var events by remember { mutableStateOf(listOf("VYROX initialized · local preview engine ready")) }
     var sessionMessage by remember { mutableStateOf("READY · SELECT AN IMAGE") }
@@ -710,17 +711,6 @@ fun VyroxDashboard(page: String = "DRAWING", modifier: Modifier = Modifier) {
         studioProgress = 0
     }
 
-    // Studio playback is an isolated visual preview. It never calls the drawing service.
-    LaunchedEffect(studioPlaying, strokePlan, studioPreviewVisible) {
-        if (!studioPlaying || !studioPreviewVisible) return@LaunchedEffect
-        val total = strokePlan?.strokes?.size ?: 0
-        while (studioProgress < total) {
-            delay(24)
-            studioProgress = (studioProgress + maxOf(1, total / 900)).coerceAtMost(total)
-        }
-        studioPlaying = false
-    }
-
     // Mirror the real Accessibility service checkpoint. Never simulate drawing
     // progress locally: the UI must only advance after Android confirms a gesture.
     LaunchedEffect(strokePlan) {
@@ -728,6 +718,7 @@ fun VyroxDashboard(page: String = "DRAWING", modifier: Modifier = Modifier) {
             completedStrokes = VyroxDrawingSession.completed
             drawingActive = VyroxDrawingSession.running
             drawingPaused = VyroxDrawingSession.paused || VyroxDrawingSession.awaitingColor
+            waitingForColor = VyroxDrawingSession.awaitingColor
             delay(120)
         }
     }
@@ -1128,94 +1119,96 @@ fun VyroxDashboard(page: String = "DRAWING", modifier: Modifier = Modifier) {
                                 }
                             }
                             if (page == "DRAWING_VIEW" && mode.isNotBlank() && strokePlan != null) {
-                                PanelCard("LIVE DRAWING STUDIO", "VISUAL PREVIEW · DOES NOT EXECUTE DRAWING") {
-                                    if (studioPreviewVisible) {
-                                        val studioPlan = strokePlan
-                                        val total = studioPlan?.strokes?.size ?: 0
-                                        val currentStroke = studioPlan?.strokes?.getOrNull(
-                                            (studioProgress - 1).coerceAtLeast(0)
-                                        )
-                                        val currentColor = currentStroke?.color ?: android.graphics.Color.WHITE
-                                        val nextColor = studioPlan?.strokes?.let { strokes ->
-                                            var upcoming = currentColor
-                                            for (index in studioProgress.coerceAtMost(total) until strokes.size) {
-                                                if (strokes[index].color != currentColor) {
-                                                    upcoming = strokes[index].color
-                                                    break
-                                                }
-                                            }
-                                            upcoming
-                                        } ?: currentColor
-                                        val studioColorSequence = remember(studioPlan) {
-                                            val sequence = mutableListOf<Int>()
-                                            studioPlan?.strokes?.forEach { stroke ->
-                                                if (sequence.lastOrNull() != stroke.color) sequence.add(stroke.color)
-                                            }
-                                            sequence
+                                PanelCard("LIVE DRAWING STUDIO", "STROKE OVERVIEW · COLOUR INSPECTION") {
+                                    val studioPlan = strokePlan
+                                    val total = studioPlan?.strokes?.size ?: 0
+                                    val completed = completedStrokes.coerceIn(0, total)
+                                    val remaining = (total - completed).coerceAtLeast(0)
+                                    val percent = if (total > 0) completed * 100 / total else 0
+                                    var selectedStudioColor by remember(studioPlan) { mutableIntStateOf(Int.MIN_VALUE) }
+                                    val studioColorSequence = remember(studioPlan) {
+                                        val sequence = mutableListOf<Int>()
+                                        studioPlan?.strokes?.forEach { stroke ->
+                                            if (sequence.lastOrNull() != stroke.color) sequence.add(stroke.color)
                                         }
-                                        val activeColorStep = studioColorSequence.indexOf(currentColor)
-                                        VyroxStrokeCanvas(
-                                            plan = studioPlan,
-                                            completed = studioProgress,
-                                            modifier = Modifier.fillMaxWidth().height(190.dp)
-                                                .border(1.dp, Cyan.copy(alpha = .5f), RoundedCornerShape(7.dp))
-                                        )
-                                        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp),
-                                            verticalAlignment = Alignment.CenterVertically) {
-                                            Box(Modifier.size(22.dp).background(Color(currentColor), RoundedCornerShape(3.dp))
-                                                .border(1.dp, MaterialTheme.colorScheme.outline, RoundedCornerShape(3.dp)))
-                                            Text("CURRENT", color = Muted, fontSize = 8.sp, fontWeight = FontWeight.Bold)
-                                            Box(Modifier.size(22.dp).background(Color(nextColor), RoundedCornerShape(3.dp))
-                                                .border(1.dp, MaterialTheme.colorScheme.outline, RoundedCornerShape(3.dp)))
-                                            Text("NEXT", color = Muted, fontSize = 8.sp, fontWeight = FontWeight.Bold)
-                                            Spacer(Modifier.weight(1f))
-                                            Text("$studioProgress / $total", color = Cyan, fontSize = 9.sp,
-                                                fontWeight = FontWeight.Bold)
-                                        }
-                                        LinearProgressIndicator(
-                                            progress = { if (total == 0) 0f else studioProgress.toFloat() / total },
-                                            modifier = Modifier.fillMaxWidth().height(4.dp)
-                                        )
-                                        Text("COLOUR ORDER · ${studioColorSequence.size} STEPS",
-                                            color = Muted, fontSize = 8.sp, fontWeight = FontWeight.Bold)
-                                        Row(
-                                            Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
-                                            horizontalArrangement = Arrangement.spacedBy(5.dp),
-                                            verticalAlignment = Alignment.CenterVertically
-                                        ) {
-                                            studioColorSequence.forEachIndexed { index, colour ->
-                                                val active = index == activeColorStep
-                                                Column(
-                                                    Modifier.width(34.dp).border(
-                                                        if (active) 1.5.dp else 1.dp,
-                                                        if (active) Cyan else MaterialTheme.colorScheme.outline.copy(alpha = .35f),
-                                                        RoundedCornerShape(4.dp)
-                                                    ).padding(3.dp),
-                                                    horizontalAlignment = Alignment.CenterHorizontally
-                                                ) {
-                                                    Box(Modifier.fillMaxWidth().height(17.dp)
-                                                        .background(Color(colour), RoundedCornerShape(2.dp)))
-                                                    Text("${index + 1}", color = if (active) Cyan else Muted,
-                                                        fontSize = 8.sp, fontWeight = FontWeight.Bold)
-                                                }
-                                            }
-                                        }
-                                        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(7.dp)) {
-                                            SmallButton(if (studioPlaying) "PLAYING" else "START",
-                                                enabled = !studioPlaying && total > 0,
-                                                modifier = Modifier.weight(1f)) {
-                                                if (studioProgress >= total) studioProgress = 0
-                                                studioPlaying = true
-                                            }
-                                            SmallButton("PAUSE", enabled = studioPlaying,
-                                                modifier = Modifier.weight(1f)) { studioPlaying = false }
-                                            SmallButton("RESTART", enabled = total > 0,
-                                                modifier = Modifier.weight(1f)) {
-                                                studioPlaying = false
-                                                studioProgress = 0
+                                        sequence
+                                    }
+                                    val displayStrokes = remember(studioPlan, selectedStudioColor) {
+                                        studioPlan?.strokes?.filter { selectedStudioColor == Int.MIN_VALUE || it.color == selectedStudioColor }.orEmpty()
+                                    }
+                                    val displayPlan = remember(studioPlan, selectedStudioColor, displayStrokes) {
+                                        studioPlan?.let { VyroxStrokePlan(it.width, it.height, displayStrokes) }
+                                    }
+                                    val paletteMode = mode in setOf("COLOR", "COLOR-QUANTIZATION", "12-SHADE")
+                                    val activeColor = when {
+                                        waitingForColor && VyroxDrawingSession.requiredColorIndex >= 0 ->
+                                            ColorPalette.swatchAt(VyroxDrawingSession.requiredColorIndex) ?: android.graphics.Color.BLACK
+                                        completed > 0 -> studioPlan?.strokes?.getOrNull(completed - 1)?.color ?: android.graphics.Color.BLACK
+                                        else -> studioPlan?.strokes?.firstOrNull()?.color ?: android.graphics.Color.BLACK
+                                    }
+                                    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                                        listOf("TOTAL" to total.toString(), "DONE" to completed.toString(), "LEFT" to remaining.toString()).forEach { (label, value) ->
+                                            Column(Modifier.weight(1f).background(Color(0xFF171C22), RoundedCornerShape(5.dp)).border(1.dp, Color(0xFF424B55), RoundedCornerShape(5.dp)).padding(7.dp)) {
+                                                Text(label, color = Muted, fontSize = 8.sp, fontWeight = FontWeight.Bold)
+                                                Text(value, color = MaterialTheme.colorScheme.onSurface, fontSize = 14.sp, fontWeight = FontWeight.Black)
                                             }
                                         }
                                     }
+                                    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
+                                        Text("$percent% COMPLETE", color = Cyan, fontSize = 9.sp, fontWeight = FontWeight.Bold)
+                                        Text(if (drawingActive && !drawingPaused) "DRAWING" else if (drawingPaused) "PAUSED" else "READY", color = Muted, fontSize = 8.sp, fontWeight = FontWeight.Bold)
+                                    }
+                                    LinearProgressIndicator(
+                                        progress = { if (total == 0) 0f else completed.toFloat() / total },
+                                        modifier = Modifier.fillMaxWidth().height(4.dp)
+                                    )
+                                    Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                                        Box(Modifier.size(18.dp).background(Color(activeColor), RoundedCornerShape(3.dp)).border(1.dp, MaterialTheme.colorScheme.outline, RoundedCornerShape(3.dp)))
+                                        Text(if (waitingForColor) "SELECTED COLOUR · SKIP OR GO BACK" else "CURRENT / NEXT PEN COLOUR", color = Muted, fontSize = 8.sp, fontWeight = FontWeight.Bold)
+                                        Spacer(Modifier.weight(1f))
+                                        if (selectedStudioColor != Int.MIN_VALUE) SmallButton("SHOW ALL") { selectedStudioColor = Int.MIN_VALUE }
+                                    }
+                                    if (paletteMode) {
+                                        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                                            SmallButton("‹ BACK COLOUR", enabled = waitingForColor, modifier = Modifier.weight(1f)) {
+                                                VyroxDrawingSession.backToPreviousColor()
+                                                sessionMessage = VyroxDrawingSession.status
+                                            }
+                                            SmallButton("SKIP COLOUR ›", enabled = waitingForColor, modifier = Modifier.weight(1f)) {
+                                                VyroxDrawingSession.skipCurrentColor()
+                                                sessionMessage = VyroxDrawingSession.status
+                                            }
+                                        }
+                                    }
+                                    VyroxStrokeCanvas(
+                                        plan = displayPlan,
+                                        completed = displayPlan?.strokes?.size ?: 0,
+                                        modifier = Modifier.fillMaxWidth().height(190.dp)
+                                            .border(1.dp, Cyan.copy(alpha = .5f), RoundedCornerShape(7.dp))
+                                    )
+                                    Text("TAP A COLOUR TO INSPECT ITS STROKES · ${studioColorSequence.size} COLOUR RUNS",
+                                        color = Muted, fontSize = 8.sp, fontWeight = FontWeight.Bold)
+                                    Row(
+                                        Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
+                                        horizontalArrangement = Arrangement.spacedBy(5.dp),
+                                        verticalAlignment = Alignment.CenterVertically
+                                    ) {
+                                        studioColorSequence.distinct().forEachIndexed { index, colour ->
+                                            val active = selectedStudioColor == colour
+                                            val strokeCount = studioPlan?.strokes?.count { it.color == colour } ?: 0
+                                            Column(
+                                                Modifier.width(38.dp).clickable { selectedStudioColor = if (active) Int.MIN_VALUE else colour }
+                                                    .border(if (active) 2.dp else 1.dp, if (active) Cyan else MaterialTheme.colorScheme.outline.copy(alpha = .4f), RoundedCornerShape(4.dp))
+                                                    .padding(3.dp),
+                                                horizontalAlignment = Alignment.CenterHorizontally
+                                            ) {
+                                                Box(Modifier.fillMaxWidth().height(20.dp).background(Color(colour), RoundedCornerShape(2.dp)))
+                                                Text("${index + 1}", color = if (active) Cyan else Muted, fontSize = 8.sp, fontWeight = FontWeight.Bold)
+                                                Text(strokeCount.toString(), color = Muted, fontSize = 7.sp)
+                                            }
+                                        }
+                                    }
+                                    if (sessionMessage.isNotBlank()) Text(sessionMessage, color = Muted, fontSize = 8.sp, maxLines = 2)
                                 }
                             }
                             if (page == "DRAWING" && imageUri != null) {
@@ -1360,31 +1353,6 @@ fun VyroxDashboard(page: String = "DRAWING", modifier: Modifier = Modifier) {
                                     }
                                 }
                             }
-                            if (page == "DRAWING_VIEW") {
-                                // Keep the live preview as the primary compact surface.
-                                // The former nested PanelCard duplicated borders and wasted
-                                // vertical space on smaller screens.
-                                VyroxLiveCenter(
-                                    plan = strokePlan,
-                                    completedStrokes = completedStrokes,
-                                    drawingActive = drawingActive,
-                                    paused = drawingPaused,
-                                    currentMode = mode,
-                                    currentSubMode = subMode,
-                                    processing = processing,
-                                    sessionMessage = sessionMessage,
-                                    onPreviousColor = {
-                                        VyroxDrawingSession.backToPreviousColor()
-                                        sessionMessage = VyroxDrawingSession.status
-                                    },
-                                    onNextColor = {
-                                        VyroxDrawingSession.skipCurrentColor()
-                                        sessionMessage = VyroxDrawingSession.status
-                                    }
-                                )
-                            }
-
-
                         }
                 }
             }
