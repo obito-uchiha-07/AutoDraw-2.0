@@ -102,7 +102,13 @@ fun OwnerApp() {
             apiConnected = true
         } catch (e: Exception) {
             apiConnected = false
-            message = e.message ?: "Unable to load server data"
+            val errorText = e.message ?: "Unable to load server data"
+            if (errorText.contains("owner_auth_required", ignoreCase = true)) {
+                token = ""
+                message = "Owner session expired. Please sign in again."
+            } else {
+                message = errorText
+            }
         } finally {
             loading = false
         }
@@ -221,7 +227,13 @@ fun OwnerApp() {
                                 pendingAction = {
                                     scope.launch {
                                         try { OwnerApi.setBlocked(baseUrl, token, user.id, blocked); refreshKey++ }
-                                        catch (e: Exception) { message = e.message ?: "User action failed" }
+                                        catch (e: Exception) {
+                                            val errorText = e.message ?: "User action failed"
+                                            if (errorText.contains("owner_auth_required", ignoreCase = true)) {
+                                                token = ""
+                                                message = "Owner session expired. Please sign in again."
+                                            } else message = errorText
+                                        }
                                     }
                                 }
                             }
@@ -238,7 +250,13 @@ fun OwnerApp() {
                                 pendingAction = {
                                     scope.launch {
                                         try { OwnerApi.setMaintenance(baseUrl, token, enabled); refreshKey++ }
-                                        catch (e: Exception) { message = e.message ?: "Server action failed" }
+                                        catch (e: Exception) {
+                                            val errorText = e.message ?: "Server action failed"
+                                            if (errorText.contains("owner_auth_required", ignoreCase = true)) {
+                                                token = ""
+                                                message = "Owner session expired. Please sign in again."
+                                            } else message = errorText
+                                        }
                                     }
                                 }
                             }
