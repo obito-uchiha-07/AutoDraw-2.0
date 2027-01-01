@@ -555,12 +555,17 @@ private fun VyroxSettingsPage(theme: String, onThemeChange: (String) -> Unit) {
             }, valueRange = 1f..15f, steps = 13)
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                 VyroxDrawingSpeed.PRESETS.forEach { (label, value) ->
+                    val selected = kotlin.math.abs(drawingSpeed - value) < .01f
                     OutlinedButton(onClick = {
-                        drawingSpeed = value
-                        drawingPrefs.edit().putFloat("default_speed", value).apply()
-                        VyroxDrawingSession.updateMasterSpeed(value)
+                        drawingSpeed = if (selected) {
+                            if (value == VyroxDrawingSpeed.MAX) value - 1f else value + 1f
+                        } else value
+                        drawingPrefs.edit().putFloat("default_speed", drawingSpeed).apply()
+                        VyroxDrawingSession.updateMasterSpeed(drawingSpeed)
                     }, modifier = Modifier.weight(1f).height(34.dp),
-                        contentPadding = PaddingValues(horizontal = 4.dp, vertical = 0.dp)) {
+                        contentPadding = PaddingValues(horizontal = 4.dp, vertical = 0.dp),
+                        border = androidx.compose.foundation.BorderStroke(1.dp, if (selected) ShellViolet else ShellMuted.copy(alpha = .45f)),
+                        colors = ButtonDefaults.outlinedButtonColors(contentColor = if (selected) ShellViolet else ShellMuted)) {
                         Text(label, fontSize = 8.sp, fontWeight = FontWeight.Bold)
                     }
                 }
