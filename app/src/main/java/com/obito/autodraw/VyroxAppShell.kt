@@ -147,16 +147,19 @@ fun VyroxAppShell() {
 @Composable
 private fun VyroxCinematicIntro() {
     val context = LocalContext.current
-    val transition = rememberInfiniteTransition(label = "vyroxLogoSweep")
-    val sweep by transition.animateFloat(
-        initialValue = -180f,
-        targetValue = 360f,
-        animationSpec = androidx.compose.animation.core.infiniteRepeatable(
-            animation = tween(vyroxMotionDuration(context, 1050).coerceAtLeast(1), easing = androidx.compose.animation.core.LinearEasing),
-            repeatMode = RepeatMode.Restart
-        ),
-        label = "silverLogoSweep"
-    )
+    val introMotion = vyroxMotionDuration(context, 1050)
+    val sweep = if (introMotion > 0) {
+        val transition = rememberInfiniteTransition(label = "vyroxLogoSweep")
+        transition.animateFloat(
+            initialValue = -180f,
+            targetValue = 360f,
+            animationSpec = androidx.compose.animation.core.infiniteRepeatable(
+                animation = tween(introMotion, easing = androidx.compose.animation.core.LinearEasing),
+                repeatMode = RepeatMode.Restart
+            ),
+            label = "silverLogoSweep"
+        ).value
+    } else 0f
     Box(Modifier.fillMaxSize().background(Color(0xFF090C10)), contentAlignment = Alignment.Center) {
         Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(8.dp)) {
             Box(Modifier.width(210.dp).height(62.dp), contentAlignment = Alignment.Center) {
@@ -584,13 +587,16 @@ private fun PermissionSetupCard(
     actionLabel: String,
     onAction: () -> Unit
 ) {
-    val transition = rememberInfiniteTransition(label = "permission-status")
-    val alpha by transition.animateFloat(
-        initialValue = 0.48f,
-        targetValue = 1f,
-        animationSpec = infiniteRepeatable(animation = tween(vyroxMotionDuration(LocalContext.current, 850).coerceAtLeast(1)), repeatMode = RepeatMode.Reverse),
-        label = "status-blink"
-    )
+    val pulseDuration = vyroxMotionDuration(LocalContext.current, 850)
+    val alpha = if (pulseDuration > 0) {
+        val transition = rememberInfiniteTransition(label = "permission-status")
+        transition.animateFloat(
+            initialValue = 0.48f,
+            targetValue = 1f,
+            animationSpec = infiniteRepeatable(animation = tween(pulseDuration), repeatMode = RepeatMode.Reverse),
+            label = "status-blink"
+        ).value
+    } else 1f
     val statusColor = if (enabled) Color(0xFF31E58A) else Color(0xFFFF5368)
     Column(
         Modifier.fillMaxWidth().animateContentSize()
