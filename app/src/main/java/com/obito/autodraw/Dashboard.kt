@@ -1445,12 +1445,14 @@ private fun PanelCard(
 private fun ShimmerLoadingBar(modifier: Modifier = Modifier) {
     val context = LocalContext.current
     val motionDuration = vyroxMotionDuration(context, 1050)
-    val transition = androidx.compose.animation.core.rememberInfiniteTransition(label = "loadingShimmer")
-    val shift by transition.animateFloat(
-        initialValue = -1f, targetValue = 2f,
-        animationSpec = androidx.compose.animation.core.infiniteRepeatable(tween(motionDuration.coerceAtLeast(1))),
-        label = "loadingShimmerShift"
-    )
+    val shift = if (motionDuration > 0) {
+        val transition = androidx.compose.animation.core.rememberInfiniteTransition(label = "loadingShimmer")
+        transition.animateFloat(
+            initialValue = -1f, targetValue = 2f,
+            animationSpec = androidx.compose.animation.core.infiniteRepeatable(tween(motionDuration)),
+            label = "loadingShimmerShift"
+        ).value
+    } else 0f
     Row(modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(7.dp)) {
         if (motionDuration > 0) {
             CircularProgressIndicator(
