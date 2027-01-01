@@ -76,9 +76,17 @@ fun VyroxLiveCenter(
             if (processing) LinearProgressIndicator(Modifier.align(Alignment.BottomCenter).fillMaxWidth(), color = LiveNeon)
         }
         if (total > 0) {
-            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-                AnimatedContent(targetState = percent, transitionSpec = { fadeIn(tween(vyroxMotionDuration(context, 160))) togetherWith fadeOut(tween(vyroxMotionDuration(context, 120))) }, label = "percentCounter") { value -> Text("$value% COMPLETE", color = LiveNeon, fontWeight = FontWeight.Bold, fontSize = 11.sp) }
-                AnimatedContent(targetState = completed, transitionSpec = { fadeIn(tween(vyroxMotionDuration(context, 140))) togetherWith fadeOut(tween(vyroxMotionDuration(context, 100))) }, label = "strokeCounter") { value -> Text("$value / $total strokes", color = LiveMuted, fontSize = 10.sp) }
+            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
+                Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                    AnimatedContent(targetState = percent, transitionSpec = { fadeIn(tween(vyroxMotionDuration(context, 160))) togetherWith fadeOut(tween(vyroxMotionDuration(context, 120))) }, label = "percentCounter") { value -> Text("$value% COMPLETE", color = LiveNeon, fontWeight = FontWeight.Bold, fontSize = 11.sp) }
+                    AnimatedContent(targetState = completed, transitionSpec = { fadeIn(tween(vyroxMotionDuration(context, 140))) togetherWith fadeOut(tween(vyroxMotionDuration(context, 100))) }, label = "strokeCounter") { value -> Text("$value / $total strokes", color = LiveMuted, fontSize = 10.sp) }
+                }
+                val ringProgress by animateFloatAsState(completed.toFloat() / total, tween(vyroxMotionDuration(context, 420)), label = "liveProgressRing")
+                Box(Modifier.size(42.dp), contentAlignment = Alignment.Center) {
+                    CircularProgressIndicator(progress = { ringProgress }, modifier = Modifier.fillMaxSize(),
+                        color = LiveNeon, trackColor = LiveNeon.copy(alpha = .13f), strokeWidth = 3.dp)
+                    Text("$percent%", color = LiveNeon, fontSize = 9.sp, fontWeight = FontWeight.ExtraBold)
+                }
             }
             val animatedProgress by animateFloatAsState(completed.toFloat() / total, tween(vyroxMotionDuration(context, 420)), label = "liveProgressFill")
             LinearProgressIndicator(progress = { animatedProgress }, modifier = Modifier.fillMaxWidth().height(5.dp), color = Color(0xFFBFC7D0))
