@@ -6,6 +6,7 @@ import android.os.Build
 import android.provider.Settings
 import android.widget.Toast
 import androidx.compose.foundation.background
+import androidx.compose.foundation.gestures.detectHorizontalDragGestures
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.animateContentSize
@@ -267,7 +268,7 @@ private fun VyroxAppShellContent(theme: String, onThemeChange: (String) -> Unit)
         modifier = Modifier.pointerInput(drawer) {
             var edgeDrag = false
             var dragged = 0f
-            androidx.compose.foundation.gestures.detectHorizontalDragGestures(
+            detectHorizontalDragGestures(
                 onDragStart = { start -> edgeDrag = start.x <= 28.dp.toPx(); dragged = 0f },
                 onHorizontalDrag = { _, amount ->
                     if (edgeDrag) {
