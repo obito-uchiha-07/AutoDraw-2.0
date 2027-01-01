@@ -52,7 +52,7 @@ fun VyroxLiveCenter(
         .border(1.dp, LiveNeon.copy(alpha = .48f), RoundedCornerShape(5.dp)).padding(horizontal = 10.dp, vertical = 9.dp),
         verticalArrangement = Arrangement.spacedBy(7.dp)) {
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
-            Text("LIVE DRAWING STUDIO", color = LiveNeon, fontSize = VyroxDesign.TYPE_SECTION.sp, fontWeight = FontWeight.Black, letterSpacing = 1.sp)
+            Text("LIVE EXECUTION STATUS", color = LiveNeon, fontSize = VyroxDesign.TYPE_SECTION.sp, fontWeight = FontWeight.Black, letterSpacing = 1.sp)
             Text(status, color = statusColor, fontSize = VyroxDesign.TYPE_BODY.sp, fontWeight = FontWeight.ExtraBold)
         }
         Text("$currentMode  ·  $currentSubMode", color = LiveMuted, fontSize = VyroxDesign.TYPE_BODY.sp)
