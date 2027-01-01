@@ -237,7 +237,7 @@ private fun savedProjectImageExtension(path: String): String {
 }
 
 @Composable
-fun VyroxDashboard(page: String = "DRAWING", modifier: Modifier = Modifier, refreshSignal: Int = 0) {
+fun VyroxDashboard(page: String = "DRAWING", modifier: Modifier = Modifier) {
     val context = LocalContext.current
     val adjustmentPrefs = remember(context) {
         context.getSharedPreferences("vyrox_image_adjustments", android.content.Context.MODE_PRIVATE)
@@ -696,20 +696,7 @@ fun VyroxDashboard(page: String = "DRAWING", modifier: Modifier = Modifier, refr
         }
     }
 
-    LaunchedEffect(refreshSignal) {
-        if (refreshSignal > 0) {
-            savedProjects = VyroxProjectStore.list(context)
-            selectedProjectIds = selectedProjectIds.intersect(savedProjects.map { it.id }.toSet())
-            accessibilityEnabled = isVyroxAccessibilityEnabled(context)
-            drawingSpeed = VyroxDrawingSpeed.normalize(drawingPrefs.getFloat("default_speed", VyroxDrawingSpeed.DEFAULT))
-            completedStrokes = VyroxDrawingSession.completed
-            drawingActive = VyroxDrawingSession.running
-            drawingPaused = VyroxDrawingSession.paused || VyroxDrawingSession.awaitingColor
-            VyroxNoticeBus.show("SCREEN REFRESHED")
-        }
-    }
-
-    // Mirror the real Accessibility service checkpoint. Never simulate drawing
+     // Mirror the real Accessibility service checkpoint. Never simulate drawing
     // progress locally: the UI must only advance after Android confirms a gesture.
     LaunchedEffect(strokePlan) {
         while (true) {
@@ -734,44 +721,7 @@ fun VyroxDashboard(page: String = "DRAWING", modifier: Modifier = Modifier, refr
     // Cache the Compose bitmap wrapper so progress updates do not recreate it.
     val previewImage = remember(processedPreview) { processedPreview?.asImageBitmap() }
     val dashboardColorScheme = MaterialTheme.colorScheme.copy(primary = Neon, secondary = Cyan)
-    var pullDistance by remember { mutableFloatStateOf(0f) }
-    var isRefreshing by remember { mutableStateOf(false) }
-    val refreshScope = rememberCoroutineScope()
-    val refreshThresholdPx = with(androidx.compose.ui.platform.LocalDensity.current) { 84.dp.toPx() }
-    val refreshConnection = remember(refreshThresholdPx) {
-        object : NestedScrollConnection {
-            override fun onPostScroll(consumed: Offset, available: Offset, source: NestedScrollSource): Offset {
-                if (source == NestedScrollSource.UserInput && available.y > 0f && !isRefreshing) {
-                    pullDistance = (pullDistance + available.y).coerceAtMost(refreshThresholdPx * 1.5f)
-                } else if (available.y < 0f) {
-                    pullDistance = 0f
-                }
-                return Offset.Zero
-            }
-
-            override suspend fun onPostFling(consumed: Velocity, available: Velocity): Velocity {
-                val shouldRefresh = pullDistance >= refreshThresholdPx && !isRefreshing
-                pullDistance = 0f
-                if (shouldRefresh) {
-                    isRefreshing = true
-                    refreshScope.launch {
-                        savedProjects = VyroxProjectStore.list(context)
-                        selectedProjectIds = selectedProjectIds.intersect(savedProjects.map { it.id }.toSet())
-                        accessibilityEnabled = isVyroxAccessibilityEnabled(context)
-                        drawingSpeed = VyroxDrawingSpeed.normalize(drawingPrefs.getFloat("default_speed", VyroxDrawingSpeed.DEFAULT))
-                        completedStrokes = VyroxDrawingSession.completed
-                        drawingActive = VyroxDrawingSession.running
-                        drawingPaused = VyroxDrawingSession.paused || VyroxDrawingSession.awaitingColor
-                        delay(280)
-                        isRefreshing = false
-                        VyroxNoticeBus.show("SCREEN REFRESHED")
-                    }
-                }
-                return Velocity.Zero
-            }
-        }
-    }
-    MaterialTheme(colorScheme = dashboardColorScheme) {
+     MaterialTheme(colorScheme = dashboardColorScheme) {
         Box(
             modifier.fillMaxSize()
                 .background(
@@ -818,34 +768,8 @@ fun VyroxDashboard(page: String = "DRAWING", modifier: Modifier = Modifier, refr
                         else -> Unit
                     }
                 }
-                .nestedScroll(refreshConnection)
-        ) {
-            if (pullDistance > 0f || isRefreshing) {
-                Surface(
-                    modifier = Modifier.align(Alignment.TopCenter).padding(top = 7.dp),
-                    color = MaterialTheme.colorScheme.surfaceVariant,
-                    contentColor = MaterialTheme.colorScheme.onSurface,
-                    shape = RoundedCornerShape(22.dp),
-                    shadowElevation = 5.dp
-                ) {
-                    Row(
-                        Modifier.padding(horizontal = 12.dp, vertical = 7.dp),
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(7.dp)
-                    ) {
-                        if (isRefreshing) {
-                            CircularProgressIndicator(Modifier.size(14.dp), strokeWidth = 1.7.dp, color = Neon)
-                        } else {
-                            Text(if (pullDistance >= refreshThresholdPx) "↓" else "⌄", color = Neon, fontWeight = FontWeight.Bold)
-                        }
-                        Text(
-                            if (isRefreshing) "REFRESHING…" else if (pullDistance >= refreshThresholdPx) "RELEASE TO REFRESH" else "PULL TO REFRESH",
-                            fontSize = 9.sp, fontWeight = FontWeight.Bold
-                        )
-                    }
-                }
-            }
-            Column(
+         ) {
+             Column(
                 Modifier.fillMaxSize()
                     .padding(horizontal = 10.dp, vertical = 8.dp),
                 verticalArrangement = Arrangement.spacedBy(8.dp)
