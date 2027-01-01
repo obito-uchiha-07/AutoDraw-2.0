@@ -87,8 +87,6 @@ dependencies {
     implementation("androidx.compose.material:material-icons-extended")
 
     implementation("androidx.lifecycle:lifecycle-runtime-ktx:2.8.7")
-    // Load user-selected profile screenshots in the registration confirmation card.
-    implementation("io.coil-kt:coil-compose:2.7.0")
 
     // Bundled on-device face detection for detail protection (no cloud image upload).
     implementation("com.google.mlkit:face-detection:16.1.7")
