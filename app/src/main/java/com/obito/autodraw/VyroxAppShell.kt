@@ -126,12 +126,20 @@ fun VyroxAppShell() {
         }
     }
      MaterialTheme(colorScheme = scheme) {
+        var showCinematicIntro by remember { mutableStateOf(true) }
+        LaunchedEffect(Unit) {
+            kotlinx.coroutines.delay(1750)
+            showCinematicIntro = false
+        }
         Box(Modifier.fillMaxSize()) {
             VyroxAppShellContent(theme, onThemeChange = { selected ->
                 theme = selected
                 uiPrefs.edit().putString("theme", selected).apply()
             })
             VyroxAnimatedNoticeHost()
+            if (showCinematicIntro) {
+                Box(Modifier.fillMaxSize()) { VyroxCinematicIntro() }
+            }
          }
     }
 }
@@ -197,7 +205,7 @@ private fun VyroxCinematicIntro() {
 private fun VyroxAppShellContent(theme: String, onThemeChange: (String) -> Unit) {
     val context = LocalContext.current
     var page by rememberSaveable { mutableStateOf(VyroxPage.HOME) }
-    var dashboardRefreshSignal by remember { mutableIntStateOf(0) }
+    // Refresh UI was removed; permission state still updates automatically on resume.
     val drawer = rememberDrawerState(DrawerValue.Closed)
     val scope = rememberCoroutineScope()
     val setupPrefs = remember(context) { context.getSharedPreferences("vyrox_permission_setup", android.content.Context.MODE_PRIVATE) }
@@ -317,9 +325,12 @@ private fun VyroxAppShellContent(theme: String, onThemeChange: (String) -> Unit)
                         VyroxPage.SMART_FRAME, VyroxPage.DRAWING_VIEW -> Brush.linearGradient(
                             listOf(Color(0xFF07090D), Color(0xFF171D25), Color(0xFF090C10))
                         )
-                        VyroxPage.SETTINGS, VyroxPage.HELP, VyroxPage.QUEUE -> Brush.radialGradient(
-                            colors = listOf(Color(0xFF56616D).copy(alpha = .17f), Color(0xFF252C34).copy(alpha = .12f), Color(0xFF090C10)),
-                            center = androidx.compose.ui.geometry.Offset(0f, 0f), radius = 1250f
+                        VyroxPage.SETTINGS, VyroxPage.QUEUE -> Brush.radialGradient(
+                            colors = listOf(Color(0xFF697581).copy(alpha = .13f), Color(0xFF252C34).copy(alpha = .15f), Color(0xFF090C10)),
+                            center = androidx.compose.ui.geometry.Offset(size.width * .82f, size.height * .18f), radius = 1250f
+                        )
+                        VyroxPage.HELP -> Brush.linearGradient(
+                            listOf(Color(0xFF050608), Color(0xFF20252B), Color(0xFF0B0E12), Color(0xFF171C22))
                         )
                         VyroxPage.HOME -> Brush.linearGradient(
                             listOf(Color(0xFF090C10), Color(0xFF303943), Color(0xFF151B22), Color(0xFF080B0F))
@@ -360,8 +371,8 @@ private fun VyroxAppShellContent(theme: String, onThemeChange: (String) -> Unit)
                                 radius = size.minDimension * .72f
                             ))
                         }
-                        VyroxPage.SETTINGS, VyroxPage.HELP, VyroxPage.QUEUE -> {
-                            // Silver-smoke layers are soft radial fields rather than costly blur effects.
+                        VyroxPage.SETTINGS, VyroxPage.QUEUE -> {
+                            // Silver-smoke layers for settings and queue.
                             drawRect(Brush.radialGradient(
                                 listOf(Color(0xFFADB7C1).copy(alpha = .075f), Color.Transparent),
                                 center = androidx.compose.ui.geometry.Offset(size.width * .82f, size.height * .24f),
@@ -372,6 +383,16 @@ private fun VyroxAppShellContent(theme: String, onThemeChange: (String) -> Unit)
                                 center = androidx.compose.ui.geometry.Offset(size.width * .12f, size.height * .76f),
                                 radius = size.minDimension * .82f
                             ))
+                        }
+                        VyroxPage.HELP -> {
+                            // Help uses a distinct graphite field with subtle diagonal metallic streaks.
+                            val streak = Color(0xFFBFC7D0).copy(alpha = .035f)
+                            for (i in -4..8) {
+                                val x = size.width * (i / 5f)
+                                drawLine(streak, androidx.compose.ui.geometry.Offset(x, 0f),
+                                    androidx.compose.ui.geometry.Offset(x + size.height * .55f, size.height),
+                                    strokeWidth = 10.dp.toPx())
+                            }
                         }
                         else -> Unit
                     }
@@ -396,24 +417,12 @@ private fun VyroxAppShellContent(theme: String, onThemeChange: (String) -> Unit)
                     }
                     Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(1.dp)) {
                         Text(
-                            if (page == VyroxPage.HOME) "VYROX-DRAW" else page.label.uppercase(),
+                            if (page == VyroxPage.HOME) "VYROX" else page.label.uppercase(),
                             color = ShellText, fontSize = VyroxDesign.TYPE_SECTION.sp, fontWeight = FontWeight.ExtraBold,
                             letterSpacing = .7.sp, maxLines = 1, softWrap = false
                         )
                     }
-                    if (!needsPermissionSetup) {
-                        TextButton(
-                            onClick = {
-                                refreshSetupPermissions()
-                                dashboardRefreshSignal += 1
-                                page = VyroxPage.HOME
-                            },
-                            contentPadding = PaddingValues(horizontal = 5.dp, vertical = 2.dp)
-                        ) {
-                            Text("↻", color = ShellBlue, fontSize = 20.sp, fontWeight = FontWeight.Bold)
-                        }
-                    }
-                    if (!needsPermissionSetup && page != VyroxPage.DRAWING_VIEW) {
+                     if (!needsPermissionSetup && page != VyroxPage.DRAWING_VIEW) {
                         FloatingLauncherControls(compact = true)
                     }
                 }
@@ -461,7 +470,7 @@ private fun VyroxAppShellContent(theme: String, onThemeChange: (String) -> Unit)
                             else -> page.name
                         },
                         modifier = if (dashboardPage) Modifier.fillMaxSize() else Modifier.size(0.dp),
-                        refreshSignal = dashboardRefreshSignal
+                        refreshSignal = 0
                     )
                     AnimatedContent(
                         targetState = page,
