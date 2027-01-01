@@ -629,13 +629,13 @@ class VyroxFloatingService : Service() {
         view.animate()
             .translationX(dp(2).toFloat())
             .translationY(-dp(2).toFloat())
-            .setDuration(115L)
+            .setDuration(motionDuration(115L))
             .setInterpolator(OvershootInterpolator(1.15f))
             .withEndAction {
                 view.animate()
                     .translationX(0f)
                     .translationY(0f)
-                    .setDuration(145L)
+                    .setDuration(motionDuration(145L))
                     .setInterpolator(OvershootInterpolator(.65f))
                     .start()
             }
