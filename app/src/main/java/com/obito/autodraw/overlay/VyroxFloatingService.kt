@@ -69,7 +69,7 @@ class VyroxFloatingService : Service() {
     private val cyan = Color.rgb(191, 199, 208)
     private val accentBlue = Color.rgb(133, 143, 154)
     private val controllerOpacity: Float
-        get() = prefs.getFloat("controller_opacity", 0.94f).coerceIn(0.70f, 1f)
+        get() = 1f
     private var pauseButton: TextView? = null
     private var lastLiveColorIndex: Int = Int.MIN_VALUE
     private var bubblePulseAnimator: ValueAnimator? = null
@@ -160,8 +160,9 @@ class VyroxFloatingService : Service() {
      * touch-through while automated drawing is actively dispatching.
      */
     private fun syncControllerTouchThrough(force: Boolean? = null) {
-        val shouldPassTouches = force ?: (VyroxDrawingSession.running &&
-            !VyroxDrawingSession.paused && !VyroxDrawingSession.awaitingColor)
+        // Keep the expanded controller touchable during execution so PAUSE is always reachable.
+        // Its compact panel blocks only its own small rectangle; the drawing canvas remains usable elsewhere.
+        val shouldPassTouches = false
         if (controllerTouchThrough == shouldPassTouches) return
         val lp = params ?: return
         lp.flags = if (shouldPassTouches) {
@@ -173,7 +174,7 @@ class VyroxFloatingService : Service() {
         // overlay. Keep combined obscuring opacity safely below 0.8 while
         // drawing; restore the normal opacity when the controller is touchable.
         // Keep the controller clearly visible while remaining under Android 12+'s 0.8 obscuring-opacity threshold.
-        lp.alpha = if (shouldPassTouches) minOf(controllerOpacity, 0.79f) else controllerOpacity
+        lp.alpha = 1f
         root?.let { view -> runCatching { wm.updateViewLayout(view, lp) } }
         controllerTouchThrough = shouldPassTouches
     }
@@ -285,7 +286,7 @@ class VyroxFloatingService : Service() {
             }
             addView(avatar, FrameLayout.LayoutParams(-1, -1))
         }
-        val bubbleSize = 44
+        val bubbleSize = 36
         addOverlay(bubble, dp(bubbleSize), dp(bubbleSize), bubble, compact = true)
         animateOverlayEntrance(bubble, 190L)
         animateBubblePulse(bubble)
@@ -335,13 +336,13 @@ class VyroxFloatingService : Service() {
             orientation = LinearLayout.HORIZONTAL
             gravity = Gravity.CENTER_VERTICAL
         }
-        val title = label("VYROX DRAW", 10f).apply {
+        val title = label("DRAW CONTROL", 8f).apply {
             typeface = android.graphics.Typeface.DEFAULT_BOLD
         }
-        header.addView(title, LinearLayout.LayoutParams(0, dp(22), 1f))
+        header.addView(title, LinearLayout.LayoutParams(0, dp(20), 1f))
         val collapse = label("—", 16f)
         collapse.setOnClickListener { animateCollapseToBubble(panel) }
-        header.addView(collapse, LinearLayout.LayoutParams(dp(26), dp(23)))
+        header.addView(collapse, LinearLayout.LayoutParams(dp(24), dp(21)))
         panel.addView(header)
 
         val stats = label(progressText(), 8f).apply {
@@ -413,7 +414,7 @@ class VyroxFloatingService : Service() {
                 Toast.makeText(this@VyroxFloatingService, VyroxDrawingSession.status, Toast.LENGTH_LONG).show()
             }
         }
-        controls.addView(toggle, LinearLayout.LayoutParams(0, dp(30), 1.2f).apply {
+        controls.addView(toggle, LinearLayout.LayoutParams(0, dp(26), 1.2f).apply {
             setMargins(0, 0, dp(4), 0)
         })
 
@@ -421,11 +422,11 @@ class VyroxFloatingService : Service() {
             textSize = 8f
             visibility = if (paletteMode) View.VISIBLE else View.GONE
         }
-        controls.addView(showPalette, LinearLayout.LayoutParams(0, dp(30), 1f).apply {
+        controls.addView(showPalette, LinearLayout.LayoutParams(0, dp(26), 1f).apply {
             setMargins(0, 0, dp(4), 0)
         })
 
-        panel.addView(controls, LinearLayout.LayoutParams(-1, dp(33)))
+        panel.addView(controls, LinearLayout.LayoutParams(-1, dp(29)))
 
         val colourPrompt = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
@@ -651,8 +652,8 @@ class VyroxFloatingService : Service() {
         refresh.post(refreshTask)
 
         val screenW = resources.displayMetrics.widthPixels
-        val maxWidth = (screenW * 0.76f).toInt()
-        val w = (screenW * 0.72f).toInt().coerceIn(dp(164), maxWidth)
+        val maxWidth = (screenW * 0.68f).toInt()
+        val w = (screenW * 0.64f).toInt().coerceIn(dp(176), maxWidth)
         addOverlay(panel, w, -2, header)
         animateOverlayEntrance(panel, 210L)
         header.setOnTouchListener { _, event ->
