@@ -336,7 +336,7 @@ private fun VyroxAppShellContent(theme: String, onThemeChange: (String) -> Unit)
                         )
                         VyroxPage.SETTINGS, VyroxPage.QUEUE -> Brush.radialGradient(
                             colors = listOf(Color(0xFF697581).copy(alpha = .13f), Color(0xFF252C34).copy(alpha = .15f), Color(0xFF090C10)),
-                            center = androidx.compose.ui.geometry.Offset(size.width * .82f, size.height * .18f), radius = 1250f
+                            radius = 1250f
                         )
                         VyroxPage.HELP -> Brush.linearGradient(
                             listOf(Color(0xFF050608), Color(0xFF20252B), Color(0xFF0B0E12), Color(0xFF171C22))
