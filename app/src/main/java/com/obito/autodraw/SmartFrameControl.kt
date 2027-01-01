@@ -19,7 +19,6 @@ import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
@@ -37,10 +36,13 @@ fun SmartDrawingFrameControl(modifier: Modifier = Modifier, onSaveAndExit: () ->
     var cursorSize by remember(framePrefs) {
         mutableIntStateOf(framePrefs.getInt("cursor_size_dp", 34).coerceIn(22, 58))
     }
-    val allowed = Build.VERSION.SDK_INT < Build.VERSION_CODES.M || Settings.canDrawOverlays(context)
+    var allowed by remember(context) {
+        mutableStateOf(Build.VERSION.SDK_INT < Build.VERSION_CODES.M || Settings.canDrawOverlays(context))
+    }
     LaunchedEffect(Unit) {
         while (true) {
             enabled = framePrefs.getBoolean("enabled", false)
+            allowed = Build.VERSION.SDK_INT < Build.VERSION_CODES.M || Settings.canDrawOverlays(context)
             delay(300)
         }
     }
