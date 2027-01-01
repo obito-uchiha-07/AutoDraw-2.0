@@ -90,16 +90,19 @@ fun FloatingLauncherControls(modifier: Modifier = Modifier, compact: Boolean = f
         label = "floating-switch-press"
     )
     val pulseTransition = rememberInfiniteTransition(label = "controllerGlow")
-    val glowPulse by pulseTransition.animateFloat(
+    val animatedGlow by pulseTransition.animateFloat(
         initialValue = 7f, targetValue = 14f,
         animationSpec = infiniteRepeatable(tween(vyroxMotionDuration(context, 1100).coerceAtLeast(1)), RepeatMode.Reverse),
         label = "controllerGlowPulse"
     )
-    val shineOffset by pulseTransition.animateFloat(
+    val animatedShine by pulseTransition.animateFloat(
         initialValue = -72f, targetValue = 72f,
         animationSpec = infiniteRepeatable(tween(vyroxMotionDuration(context, 1650).coerceAtLeast(1)), RepeatMode.Restart),
         label = "floatingMetallicShine"
     )
+    // Avoid running infinite 1 ms loops when Android's animator scale is zero.
+    val glowPulse = if (motionEnabled) animatedGlow else 7f
+    val shineOffset = if (motionEnabled) animatedShine else 0f
     val trackOn by animateColorAsState(
         targetValue = if (enabled) Color(0xFF303943) else Color(0xFF20262D),
         animationSpec = tween(vyroxMotionDuration(context, 170)),
