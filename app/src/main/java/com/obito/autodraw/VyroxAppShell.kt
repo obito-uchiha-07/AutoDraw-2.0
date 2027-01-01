@@ -954,7 +954,7 @@ private fun HelpSupportPage() {
                     modifier = Modifier.background(ShellViolet.copy(alpha = .16f), RoundedCornerShape(5.dp)).padding(horizontal = 8.dp, vertical = 5.dp))
             }
             HorizontalDivider(color = ShellViolet.copy(alpha = .28f))
-            Text("WEPLAY ID", color = ShellMuted, fontSize = 9.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.3.sp)
+            Text("OFFICIAL OWNER · WEPLAY ID", color = ShellMuted, fontSize = 9.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.3.sp)
             Row(
                 Modifier.fillMaxWidth().background(Color.Black.copy(alpha = .22f), RoundedCornerShape(9.dp))
                     .border(1.dp, ShellViolet.copy(alpha = .32f), RoundedCornerShape(9.dp))
@@ -991,7 +991,7 @@ private fun HelpSupportPage() {
                 "1. Tap COPY ID above.",
                 "2. Open the WePlay app.",
                 "3. Search for WePlay ID 384969427.",
-                "4. Find Obito Uchiha and send a message on WePlay."
+                "4. Search for Obito Uchiha and send a message on WePlay."
             ).forEach { step ->
                 Row(horizontalArrangement = Arrangement.spacedBy(9.dp), verticalAlignment = Alignment.Top) {
                     Box(Modifier.padding(top = 4.dp).size(5.dp).background(ShellViolet, RoundedCornerShape(50)))
