@@ -405,6 +405,25 @@ private fun SmartDrawingFramePage(onSaveAndExit: () -> Unit) {
 
 @Composable
 private fun VyroxSettingsPage(theme: String, onThemeChange: (String) -> Unit) {
+    val context = LocalContext.current
+    val drawingPrefs = remember(context) {
+        context.getSharedPreferences("vyrox_drawing_settings", android.content.Context.MODE_PRIVATE)
+    }
+    val uiPrefs = remember(context) {
+        context.getSharedPreferences("vyrox_ui_settings", android.content.Context.MODE_PRIVATE)
+    }
+    var drawingSpeed by remember(drawingPrefs) {
+        mutableFloatStateOf(drawingPrefs.getFloat("default_speed", 12.5f).coerceIn(1f, 15f))
+    }
+    var keepScreenOn by remember(uiPrefs) {
+        mutableStateOf(uiPrefs.getBoolean("keep_screen_on", false))
+    }
+    SideEffect {
+        (context as? android.app.Activity)?.window?.let { window ->
+            if (keepScreenOn) window.addFlags(android.view.WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
+            else window.clearFlags(android.view.WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
+        }
+    }
     Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(16.dp),
         verticalArrangement = Arrangement.spacedBy(12.dp)) {
         ShellCard("Appearance", "Interface appearance", "◐") {
@@ -413,6 +432,53 @@ private fun VyroxSettingsPage(theme: String, onThemeChange: (String) -> Unit) {
                     FilterChip(selected = theme == option, onClick = { onThemeChange(option) }, label = { Text(option) })
                 }
             }
+        }
+        ShellCard("Drawing Speed", "Default pace used for new drawing sessions", "↗") {
+            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically) {
+                Text("PRECISE", color = ShellMuted, fontSize = 9.sp, fontWeight = FontWeight.Bold)
+                Text("%.1f / 15".format(drawingSpeed), color = ShellText, fontSize = 18.sp, fontWeight = FontWeight.Black)
+                Text("FAST", color = ShellMuted, fontSize = 9.sp, fontWeight = FontWeight.Bold)
+            }
+            Slider(value = drawingSpeed, onValueChange = {
+                drawingSpeed = kotlin.math.round(it * 2f) / 2f
+                drawingPrefs.edit().putFloat("default_speed", drawingSpeed).apply()
+                VyroxDrawingSession.updateMasterSpeed(drawingSpeed)
+            }, valueRange = 1f..15f, steps = 27)
+            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                listOf("SLOW" to 4f, "BALANCED" to 8f, "FAST" to 12f).forEach { (label, value) ->
+                    OutlinedButton(onClick = {
+                        drawingSpeed = value
+                        drawingPrefs.edit().putFloat("default_speed", value).apply()
+                        VyroxDrawingSession.updateMasterSpeed(value)
+                    }, modifier = Modifier.weight(1f).height(34.dp),
+                        contentPadding = PaddingValues(horizontal = 4.dp, vertical = 0.dp)) {
+                        Text(label, fontSize = 8.sp, fontWeight = FontWeight.Bold)
+                    }
+                }
+            }
+        }
+        ShellCard("Display", "Keep VYROX visible while you work", "◉") {
+            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically) {
+                Column(Modifier.weight(1f)) {
+                    Text("Keep screen on", color = ShellText, fontSize = 12.sp, fontWeight = FontWeight.Bold)
+                    Text("Prevents the display from sleeping while VYROX is open.", color = ShellMuted, fontSize = 10.sp)
+                }
+                Switch(checked = keepScreenOn, onCheckedChange = {
+                    keepScreenOn = it
+                    uiPrefs.edit().putBoolean("keep_screen_on", it).apply()
+                })
+            }
+        }
+        ShellCard("Device Permissions", "Manage optional background and notification access", "⚙") {
+            OutlinedButton(onClick = {
+                context.startActivity(Intent(Settings.ACTION_APP_NOTIFICATION_SETTINGS)
+                    .putExtra(Settings.EXTRA_APP_PACKAGE, context.packageName))
+            }, modifier = Modifier.fillMaxWidth()) { Text("NOTIFICATION SETTINGS") }
+            OutlinedButton(onClick = {
+                context.startActivity(Intent(Settings.ACTION_IGNORE_BATTERY_OPTIMIZATION_SETTINGS))
+            }, modifier = Modifier.fillMaxWidth()) { Text("BATTERY / BACKGROUND SETTINGS") }
         }
     }
 }
