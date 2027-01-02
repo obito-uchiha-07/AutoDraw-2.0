@@ -46,11 +46,16 @@ object WePlayWebViewScraper {
      * profile fields rendered by the page after a UID lookup. No credentials,
      * cookies, external server, or app-side network endpoint are used.
      */
-    suspend fun lookup(uid: String, webViewHost: WebView): WePlayData =
-        withContext(Dispatchers.Main.immediate) {
+    suspend fun lookup(
+        uid: String,
+        webViewHost: WebView,
+        onLog: (String) -> Unit = {}
+    ): WePlayData = withContext(Dispatchers.Main.immediate) {
+            onLog("START: lookup requested for ID $uid")
             require(uid.length in 6..15 && uid.all(Char::isDigit)) {
                 "Enter a valid 6–15 digit WePlay ID."
             }
+            onLog("VALIDATION: ID format accepted")
 
             webViewHost.settings.apply {
                 javaScriptEnabled = true
@@ -60,10 +65,16 @@ object WePlayWebViewScraper {
                 userAgentString = DESKTOP_UA
             }
 
+            onLog("WEBVIEW: JavaScript and DOM storage enabled")
+            onLog("PAGE: Loading $TARGET_URL")
             withTimeout(PAGE_TIMEOUT_MS) {
                 suspendCancellableCoroutine<Unit> { continuation ->
                     webViewHost.webViewClient = object : WebViewClient() {
+                        override fun onPageStarted(view: WebView, url: String, favicon: android.graphics.Bitmap?) {
+                            onLog("PAGE: Started loading")
+                        }
                         override fun onPageFinished(view: WebView, url: String) {
+                            onLog("PAGE: Finished loading")
                             if (continuation.isActive) continuation.resume(Unit)
                         }
 
@@ -75,8 +86,9 @@ object WePlayWebViewScraper {
                             failingUrl: String
                         ) {
                             if (failingUrl.startsWith("https://weplayapp.com") && continuation.isActive) {
+                                onLog("ERROR: Main page load failed ($errorCode): $description")
                                 continuation.resumeWithException(
-                                    IllegalStateException("WePlay page could not be loaded.")
+                                    IllegalStateException("WePlay page could not be loaded ($errorCode): $description")
                                 )
                             }
                         }
@@ -87,8 +99,9 @@ object WePlayWebViewScraper {
                             error: WebResourceError
                         ) {
                             if (request.isForMainFrame && continuation.isActive) {
+                                onLog("ERROR: Main frame load failed (${error.errorCode}): ${error.description}")
                                 continuation.resumeWithException(
-                                    IllegalStateException("WePlay page could not be loaded.")
+                                    IllegalStateException("WePlay page could not be loaded (${error.errorCode}): ${error.description}")
                                 )
                             }
                         }
@@ -99,18 +112,35 @@ object WePlayWebViewScraper {
             }
 
             // Allow the page's client-side framework to hydrate before interacting.
+            onLog("PAGE: Waiting for client-side page initialization")
             delay(800L)
-            evaluate(webViewHost, buildSubmitScript(uid))
+            val submitResult = evaluate(webViewHost, buildSubmitScript(uid))
+            onLog("LOOKUP: Submit script result = ${submitResult.take(180)}")
+            if (submitResult.contains("INPUT_NOT_FOUND")) {
+                onLog("ERROR: WePlay ID input field was not found; page selectors may have changed")
+                throw IllegalStateException("WePlay ID input field was not found on the page.")
+            }
+            onLog("LOOKUP: ID submitted; waiting for profile response")
 
             val startedAt = android.os.SystemClock.elapsedRealtime()
             var retriedEnter = false
             var latest: WePlayData? = null
 
+            var fieldLogSent = false
             withTimeout(RESULT_TIMEOUT_MS) {
                 while (android.os.SystemClock.elapsedRealtime() - startedAt < RESULT_TIMEOUT_MS) {
                     val result = evaluate(webViewHost, POLL_SCRIPT)
+                    val json = runCatching { JSONObject(result) }.getOrNull()
+                    if (!fieldLogSent && json != null) {
+                        val nicknameFound = json.optString("nickname").isNotBlank()
+                        val charmFound = json.optString("charm").isNotBlank()
+                        val photoFound = json.optString("profile_pic_url").isNotBlank()
+                        onLog("EXTRACT: nickname=${if (nicknameFound) "FOUND" else "MISSING"}, charms=${if (charmFound) "FOUND" else "MISSING"}, photo=${if (photoFound) "FOUND" else "MISSING"}")
+                        fieldLogSent = true
+                    }
                     val data = parseResult(uid, result)
                     if (data != null) {
+                        onLog("VERIFY: Profile fields accepted; UID matched requested ID")
                         latest = data
                         break
                     }
@@ -124,7 +154,10 @@ object WePlayWebViewScraper {
                 }
             }
 
-            latest ?: throw IllegalStateException("WePlay did not return a verified profile for this ID.")
+            latest ?: run {
+                onLog("ERROR: No complete verified profile returned before timeout")
+                throw IllegalStateException("WePlay did not return a verified profile for this ID. Check page selectors or the site's response.")
+            }
         }
 
     private suspend fun evaluate(webView: WebView, script: String): String =
