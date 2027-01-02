@@ -1194,7 +1194,7 @@ private fun VyroxWePlayRegistrationPage(
                 setBackgroundColor(android.graphics.Color.TRANSPARENT)
             }.also { webView = it }
         },
-        modifier = Modifier.size(1.dp).alpha(0.01f)
+        modifier = Modifier.width(1365.dp).height(1.dp).alpha(0.01f)
     )
 
     val latestWebView by rememberUpdatedState(webView)
