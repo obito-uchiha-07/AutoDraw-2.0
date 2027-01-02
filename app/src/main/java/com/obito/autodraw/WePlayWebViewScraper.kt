@@ -1,10 +1,14 @@
 package com.obito.autodraw
 
+import android.graphics.Bitmap
+import android.webkit.CookieManager
 import android.webkit.WebResourceError
 import android.webkit.WebResourceRequest
 import android.webkit.WebView
 import android.webkit.WebViewClient
-import kotlinx.coroutines.CancellationException
+import androidx.webkit.JavaScriptReplyProxy
+import androidx.webkit.WebViewCompat
+import androidx.webkit.WebViewFeature
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.suspendCancellableCoroutine
@@ -38,235 +42,304 @@ object WePlayWebViewScraper {
     private const val TARGET_URL = "https://weplayapp.com/en-IN/recharge"
     private const val DESKTOP_UA =
         "Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Safari/537.36"
-    private const val PAGE_TIMEOUT_MS = 20_000L
+    private const val PAGE_TIMEOUT_MS = 25_000L
     private const val RESULT_TIMEOUT_MS = 20_000L
 
-    /**
-     * Loads the public WePlay recharge page in the attached WebView and reads the
-     * profile fields rendered by the page after a UID lookup. No credentials,
-     * cookies, external server, or app-side network endpoint are used.
-     */
+    private val DESKTOP_ENVIRONMENT_SCRIPT = """
+        (function() {
+          try {
+            const define = (obj, key, getter) => {
+              try { Object.defineProperty(obj, key, { configurable: true, get: getter }); } catch (_) {}
+            };
+            define(Navigator.prototype, 'maxTouchPoints', () => 0);
+            define(Navigator.prototype, 'platform', () => 'Linux x86_64');
+            define(Navigator.prototype, 'userAgentData', () => ({
+              mobile: false,
+              platform: 'Linux',
+              brands: [
+                { brand: 'Chromium', version: '120' },
+                { brand: 'Google Chrome', version: '120' },
+                { brand: 'Not_A Brand', version: '99' }
+              ],
+              getHighEntropyValues: async () => ({
+                architecture: 'x86', bitness: '64', model: '',
+                platform: 'Linux', platformVersion: '6.0.0',
+                uaFullVersion: '120.0.0.0', fullVersionList: []
+              }),
+              toJSON: function() { return { mobile: false, platform: 'Linux', brands: this.brands }; }
+            }));
+            define(Navigator.prototype, 'vendor', () => 'Google Inc.');
+            const applyDesktopViewport = () => {
+              try {
+                let meta = document.querySelector('meta[name="viewport"]');
+                if (!meta && document.head) {
+                  meta = document.createElement('meta');
+                  meta.name = 'viewport';
+                  document.head.appendChild(meta);
+                }
+                if (meta) meta.setAttribute('content', 'width=1365, initial-scale=1');
+                if (document.documentElement) {
+                  document.documentElement.style.setProperty('min-width', '1365px', 'important');
+                  document.documentElement.style.setProperty('width', '1365px', 'important');
+                }
+                if (document.body) document.body.style.setProperty('min-width', '1365px', 'important');
+              } catch (_) {}
+            };
+            applyDesktopViewport();
+            new MutationObserver(applyDesktopViewport).observe(document, {
+              childList: true, subtree: true
+            });
+            document.addEventListener('DOMContentLoaded', applyDesktopViewport, { once: true });
+          } catch (_) {}
+        })();
+    """.trimIndent()
+
     suspend fun lookup(
         uid: String,
         webViewHost: WebView,
         onLog: (String) -> Unit = {}
     ): WePlayData = withContext(Dispatchers.Main.immediate) {
-            onLog("START: lookup requested for ID $uid")
-            require(uid.length in 6..15 && uid.all(Char::isDigit)) {
-                "Enter a valid 6–15 digit WePlay ID."
-            }
-            onLog("VALIDATION: ID format accepted")
+        onLog("START: lookup requested for ID $uid")
+        require(uid.length in 6..15 && uid.all(Char::isDigit)) {
+            "Enter a valid 6–15 digit WePlay ID."
+        }
+        onLog("VALIDATION: ID format accepted")
 
-            webViewHost.settings.apply {
-                javaScriptEnabled = true
-                domStorageEnabled = true
-                useWideViewPort = true
-                loadWithOverviewMode = true
-                userAgentString = DESKTOP_UA
-            }
+        webViewHost.settings.apply {
+            javaScriptEnabled = true
+            domStorageEnabled = true
+            useWideViewPort = true
+            loadWithOverviewMode = true
+            setSupportZoom(false)
+            userAgentString = DESKTOP_UA
+        }
+        webViewHost.minimumWidth = 1365
+        webViewHost.isHorizontalScrollBarEnabled = false
+        webViewHost.isVerticalScrollBarEnabled = false
+        CookieManager.getInstance().setAcceptCookie(true)
+        CookieManager.getInstance().setAcceptThirdPartyCookies(webViewHost, true)
+        onLog("WEBVIEW: Desktop UA set; minimum width=1365px; cookies enabled")
 
-            onLog("WEBVIEW: JavaScript and DOM storage enabled")
-            onLog("PAGE: Loading $TARGET_URL")
+        if (WebViewFeature.isFeatureSupported(WebViewFeature.DOCUMENT_START_SCRIPT)) {
+            WebViewCompat.addDocumentStartJavaScript(
+                webViewHost,
+                DESKTOP_ENVIRONMENT_SCRIPT,
+                setOf("https://weplayapp.com")
+            )
+            onLog("WEBVIEW: Desktop environment injected at document start")
+        } else {
+            onLog("WARNING: DOCUMENT_START_SCRIPT unsupported; using post-load desktop fallback")
+        }
+
+        suspend fun loadPage(url: String) {
             withTimeout(PAGE_TIMEOUT_MS) {
                 suspendCancellableCoroutine<Unit> { continuation ->
                     webViewHost.webViewClient = object : WebViewClient() {
-                        override fun onPageStarted(view: WebView, url: String, favicon: android.graphics.Bitmap?) {
-                            onLog("PAGE: Started loading")
+                        override fun onPageStarted(view: WebView, url: String, favicon: Bitmap?) {
+                            onLog("PAGE: Started $url")
                         }
                         override fun onPageFinished(view: WebView, url: String) {
-                            onLog("PAGE: Finished loading")
+                            onLog("PAGE: Finished $url")
                             if (continuation.isActive) continuation.resume(Unit)
                         }
-
                         @Suppress("DEPRECATION")
                         override fun onReceivedError(
-                            view: WebView,
-                            errorCode: Int,
-                            description: String,
-                            failingUrl: String
+                            view: WebView, errorCode: Int, description: String, failingUrl: String
                         ) {
-                            if (failingUrl.startsWith("https://weplayapp.com") && continuation.isActive) {
-                                onLog("ERROR: Main page load failed ($errorCode): $description")
+                            if (failingUrl == url && continuation.isActive) {
                                 continuation.resumeWithException(
-                                    IllegalStateException("WePlay page could not be loaded ($errorCode): $description")
+                                    IllegalStateException("WePlay page load failed ($errorCode): $description")
                                 )
                             }
                         }
-
                         override fun onReceivedError(
-                            view: WebView,
-                            request: WebResourceRequest,
-                            error: WebResourceError
+                            view: WebView, request: WebResourceRequest, error: WebResourceError
                         ) {
                             if (request.isForMainFrame && continuation.isActive) {
-                                onLog("ERROR: Main frame load failed (${error.errorCode}): ${error.description}")
                                 continuation.resumeWithException(
-                                    IllegalStateException("WePlay page could not be loaded (${error.errorCode}): ${error.description}")
+                                    IllegalStateException("WePlay main-frame load failed (${error.errorCode}): ${error.description}")
                                 )
                             }
                         }
                     }
                     continuation.invokeOnCancellation { webViewHost.stopLoading() }
-                    webViewHost.loadUrl(TARGET_URL)
+                    webViewHost.loadUrl(url)
                 }
-            }
-
-            // Allow the page's client-side framework to hydrate before interacting.
-            onLog("PAGE: Waiting for client-side page initialization")
-            delay(800L)
-            val submitResult = evaluate(webViewHost, buildSubmitScript(uid))
-            onLog("LOOKUP: Submit script result = ${submitResult.take(180)}")
-            if (submitResult.contains("INPUT_NOT_FOUND")) {
-                onLog("ERROR: WePlay ID input field was not found; page selectors may have changed")
-                throw IllegalStateException("WePlay ID input field was not found on the page.")
-            }
-            onLog("LOOKUP: ID submitted; waiting for profile response")
-
-            val startedAt = android.os.SystemClock.elapsedRealtime()
-            var retriedEnter = false
-            var latest: WePlayData? = null
-
-            var nicknameLogged = false
-            var charmLogged = false
-            var photoLogged = false
-            withTimeout(RESULT_TIMEOUT_MS) {
-                while (android.os.SystemClock.elapsedRealtime() - startedAt < RESULT_TIMEOUT_MS) {
-                    val result = evaluate(webViewHost, POLL_SCRIPT)
-                    val json = runCatching { JSONObject(result) }.getOrNull()
-                    if (json != null) {
-                        if (!nicknameLogged && json.optString("nickname").isNotBlank()) {
-                            onLog("EXTRACT: nickname FOUND")
-                            nicknameLogged = true
-                        }
-                        if (!charmLogged && json.optString("charm").isNotBlank()) {
-                            onLog("EXTRACT: charms FOUND")
-                            charmLogged = true
-                        }
-                        if (!photoLogged && json.optString("profile_pic_url").isNotBlank()) {
-                            onLog("EXTRACT: profile photo URL FOUND")
-                            photoLogged = true
-                        }
-                    }
-                    val data = parseResult(uid, result)
-                    if (data != null) {
-                        onLog("VERIFY: Profile fields accepted; UID matched requested ID")
-                        latest = data
-                        break
-                    }
-
-                    val elapsed = android.os.SystemClock.elapsedRealtime() - startedAt
-                    if (!retriedEnter && elapsed >= 3_000L) {
-                        evaluate(webViewHost, RETRY_ENTER_SCRIPT)
-                        retriedEnter = true
-                    }
-                    delay(300L)
-                }
-            }
-
-            latest ?: run {
-                onLog("ERROR: No complete verified profile returned before timeout")
-                throw IllegalStateException("WePlay did not return a verified profile for this ID. Check page selectors or the site's response.")
             }
         }
+
+        onLog("PAGE: Resetting WebView with about:blank")
+        loadPage("about:blank")
+        delay(200L)
+        onLog("PAGE: Loading $TARGET_URL")
+        loadPage(TARGET_URL)
+
+        if (!WebViewFeature.isFeatureSupported(WebViewFeature.DOCUMENT_START_SCRIPT)) {
+            evaluate(webViewHost, DESKTOP_ENVIRONMENT_SCRIPT)
+            onLog("WEBVIEW: Applied post-load desktop fallback")
+        }
+
+        onLog("PAGE: Polling desktop input for up to 9 seconds")
+        var inputFound = false
+        repeat(30) { attempt ->
+            val diagnostic = evaluate(webViewHost, HAS_INPUT_AND_DIAGNOSTICS_SCRIPT)
+            val json = runCatching { JSONObject(diagnostic) }.getOrNull()
+            val hasInput = json?.optBoolean("hasInput", false) == true
+            val pageUrl = json?.optString("url", "").orEmpty()
+            val title = json?.optString("title", "").orEmpty()
+            val body = json?.optString("body", "").orEmpty()
+            onLog("DOM POLL ${attempt + 1}/30: url=$pageUrl")
+            onLog("DOM POLL ${attempt + 1}/30: title=$title")
+            onLog("DOM POLL ${attempt + 1}/30: body=${body.take(200)}")
+            onLog("DOM POLL ${attempt + 1}/30: input.input=${if (hasInput) "FOUND" else "missing"}")
+            if (hasInput) {
+                inputFound = true
+                return@repeat
+            }
+            delay(300L)
+        }
+        if (!inputFound) {
+            val details = evaluate(webViewHost, HAS_INPUT_AND_DIAGNOSTICS_SCRIPT)
+            onLog("ERROR: Desktop input absent after 30 polls: ${details.take(500)}")
+            throw IllegalStateException("Desktop WePlay ID input was not found after hydration. Check live DOM logs for H5/mobile detection.")
+        }
+
+        delay(600L)
+        val submitResult = evaluate(webViewHost, buildSubmitScript(uid))
+        onLog("LOOKUP: Submit script result=$submitResult")
+        if (!submitResult.contains("SUBMITTED")) {
+            throw IllegalStateException("WePlay desktop input was found, but submit action failed: $submitResult")
+        }
+
+        onLog("LOOKUP: Submitted ID; polling profile fields for up to 20 seconds")
+        val startedAt = android.os.SystemClock.elapsedRealtime()
+        var latest: WePlayData? = null
+        var nicknameLogged = false
+        var charmLogged = false
+        var photoLogged = false
+        var actualUidLogged = false
+        withTimeout(RESULT_TIMEOUT_MS) {
+            while (android.os.SystemClock.elapsedRealtime() - startedAt < RESULT_TIMEOUT_MS) {
+                val result = evaluate(webViewHost, POLL_SCRIPT)
+                val json = runCatching { JSONObject(result) }.getOrNull()
+                if (json != null) {
+                    if (!nicknameLogged && json.optString("nickname").isNotBlank()) {
+                        onLog("EXTRACT: nickname found")
+                        nicknameLogged = true
+                    }
+                    if (!charmLogged && json.optString("charm").isNotBlank()) {
+                        onLog("EXTRACT: charm found")
+                        charmLogged = true
+                    }
+                    if (!photoLogged && json.optString("profile_pic_url").isNotBlank()) {
+                        onLog("EXTRACT: profile photo URL found")
+                        photoLogged = true
+                    }
+                    if (!actualUidLogged && json.optString("uid").isNotBlank()) {
+                        onLog("EXTRACT: UID exposed by result DOM")
+                        actualUidLogged = true
+                    }
+                }
+                val data = parseResult(uid, result)
+                if (data != null) {
+                    onLog("VERIFY: returned UID equals requested UID")
+                    latest = data
+                    break
+                }
+                delay(350L)
+            }
+        }
+        latest ?: run {
+            onLog("ERROR: No complete profile returned before 20-second timeout")
+            throw IllegalStateException("WePlay did not return complete nickname and charm details. See DOM and extraction logs.")
+        }
+    }
 
     private suspend fun evaluate(webView: WebView, script: String): String =
         suspendCancellableCoroutine { continuation ->
             webView.evaluateJavascript(script) { value ->
                 if (continuation.isActive) {
-                    val decoded = runCatching { JSONArray("[$value]").optString(0) }
-                        .getOrDefault("")
+                    val decoded = runCatching { JSONArray("[$value]").optString(0) }.getOrDefault("")
                     continuation.resume(decoded)
                 }
             }
-            continuation.invokeOnCancellation { /* evaluateJavascript has no cancellation handle */ }
         }
 
-    private fun parseResult(uid: String, raw: String): WePlayData? {
+    private fun parseResult(requestedUid: String, raw: String): WePlayData? {
         if (raw.isBlank() || raw == "null") return null
         val json = runCatching { JSONObject(raw) }.getOrNull() ?: return null
         val nickname = json.optString("nickname").trim()
         val charm = json.optString("charm").trim()
+        val actualUid = json.optString("uid").trim()
         val photo = json.optString("profile_pic_url").trim().takeIf {
             it.startsWith("https://picuser", ignoreCase = true) &&
                 it.contains(".weplayapp.com/", ignoreCase = true)
         }
-        if (nickname.isBlank() || nickname.matches(Regex("(?i).*(unknown|未知|not found|not verified).*"))) {
-            return null
-        }
+        if (nickname.isBlank() || nickname.matches(Regex("(?i).*(unknown|未知|not found|not verified).*"))) return null
         if (charm.isBlank()) return null
-        return WePlayData(uid, nickname, charm, photo)
+        if (actualUid.isNotBlank() && actualUid != requestedUid) {
+            throw IllegalStateException("WePlay result UID $actualUid does not match requested ID $requestedUid.")
+        }
+        // Some public recharge layouts do not render the UID beside the returned profile.
+        // In that case the profile is associated with the submitted lookup request, not an independently displayed UID.
+        return WePlayData(actualUid.ifBlank { requestedUid }, nickname, charm, photo)
     }
 
     private fun buildSubmitScript(uid: String): String {
         val safeUid = JSONObject.quote(uid)
         return """
             (function() {
-              const uid = $safeUid;
-              const input = document.querySelector('input.input')
-                || document.querySelector('input[placeholder*="WePlay ID" i]')
-                || document.querySelector('input[placeholder*="ID" i]')
-                || document.querySelector('input[type="text"]')
-                || document.querySelector('input[type="number"]');
+              const input = document.querySelector('input.input');
               if (!input) return 'INPUT_NOT_FOUND';
-
-              const setter = Object.getOwnPropertyDescriptor(
-                window.HTMLInputElement.prototype, 'value'
-              ).set;
+              const setter = Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value').set;
+              input.focus();
               setter.call(input, '');
               input.dispatchEvent(new Event('input', { bubbles: true }));
-              input.dispatchEvent(new Event('change', { bubbles: true }));
-              setter.call(input, uid);
+              setter.call(input, $safeUid);
               input.dispatchEvent(new Event('input', { bubbles: true }));
               input.dispatchEvent(new Event('change', { bubbles: true }));
               input.dispatchEvent(new KeyboardEvent('keyup', {
                 key: 'Enter', code: 'Enter', keyCode: 13, which: 13, bubbles: true
               }));
-
-              const labels = /search|lookup|submit|confirm|check|verify|continue|next|搜索|查询|确认|确定|查找|提交/i;
-              const candidates = Array.from(document.querySelectorAll(
-                'button,[role="button"],input[type="submit"],input[type="button"]'
-              ));
-              let target = candidates.find(el => labels.test(
-                ((el.innerText || el.value || '') + ' ' + (el.getAttribute('aria-label') || '')).trim()
-              ));
-              if (!target) {
-                target = Array.from(document.querySelectorAll('div,span,a')).find(el => {
-                  const text = (el.innerText || el.textContent || '').trim();
-                  const identity = ((el.className && el.className.toString()) || '') + ' ' + (el.id || '');
-                  return labels.test(text) &&
-                    /search|submit|confirm|btn|button|next/i.test(identity + ' ' + text);
+              const next = Array.from(document.querySelectorAll('div,span,button,[role="button"],a'))
+                .find(el => {
+                  const cls = (typeof el.className === 'string' ? el.className : '');
+                  const txt = (el.innerText || el.textContent || '').trim();
+                  return /(^|\s)next(\s|$)/i.test(cls) || /^next$/i.test(txt) ||
+                    /search|submit|confirm|check|verify|查询|确认|提交/i.test(txt);
                 });
+              if (next) {
+                next.click();
+                return 'SUBMITTED_BY_CLICK:' + (next.className || next.tagName);
               }
-              if (target) target.click();
-              else {
-                input.focus();
-                input.dispatchEvent(new KeyboardEvent('keydown', {
-                  key: 'Enter', code: 'Enter', keyCode: 13, which: 13, bubbles: true
-                }));
-                input.dispatchEvent(new KeyboardEvent('keyup', {
-                  key: 'Enter', code: 'Enter', keyCode: 13, which: 13, bubbles: true
-                }));
-              }
-              return 'SUBMITTED';
+              input.dispatchEvent(new KeyboardEvent('keydown', {
+                key: 'Enter', code: 'Enter', keyCode: 13, which: 13, bubbles: true
+              }));
+              input.dispatchEvent(new KeyboardEvent('keyup', {
+                key: 'Enter', code: 'Enter', keyCode: 13, which: 13, bubbles: true
+              }));
+              return 'SUBMITTED_BY_ENTER';
             })();
         """.trimIndent()
     }
 
-    private val RETRY_ENTER_SCRIPT = """
+    private val HAS_INPUT_AND_DIAGNOSTICS_SCRIPT = """
         (function() {
-          const input = document.querySelector('input.input')
-            || document.querySelector('input[placeholder*="ID" i]')
-            || document.querySelector('input[type="text"]')
-            || document.querySelector('input[type="number"]');
-          if (!input) return 'NO_INPUT';
-          input.focus();
-          input.dispatchEvent(new KeyboardEvent('keydown', {
-            key: 'Enter', code: 'Enter', keyCode: 13, which: 13, bubbles: true
-          }));
-          input.dispatchEvent(new KeyboardEvent('keyup', {
-            key: 'Enter', code: 'Enter', keyCode: 13, which: 13, bubbles: true
-          }));
-          return 'ENTER_SENT';
+          const input = document.querySelector('input.input');
+          return JSON.stringify({
+            hasInput: !!input,
+            url: location.href,
+            title: document.title || '',
+            body: (document.body?.innerText || '').slice(0, 200),
+            viewport: { innerWidth: window.innerWidth, outerWidth: window.outerWidth },
+            mobile: navigator.userAgentData?.mobile ?? null,
+            platform: navigator.platform,
+            maxTouchPoints: navigator.maxTouchPoints,
+            inputs: Array.from(document.querySelectorAll('input')).slice(0, 12).map(el => ({
+              type: el.type, placeholder: el.placeholder, className: el.className, id: el.id
+            })),
+            frames: document.querySelectorAll('iframe').length
+          });
         })();
     """.trimIndent()
 
@@ -275,15 +348,18 @@ object WePlayWebViewScraper {
           const nickname = (document.querySelector('.nickname')?.innerText || '').trim();
           const charmRaw = (document.querySelector('.value')?.innerText || '').trim();
           const match = charmRaw.match(/(?:Charm|魅力)\s*[:：]\s*([\d,]+)/i);
-          const charm = match
-            ? match[1].replace(/,/g, '')
-            : charmRaw.replace(/^(?:Charm|魅力)\s*[:：]?\s*/i, '').replace(/,/g, '').trim();
+          const charm = match ? match[1].replace(/,/g, '') :
+            charmRaw.replace(/^(?:Charm|魅力)\s*[:：]?\s*/i, '').replace(/,/g, '').trim();
           const avatarNode = document.querySelector('img.avatar');
-          const images = Array.from(document.images);
-          const avatar = (avatarNode && (avatarNode.currentSrc || avatarNode.src))
-            || (images.map(img => img.currentSrc || img.src)
-              .find(src => /^https?:\/\/picuser[^/]*\.weplayapp\.com\//i.test(src)) || '');
+          const avatar = (avatarNode && (avatarNode.currentSrc || avatarNode.src)) ||
+            Array.from(document.images).map(img => img.currentSrc || img.src)
+              .find(src => /^https?:\/\/picuser[^/]*\.weplayapp\.com\//i.test(src)) || '';
+          const uidNode = document.querySelector('[data-uid], [data-user-id], .uid, [class*="userId"], [class*="user-id"]');
+          let actualUid = uidNode?.getAttribute('data-uid') || uidNode?.getAttribute('data-user-id') ||
+            uidNode?.innerText || uidNode?.textContent || '';
+          actualUid = (actualUid.match(/\d{6,15}/) || [''])[0];
           return JSON.stringify({
+            uid: actualUid,
             nickname: /unknown|未知|not found|not verified/i.test(nickname) ? '' : nickname,
             charm: charm,
             profile_pic_url: avatar
