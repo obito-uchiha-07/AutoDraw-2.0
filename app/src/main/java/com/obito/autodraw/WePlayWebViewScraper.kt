@@ -126,17 +126,26 @@ object WePlayWebViewScraper {
             var retriedEnter = false
             var latest: WePlayData? = null
 
-            var fieldLogSent = false
+            var nicknameLogged = false
+            var charmLogged = false
+            var photoLogged = false
             withTimeout(RESULT_TIMEOUT_MS) {
                 while (android.os.SystemClock.elapsedRealtime() - startedAt < RESULT_TIMEOUT_MS) {
                     val result = evaluate(webViewHost, POLL_SCRIPT)
                     val json = runCatching { JSONObject(result) }.getOrNull()
-                    if (!fieldLogSent && json != null) {
-                        val nicknameFound = json.optString("nickname").isNotBlank()
-                        val charmFound = json.optString("charm").isNotBlank()
-                        val photoFound = json.optString("profile_pic_url").isNotBlank()
-                        onLog("EXTRACT: nickname=${if (nicknameFound) "FOUND" else "MISSING"}, charms=${if (charmFound) "FOUND" else "MISSING"}, photo=${if (photoFound) "FOUND" else "MISSING"}")
-                        fieldLogSent = true
+                    if (json != null) {
+                        if (!nicknameLogged && json.optString("nickname").isNotBlank()) {
+                            onLog("EXTRACT: nickname FOUND")
+                            nicknameLogged = true
+                        }
+                        if (!charmLogged && json.optString("charm").isNotBlank()) {
+                            onLog("EXTRACT: charms FOUND")
+                            charmLogged = true
+                        }
+                        if (!photoLogged && json.optString("profile_pic_url").isNotBlank()) {
+                            onLog("EXTRACT: profile photo URL FOUND")
+                            photoLogged = true
+                        }
                     }
                     val data = parseResult(uid, result)
                     if (data != null) {
