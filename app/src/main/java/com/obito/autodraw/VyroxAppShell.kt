@@ -91,7 +91,7 @@ private val ShellText: Color @Composable get() = MaterialTheme.colorScheme.onSur
 
 private enum class VyroxPage(val label: String, val icon: String) {
     HOME("Home", "⌂"), SMART_FRAME("Smart Drawing Frame", "▣"), DRAWING_VIEW("Drawing View", "◉"), SETTINGS("Settings", "⚙"),
-    HELP("Help & Support", "?"), WEPLAY_PROFILE("WePlay Profile", "◎"),
+    HELP("Help & Support", "?"),
     DRAWING("Drawing", "✎"), TOOLS("Image Tools", "◈"), QUEUE("Image Queue", "▤")
 }
 @Composable
@@ -435,7 +435,7 @@ private fun VyroxAppShellContent(theme: String, onThemeChange: (String) -> Unit)
                     
                 }
                 HorizontalDivider(color = ShellViolet.copy(alpha = .48f))
-                listOf(VyroxPage.HOME, VyroxPage.SMART_FRAME, VyroxPage.DRAWING_VIEW, VyroxPage.WEPLAY_PROFILE, VyroxPage.SETTINGS, VyroxPage.HELP).forEachIndexed { index, item ->
+                listOf(VyroxPage.HOME, VyroxPage.SMART_FRAME, VyroxPage.DRAWING_VIEW, VyroxPage.SETTINGS, VyroxPage.HELP).forEachIndexed { index, item ->
                     var rowVisible by remember(item) { mutableStateOf(false) }
                     LaunchedEffect(drawer.isOpen, item) {
                         if (drawer.isOpen) { kotlinx.coroutines.delay(index * 32L); rowVisible = true }
@@ -596,7 +596,7 @@ private fun VyroxAppShellContent(theme: String, onThemeChange: (String) -> Unit)
             },
             bottomBar = {},
         ) { padding ->
-            if (!weplayRegistrationComplete || (page == VyroxPage.WEPLAY_PROFILE && showWePlayRegistration)) {
+            if (!weplayRegistrationComplete) {
                 VyroxWePlayRegistrationPage(
                     initialUserId = savedWeplayId,
                     onConfirmed = { data ->
@@ -669,14 +669,8 @@ private fun VyroxAppShellContent(theme: String, onThemeChange: (String) -> Unit)
                             VyroxPage.SMART_FRAME -> SmartDrawingFramePage(onSaveAndExit = { page = VyroxPage.HOME })
                             VyroxPage.DRAWING, VyroxPage.TOOLS, VyroxPage.QUEUE -> Unit
                             VyroxPage.SETTINGS -> VyroxSettingsPage(theme, onThemeChange)
-                            VyroxPage.HELP -> HelpSupportPage()
-                            VyroxPage.WEPLAY_PROFILE -> VyroxWePlayProfilePage(
-                                uid = savedWeplayId,
-                                nickname = savedWeplayNickname,
-                                charm = savedWeplayCharm,
-                                photoUrl = savedWeplayPhoto,
-                                onVerify = { showWePlayRegistration = true }
-                            )
+                            VyroxPage.HELP -> HelpSupportPage(savedWeplayId, savedWeplayNickname, savedWeplayCharm, savedWeplayPhoto)
+
                         }
                     }
             }
@@ -1008,7 +1002,7 @@ private fun ShellCard(title: String, subtitle: String, icon: String, content: @C
 
 
 @Composable
-private fun HelpSupportPage() {
+private fun HelpSupportPage(uid: String, nickname: String, charm: String, photoUrl: String) {
     val context = LocalContext.current
     val ownerId = "384969427"
     val cardShape = RoundedCornerShape(14.dp)
@@ -1023,8 +1017,8 @@ private fun HelpSupportPage() {
 
         Column(
             Modifier.fillMaxWidth()
-                .background(Brush.linearGradient(listOf(Color(0xFF073744), Color(0xFF10191D), Color(0xFF4A3A12))), cardShape)
-                .border(1.dp, Color(0xFF00C9E8).copy(alpha = .55f), cardShape)
+                .background(VyroxDesign.GlassBrush, cardShape)
+                .border(1.dp, VyroxDesign.GlassEdge, cardShape)
                 .padding(16.dp),
             verticalArrangement = Arrangement.spacedBy(13.dp)
         ) {
@@ -1034,21 +1028,21 @@ private fun HelpSupportPage() {
                     contentDescription = "VYROX owner WePlay mascot",
                     contentScale = ContentScale.Crop,
                     modifier = Modifier.size(62.dp).clip(RoundedCornerShape(15.dp))
-                        .border(1.5.dp, Color(0xFFFFD84A), RoundedCornerShape(15.dp))
+                        .border(1.5.dp, ShellViolet, RoundedCornerShape(15.dp))
                 )
                 Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
                     Text("OBITO UCHIHA", color = ShellText, fontSize = 17.sp, fontWeight = FontWeight.ExtraBold, letterSpacing = .45.sp)
                     Text("VYROX OWNER", color = ShellMuted, fontSize = 9.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.5.sp)
                     Text("WePlay Profile", color = ShellMuted, fontSize = 11.sp)
                 }
-                Text("OWNER", color = Color(0xFFFFE36A), fontSize = 8.sp, fontWeight = FontWeight.Bold,
-                    modifier = Modifier.background(Color(0xFFFFD84A).copy(alpha = .16f), RoundedCornerShape(5.dp)).padding(horizontal = 8.dp, vertical = 5.dp))
+                Text("OWNER", color = ShellText, fontSize = 8.sp, fontWeight = FontWeight.Bold,
+                    modifier = Modifier.background(ShellViolet.copy(alpha = .16f), RoundedCornerShape(5.dp)).padding(horizontal = 8.dp, vertical = 5.dp))
             }
-            HorizontalDivider(color = Color(0xFF00C9E8).copy(alpha = .35f))
+            HorizontalDivider(color = VyroxDesign.GlassEdge)
             Text("OFFICIAL OWNER · WEPLAY ID", color = ShellMuted, fontSize = 9.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.3.sp)
             Row(
                 Modifier.fillMaxWidth().background(Color.Black.copy(alpha = .22f), RoundedCornerShape(9.dp))
-                    .border(1.dp, Color(0xFF00C9E8).copy(alpha = .4f), RoundedCornerShape(9.dp))
+                    .border(1.dp, VyroxDesign.GlassEdge, RoundedCornerShape(9.dp))
                     .padding(start = 12.dp, end = 7.dp, top = 10.dp, bottom = 10.dp),
                 verticalAlignment = Alignment.CenterVertically
             ) {
@@ -1059,7 +1053,7 @@ private fun HelpSupportPage() {
                     clipboard.setPrimaryClip(ClipData.newPlainText("VYROX Owner WePlay ID", ownerId))
                     Toast.makeText(context, "Owner WePlay ID copied", Toast.LENGTH_SHORT).show()
                 }) {
-                    Text("COPY ID", color = Color(0xFF7DEBFA), fontSize = 10.sp, fontWeight = FontWeight.ExtraBold)
+                    Text("COPY ID", color = ShellText, fontSize = 10.sp, fontWeight = FontWeight.ExtraBold)
                 }
             }
             Text(
@@ -1070,7 +1064,7 @@ private fun HelpSupportPage() {
 
         Column(
             Modifier.fillMaxWidth().background(ShellCard, cardShape)
-                .border(1.dp, Color(0xFF00C9E8).copy(alpha = .35f), cardShape).padding(15.dp),
+                .border(1.dp, VyroxDesign.GlassEdge, cardShape).padding(15.dp),
             verticalArrangement = Arrangement.spacedBy(10.dp)
         ) {
             Text("CONTACT THE OWNER ON WEPLAY", color = ShellText, fontSize = 13.sp, fontWeight = FontWeight.ExtraBold, letterSpacing = .35.sp)
@@ -1085,14 +1079,14 @@ private fun HelpSupportPage() {
                 "4. Search for Obito Uchiha and send a message on WePlay."
             ).forEach { step ->
                 Row(horizontalArrangement = Arrangement.spacedBy(9.dp), verticalAlignment = Alignment.Top) {
-                    Box(Modifier.padding(top = 4.dp).size(5.dp).background(Color(0xFFFFD83D), RoundedCornerShape(50)))
+                    Box(Modifier.padding(top = 4.dp).size(5.dp).background(ShellMuted, RoundedCornerShape(50)))
                     Text(step, color = ShellText, fontSize = 11.sp, lineHeight = 16.sp)
                 }
             }
         }
 
         Row(
-            Modifier.fillMaxWidth().background(Color(0xFF20262D), RoundedCornerShape(9.dp)).padding(12.dp),
+            Modifier.fillMaxWidth().background(MaterialTheme.colorScheme.surfaceVariant, RoundedCornerShape(9.dp)).border(1.dp, VyroxDesign.GlassEdge, RoundedCornerShape(9.dp)).padding(12.dp),
             horizontalArrangement = Arrangement.spacedBy(9.dp), verticalAlignment = Alignment.Top
         ) {
             Text("i", color = ShellText, fontSize = 14.sp, fontWeight = FontWeight.Bold)
@@ -1104,6 +1098,27 @@ private fun HelpSupportPage() {
         Text("VYROX · OWNER SUPPORT", color = ShellMuted, fontSize = 8.sp, fontWeight = FontWeight.Bold,
             letterSpacing = 1.7.sp, modifier = Modifier.fillMaxWidth().padding(top = 2.dp),
             textAlign = androidx.compose.ui.text.style.TextAlign.Center)
+
+        HorizontalDivider(color = VyroxDesign.GlassEdge, modifier = Modifier.padding(vertical = 2.dp))
+        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+            Text("MY WEPLAY ACCOUNT", color = ShellText, fontSize = 16.sp, fontWeight = FontWeight.Black, letterSpacing = .5.sp)
+            Spacer(Modifier.weight(1f))
+            Text(if (uid.isNotBlank() && nickname.isNotBlank()) "VERIFIED" else "NOT LINKED", color = if (uid.isNotBlank() && nickname.isNotBlank()) Color(0xFF8FD5AE) else ShellMuted, fontSize = 9.sp, fontWeight = FontWeight.ExtraBold, modifier = Modifier.background(MaterialTheme.colorScheme.surfaceVariant, RoundedCornerShape(6.dp)).padding(horizontal = 9.dp, vertical = 6.dp))
+        }
+        Column(Modifier.fillMaxWidth().background(ShellCard, cardShape).border(1.dp, VyroxDesign.GlassEdge, cardShape).padding(15.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                if (photoUrl.isNotBlank()) coil.compose.AsyncImage(model = photoUrl, contentDescription = "Verified WePlay profile photo", contentScale = ContentScale.Crop, modifier = Modifier.size(66.dp).clip(RoundedCornerShape(14.dp)).border(1.dp, VyroxDesign.GlassEdge, RoundedCornerShape(14.dp)))
+                else Box(Modifier.size(66.dp).background(MaterialTheme.colorScheme.surfaceVariant, RoundedCornerShape(14.dp)), contentAlignment = Alignment.Center) { Text("W", color = ShellText, fontSize = 25.sp, fontWeight = FontWeight.Bold) }
+                Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                    Text(nickname.ifBlank { "No WePlay account linked" }, color = ShellText, fontSize = 16.sp, fontWeight = FontWeight.Bold)
+                    Text(if (uid.isBlank()) "Verify your WePlay ID during setup" else "WEPLAY ID · $uid", color = ShellMuted, fontSize = 10.sp, fontWeight = FontWeight.Bold)
+                }
+            }
+            HorizontalDivider(color = VyroxDesign.GlassEdge)
+            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) { Text("CHARMS", color = ShellMuted, fontSize = 11.sp, fontWeight = FontWeight.Bold); Text(charm.ifBlank { "Not available" }, color = ShellText, fontSize = 12.sp, fontWeight = FontWeight.Bold) }
+            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) { Text("ACCOUNT STATUS", color = ShellMuted, fontSize = 11.sp, fontWeight = FontWeight.Bold); Text(if (uid.isNotBlank() && nickname.isNotBlank()) "VERIFIED · LOCKED" else "NOT VERIFIED", color = if (uid.isNotBlank() && nickname.isNotBlank()) Color(0xFF8FD5AE) else ShellMuted, fontSize = 10.sp, fontWeight = FontWeight.Bold) }
+            Text(if (uid.isNotBlank()) "This confirmed WePlay ID is saved on this device and cannot be changed from the app." else "Your verified WePlay profile will appear here after registration.", color = ShellMuted, fontSize = 10.sp, lineHeight = 15.sp)
+        }
     }
 }
 
