@@ -1,5 +1,5 @@
 name: VYROX Android Apps Build
-run-name: VYROX release verification · ${{ github.sha }}
+run-name: VYROX WePlay integration validation · ${{ github.sha }}
 
 on:
   push:
