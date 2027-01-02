@@ -1175,6 +1175,7 @@ private fun VyroxWePlayRegistrationPage(
     var confirmationVisible by rememberSaveable { mutableStateOf(false) }
     var userAgreed by rememberSaveable { mutableStateOf(false) }
     var profileState by remember { mutableStateOf<WePlayProfileState>(WePlayProfileState.Idle) }
+    val debugLogs = remember { mutableStateListOf<String>() }
     var webView by remember { mutableStateOf<android.webkit.WebView?>(null) }
     var lookupJob by remember { mutableStateOf<kotlinx.coroutines.Job?>(null) }
     val lookupScope = rememberCoroutineScope()
@@ -1210,6 +1211,8 @@ private fun VyroxWePlayRegistrationPage(
         lookupJob?.cancel()
         userAgreed = false
         confirmationVisible = true
+        debugLogs.clear()
+        debugLogs.add("[START] Verification requested")
         profileState = WePlayProfileState.Loading
 
         val cached = profileCache[uid]
@@ -1231,13 +1234,19 @@ private fun VyroxWePlayRegistrationPage(
                 }
                 val readyWebView = host
                     ?: throw IllegalStateException("Profile checker is not ready. Please try again.")
-                val data = WePlayWebViewScraper.lookup(uid, readyWebView)
+                debugLogs.add("[WEBVIEW] Attached WebView ready")
+                val data = WePlayWebViewScraper.lookup(uid, readyWebView) { message ->
+                    debugLogs.add("[${java.text.SimpleDateFormat("HH:mm:ss", java.util.Locale.US).format(java.util.Date())}] $message")
+                    while (debugLogs.size > 80) debugLogs.removeAt(0)
+                }
                 if (data.uid != uid) throw IllegalStateException("WePlay returned a different ID.")
+                debugLogs.add("[SUCCESS] Verified profile received and UID matched")
                 profileCache[uid] = android.os.SystemClock.elapsedRealtime() to data
                 profileState = WePlayProfileState.Verified(
                     data.uid, data.nickname, data.charm, data.profilePicUrl
                 )
             } catch (timeout: kotlinx.coroutines.TimeoutCancellationException) {
+                debugLogs.add("[ERROR] Timeout: ${timeout.message ?: "operation timed out"}")
                 // A withTimeout failure is a real lookup result, not a user cancellation.
                 // If it is rethrown here, the UI remains stuck in Loading forever.
                 profileState = WePlayProfileState.UnverifiedFallback(
@@ -1248,6 +1257,7 @@ private fun VyroxWePlayRegistrationPage(
                 // Keep deliberate cancellation (for example, changing the entered ID) silent.
                 throw cancelled
             } catch (error: Throwable) {
+                debugLogs.add("[ERROR] ${error.javaClass.simpleName}: ${error.message ?: "No error message"}")
                 profileState = WePlayProfileState.UnverifiedFallback(
                     uid,
                     error.message ?: "Profile details are temporarily unavailable."
@@ -1427,6 +1437,32 @@ private fun VyroxWePlayRegistrationPage(
                                 "Profile details and charms are temporarily unavailable. The ID shown above is the one you entered and has not been verified by WePlay.",
                                 color = Color(0xFFA5AFB9), fontSize = 11.sp
                             )
+                        }
+                    }
+                    Surface(
+                        modifier = Modifier.fillMaxWidth(),
+                        color = Color(0xFF10151B),
+                        shape = RoundedCornerShape(10.dp),
+                        border = androidx.compose.foundation.BorderStroke(1.dp, Color(0xFF626D78).copy(alpha = .65f))
+                    ) {
+                        Column(Modifier.padding(10.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                            Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                                Text("LIVE DEBUG CONSOLE", color = Color(0xFFBFC7D0), fontSize = 10.sp, fontWeight = FontWeight.ExtraBold, letterSpacing = .8.sp)
+                                Spacer(Modifier.weight(1f))
+                                Text(if (isLoading) "RUNNING" else if (verified != null) "SUCCESS" else "STOPPED", color = if (isLoading) Color(0xFFE4C77A) else if (verified != null) Color(0xFF8FD5AE) else Color(0xFFE58A8A), fontSize = 9.sp, fontWeight = FontWeight.Bold)
+                            }
+                            Column(
+                                Modifier.fillMaxWidth().heightIn(max = 230.dp).verticalScroll(rememberScrollState()),
+                                verticalArrangement = Arrangement.spacedBy(4.dp)
+                            ) {
+                                if (debugLogs.isEmpty()) {
+                                    Text("Waiting for verification…", color = Color(0xFF858F9A), fontSize = 10.sp)
+                                } else {
+                                    debugLogs.forEach { line ->
+                                        Text(line, color = if (line.contains("ERROR")) Color(0xFFFF9292) else if (line.contains("SUCCESS") || line.contains("FOUND")) Color(0xFF8FD5AE) else Color(0xFFBFC7D0), fontSize = 9.sp)
+                                    }
+                                }
+                            }
                         }
                     }
                     Row(
