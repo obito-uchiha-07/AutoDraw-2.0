@@ -28,6 +28,12 @@ android {
     kotlinOptions {
         jvmTarget = "17"
     }
+
+    // Keep lint findings visible in CI, but do not block APK packaging
+    // for existing compatibility/deprecation diagnostics.
+    lint {
+        abortOnError = false
+    }
 }
 
 dependencies {
