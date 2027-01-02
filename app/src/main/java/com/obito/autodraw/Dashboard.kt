@@ -9,6 +9,7 @@ import androidx.exifinterface.media.ExifInterface
 import android.content.Intent
 import android.provider.Settings
 import com.obito.autodraw.overlay.VyroxReferenceOverlayService
+import com.obito.autodraw.overlay.SmartDrawingFrameService
 import android.net.Uri
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
@@ -53,7 +54,12 @@ private val Muted = Color(0xFF9AA6BA)
 private val imagePipelineMutex = Mutex()
 
 private data class ModeTuning(val maxDimension: Int, val detail: Float, val description: String)
-private fun tuningFor(mode: String, profile: String = "BALANCED", context: android.content.Context): ModeTuning {
+private fun tuningFor(
+    mode: String,
+    context: android.content.Context,
+    resolutionLimit: Int = 1024,
+    detailLevel: Int = 70
+): ModeTuning {
     // Adapt the decoded working size to the actual device memory class rather
     // than assuming every Android phone can afford a 1024px multi-buffer pass.
     val activityManager = context.getSystemService(android.content.Context.ACTIVITY_SERVICE) as ActivityManager
@@ -77,8 +83,11 @@ private fun tuningFor(mode: String, profile: String = "BALANCED", context: andro
         "COMIC" -> ModeTuning(1024, 78f, "Bold contours · simplified tones")
         else -> ModeTuning(1024, 70f, "Pixel art")
     }
+    val detailScale = detailLevel.coerceIn(40, 100).toFloat() / 70f
+    val tunedDetail = (base.detail * detailScale).coerceIn(40f, 100f)
+    val selectedResolution = resolutionLimit.coerceIn(512, deviceLimit).coerceAtMost(base.maxDimension)
     // Never upscale beyond the device's safe working-resolution tier.
-    return base.copy(maxDimension = minOf(base.maxDimension, deviceLimit))
+    return base.copy(maxDimension = selectedResolution, detail = tunedDetail)
 }
 
 private fun applyExifOrientation(context: android.content.Context, uri: Uri, bitmap: Bitmap): Bitmap {
@@ -175,7 +184,11 @@ fun VyroxDashboard() {
     var imageUri by remember { mutableStateOf<Uri?>(null) }
     var mode by remember { mutableStateOf("OUTLINE") }
     var subMode by remember { mutableStateOf(defaultSubMode("OUTLINE")) }
-    var performanceProfile by remember { mutableStateOf("BALANCED") }
+    var drawingSpeed by remember { mutableFloatStateOf(VyroxDrawingSpeed.DEFAULT) }
+    var processingResolution by remember { mutableIntStateOf(1024) }
+    var detailLevel by remember { mutableIntStateOf(70) }
+    var frameOpacity by remember { mutableIntStateOf(88) }
+    var settingsLoaded by remember { mutableStateOf(false) }
     var accessibilityEnabled by remember { mutableStateOf(isVyroxAccessibilityEnabled(context)) }
     var paletteUri by remember { mutableStateOf<Uri?>(null) }
     var paletteMessage by remember { mutableStateOf("120-COLOUR PALETTE NOT LOADED") }
@@ -242,6 +255,13 @@ fun VyroxDashboard() {
 
     LaunchedEffect(Unit) {
         paletteMessage = if (ColorPalette.restore(context)) "EXACT 120-COLOUR PALETTE RESTORED" else if (ColorPalette.loadBundledDefault(context)) "ORIGINAL 120-COLOUR PALETTE READY · BUNDLED" else "PALETTE LOAD FAILED"
+        val settingsPrefs = context.getSharedPreferences("vyrox_drawing_settings", android.content.Context.MODE_PRIVATE)
+        drawingSpeed = VyroxDrawingSpeed.normalize(settingsPrefs.getFloat("drawing_speed", VyroxDrawingSpeed.DEFAULT))
+        processingResolution = settingsPrefs.getInt("processing_resolution", 1024).coerceIn(512, 1024)
+        detailLevel = settingsPrefs.getInt("detail_level", 70).coerceIn(40, 100)
+        frameOpacity = settingsPrefs.getInt("frame_opacity", 88).coerceIn(20, 100)
+        VyroxDrawingSession.updateMasterSpeed(drawingSpeed)
+        settingsLoaded = true
         if (VyroxDrawingSession.restorePlan(context)) {
             strokePlan = VyroxDrawingSession.plan
             completedStrokes = VyroxDrawingSession.completed
@@ -278,7 +298,27 @@ fun VyroxDashboard() {
         if (loaded) { currentColorIndex = 0; completedColors = 0 }
     }
 
-    LaunchedEffect(imageUri, mode, subMode, paletteMessage) {
+    LaunchedEffect(settingsLoaded, drawingSpeed, processingResolution, detailLevel, frameOpacity) {
+        if (!settingsLoaded) return@LaunchedEffect
+        val settingsPrefs = context.getSharedPreferences("vyrox_drawing_settings", android.content.Context.MODE_PRIVATE)
+        settingsPrefs.edit()
+            .putFloat("drawing_speed", drawingSpeed)
+            .putInt("processing_resolution", processingResolution)
+            .putInt("detail_level", detailLevel)
+            .putInt("frame_opacity", frameOpacity)
+            .apply()
+        VyroxDrawingSession.updateMasterSpeed(drawingSpeed)
+        val framePrefs = context.getSharedPreferences(SmartDrawingFrameService.PREFS, android.content.Context.MODE_PRIVATE)
+        framePrefs.edit().putFloat("opacity", frameOpacity / 100f).apply()
+        if (framePrefs.getBoolean("enabled", false)) {
+            context.startService(
+                Intent(context, SmartDrawingFrameService::class.java)
+                    .setAction(SmartDrawingFrameService.ACTION_REFRESH)
+            )
+        }
+    }
+
+    LaunchedEffect(imageUri, mode, subMode, paletteMessage, processingResolution, detailLevel) {
         val uri = imageUri ?: return@LaunchedEffect
         if (mode == "COLOR" && !ColorPalette.isLoaded) {
             processing = false
@@ -288,7 +328,7 @@ fun VyroxDashboard() {
             sessionMessage = "LOAD ORIGINAL 120-SHADE PALETTE"
             return@LaunchedEffect
         }
-        val tuning = tuningFor(mode, performanceProfile, context)
+        val tuning = tuningFor(mode, context, processingResolution, detailLevel)
         delay(180)
         context.startService(Intent(context, VyroxReferenceOverlayService::class.java).setAction(VyroxReferenceOverlayService.ACTION_HIDE))
         VyroxDrawingSession.referenceBitmap = null
@@ -533,6 +573,99 @@ fun VyroxDashboard() {
                                         palettePicker.launch("image/*")
                                     }
                                 }
+                            }
+                            PanelCard("ALL DRAWING SETTINGS", "SPEED · PIXEL RESOLUTION · DETAIL · FRAME") {
+                                Text("DRAWING SPEED", color = Muted, fontSize = 9.sp, fontWeight = FontWeight.Bold)
+                                Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically,
+                                    horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                                    Slider(
+                                        value = drawingSpeed,
+                                        onValueChange = { drawingSpeed = VyroxDrawingSpeed.normalize(it) },
+                                        valueRange = VyroxDrawingSpeed.MIN..VyroxDrawingSpeed.MAX,
+                                        steps = 13,
+                                        modifier = Modifier.weight(1f),
+                                        colors = SliderDefaults.colors(
+                                            thumbColor = Neon,
+                                            activeTrackColor = Neon,
+                                            inactiveTrackColor = Muted.copy(alpha = .25f)
+                                        )
+                                    )
+                                    Text("${drawingSpeed.toInt()}/15", color = Neon, fontSize = 10.sp, fontWeight = FontWeight.Bold)
+                                }
+
+                                Text("PIXEL PROCESSING SIZE", color = Muted, fontSize = 9.sp, fontWeight = FontWeight.Bold)
+                                Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically,
+                                    horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                                    Slider(
+                                        value = processingResolution.toFloat(),
+                                        onValueChange = { processingResolution = it.toInt() },
+                                        valueRange = 512f..1024f,
+                                        steps = 7,
+                                        modifier = Modifier.weight(1f),
+                                        colors = SliderDefaults.colors(
+                                            thumbColor = Neon,
+                                            activeTrackColor = Neon,
+                                            inactiveTrackColor = Muted.copy(alpha = .25f)
+                                        )
+                                    )
+                                    Text("${processingResolution}px", color = Neon, fontSize = 10.sp, fontWeight = FontWeight.Bold)
+                                }
+
+                                Text("STROKE / EDGE DETAIL", color = Muted, fontSize = 9.sp, fontWeight = FontWeight.Bold)
+                                Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically,
+                                    horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                                    Slider(
+                                        value = detailLevel.toFloat(),
+                                        onValueChange = { detailLevel = it.toInt() },
+                                        valueRange = 40f..100f,
+                                        steps = 11,
+                                        modifier = Modifier.weight(1f),
+                                        colors = SliderDefaults.colors(
+                                            thumbColor = Neon,
+                                            activeTrackColor = Neon,
+                                            inactiveTrackColor = Muted.copy(alpha = .25f)
+                                        )
+                                    )
+                                    Text("$detailLevel%", color = Neon, fontSize = 10.sp, fontWeight = FontWeight.Bold)
+                                }
+
+                                Text("SMART FRAME OPACITY", color = Muted, fontSize = 9.sp, fontWeight = FontWeight.Bold)
+                                Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically,
+                                    horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                                    Slider(
+                                        value = frameOpacity.toFloat(),
+                                        onValueChange = { frameOpacity = it.toInt() },
+                                        valueRange = 20f..100f,
+                                        steps = 7,
+                                        modifier = Modifier.weight(1f),
+                                        colors = SliderDefaults.colors(
+                                            thumbColor = Neon,
+                                            activeTrackColor = Neon,
+                                            inactiveTrackColor = Muted.copy(alpha = .25f)
+                                        )
+                                    )
+                                    Text("$frameOpacity%", color = Neon, fontSize = 10.sp, fontWeight = FontWeight.Bold)
+                                }
+
+                                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                                    SmallButton("SAFE") {
+                                        drawingSpeed = 4f
+                                        detailLevel = 60
+                                    }
+                                    SmallButton("BALANCED") {
+                                        drawingSpeed = 8f
+                                        detailLevel = 70
+                                    }
+                                    SmallButton("FAST") {
+                                        drawingSpeed = 12f
+                                        detailLevel = 82
+                                    }
+                                }
+                                Text(
+                                    "Stroke width is controlled by the selected brush in the target drawing app. " +
+                                        "VYROX controls gesture speed, frame size, image resolution and edge detail.",
+                                    color = Muted, fontSize = 8.sp
+                                )
                             }
                             PanelCard("DRAWING VIEW", "SEE YOUR DRAWING AS IT IS DRAWN") {
                                 VyroxLiveCenter(
