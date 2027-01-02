@@ -181,7 +181,7 @@ object WePlayWebViewScraper {
 
         onLog("PAGE: Polling desktop input for up to 9 seconds")
         var inputFound = false
-        repeat(30) { attempt ->
+        for (attempt in 0 until 30) {
             val diagnostic = evaluate(webViewHost, HAS_INPUT_AND_DIAGNOSTICS_SCRIPT)
             val json = runCatching { JSONObject(diagnostic) }.getOrNull()
             val hasInput = json?.optBoolean("hasInput", false) == true
@@ -194,7 +194,7 @@ object WePlayWebViewScraper {
             onLog("DOM POLL ${attempt + 1}/30: input.input=${if (hasInput) "FOUND" else "missing"}")
             if (hasInput) {
                 inputFound = true
-                return@repeat
+                break
             }
             delay(300L)
         }
@@ -242,7 +242,11 @@ object WePlayWebViewScraper {
                 }
                 val data = parseResult(uid, result)
                 if (data != null) {
-                    onLog("VERIFY: returned UID equals requested UID")
+                    onLog(if (data.uid == uid) {
+                        if (json?.optString("uid").isNullOrBlank()) {
+                            "VERIFY: profile fields returned for submitted UID; page did not expose a separate UID value"
+                        } else "VERIFY: DOM-returned UID matches requested UID"
+                    } else "ERROR: DOM-returned UID mismatch")
                     latest = data
                     break
                 }
