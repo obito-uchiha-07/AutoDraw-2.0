@@ -700,13 +700,17 @@ fun VyroxDashboard(page: String = "DRAWING", modifier: Modifier = Modifier) {
 
     // Mirror the real Accessibility service checkpoint. Never simulate drawing
     // progress locally: the UI must only advance after Android confirms a gesture.
-    LaunchedEffect(strokePlan) {
+    // Keep the drawing-session UI checkpoint active only while a dashboard
+    // surface is visible. The dashboard stays composed behind secondary pages
+    // to preserve its state, so an unconditional polling loop wastes work there.
+    LaunchedEffect(strokePlan, page) {
+        if (page !in setOf("DRAWING", "DRAWING_VIEW", "QUEUE")) return@LaunchedEffect
         while (true) {
             completedStrokes = VyroxDrawingSession.completed
             drawingActive = VyroxDrawingSession.running
             drawingPaused = VyroxDrawingSession.paused || VyroxDrawingSession.awaitingColor
             waitingForColor = VyroxDrawingSession.awaitingColor
-            delay(120)
+            delay(if (VyroxDrawingSession.running) 120 else 300)
         }
     }
 
