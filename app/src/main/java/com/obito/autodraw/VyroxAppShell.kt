@@ -161,6 +161,7 @@ fun VyroxAppShell() {
                 uiPrefs.edit().putString("theme", selected).apply()
             })
             VyroxAnimatedNoticeHost()
+            VyroxNetworkStatusPrompt()
             if (accessBlocked) {
                 Surface(
                     color = Color(0xFF3A2428),
@@ -197,6 +198,69 @@ fun VyroxAppShell() {
                 Box(Modifier.fillMaxSize()) { VyroxCinematicIntro() }
             }
          }
+    }
+}
+
+
+@Composable
+private fun VyroxNetworkStatusPrompt() {
+    val context = LocalContext.current
+    val connectivity = remember(context) {
+        context.getSystemService(android.content.Context.CONNECTIVITY_SERVICE)
+            as android.net.ConnectivityManager
+    }
+    fun hasValidatedInternet(): Boolean {
+        val network = connectivity.activeNetwork ?: return false
+        val capabilities = connectivity.getNetworkCapabilities(network) ?: return false
+        return capabilities.hasCapability(android.net.NetworkCapabilities.NET_CAPABILITY_INTERNET) &&
+            capabilities.hasCapability(android.net.NetworkCapabilities.NET_CAPABILITY_VALIDATED)
+    }
+    var online by remember(connectivity) { mutableStateOf(hasValidatedInternet()) }
+    var dismissed by remember { mutableStateOf(false) }
+
+    DisposableEffect(connectivity) {
+        val callback = object : android.net.ConnectivityManager.NetworkCallback() {
+            private fun refresh() {
+                val connected = hasValidatedInternet()
+                online = connected
+                if (connected) dismissed = false
+            }
+            override fun onAvailable(network: android.net.Network) = refresh()
+            override fun onLost(network: android.net.Network) = refresh()
+            override fun onCapabilitiesChanged(
+                network: android.net.Network,
+                networkCapabilities: android.net.NetworkCapabilities
+            ) = refresh()
+        }
+        runCatching { connectivity.registerDefaultNetworkCallback(callback) }
+        onDispose { runCatching { connectivity.unregisterNetworkCallback(callback) } }
+    }
+
+    if (!online && !dismissed) {
+        AlertDialog(
+            onDismissRequest = { dismissed = true },
+            title = { Text("INTERNET CONNECTION REQUIRED", fontWeight = FontWeight.Bold) },
+            text = {
+                Text("VYROX needs an internet connection for WePlay profile lookup and online services. Turn on Wi-Fi or mobile data, then return to the app.")
+            },
+            confirmButton = {
+                TextButton(onClick = {
+                    dismissed = true
+                    runCatching {
+                        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
+                            context.startActivity(Intent(Settings.Panel.ACTION_INTERNET_CONNECTIVITY))
+                        } else {
+                            context.startActivity(Intent(Settings.ACTION_WIFI_SETTINGS))
+                        }
+                    }.onFailure {
+                        runCatching { context.startActivity(Intent(Settings.ACTION_WIRELESS_SETTINGS)) }
+                    }
+                }) { Text("TURN ON INTERNET") }
+            },
+            dismissButton = {
+                TextButton(onClick = { dismissed = true }) { Text("LATER") }
+            }
+        )
     }
 }
 
