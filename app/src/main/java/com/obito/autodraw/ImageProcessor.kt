@@ -9,7 +9,7 @@ import kotlin.math.sqrt
  * COLOR uses the supplied fixed palette only when its exact swatches are loaded.
  */
 object ImageProcessor {
-    fun process(source: Bitmap, mode: String, detail: Float): Bitmap {
+    fun process(source: Bitmap, mode: String, detail: Float, subMode: String = ""): Bitmap {
         val width = source.width
         val height = source.height
         val input = IntArray(width * height)
