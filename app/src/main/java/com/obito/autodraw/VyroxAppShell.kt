@@ -1237,7 +1237,15 @@ private fun VyroxWePlayRegistrationPage(
                 profileState = WePlayProfileState.Verified(
                     data.uid, data.nickname, data.charm, data.profilePicUrl
                 )
+            } catch (timeout: kotlinx.coroutines.TimeoutCancellationException) {
+                // A withTimeout failure is a real lookup result, not a user cancellation.
+                // If it is rethrown here, the UI remains stuck in Loading forever.
+                profileState = WePlayProfileState.UnverifiedFallback(
+                    uid,
+                    "WePlay did not respond in time. Check your internet connection and try again."
+                )
             } catch (cancelled: kotlinx.coroutines.CancellationException) {
+                // Keep deliberate cancellation (for example, changing the entered ID) silent.
                 throw cancelled
             } catch (error: Throwable) {
                 profileState = WePlayProfileState.UnverifiedFallback(
