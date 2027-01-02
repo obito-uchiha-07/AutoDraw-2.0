@@ -79,3 +79,57 @@ fun VyroxLiveCenter(
         }
     }
 }
+
+@Composable
+fun VyroxLiveCenter(
+    plan: VyroxStrokePlan?,
+    completedStrokes: Int,
+    drawingActive: Boolean,
+    paused: Boolean,
+    events: List<String>,
+    sessionActive: Boolean,
+    currentMode: String,
+    currentSubMode: String,
+    processing: Boolean,
+    sessionMessage: String,
+    onStart: () -> Unit,
+    onPauseResume: () -> Unit,
+    onStop: () -> Unit
+) {
+    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        VyroxLiveCenter(
+            preview = VyroxDrawingSession.referenceBitmap,
+            events = events + listOfNotNull(sessionMessage.takeIf { it.isNotBlank() }),
+            sessionActive = sessionActive && plan != null,
+            currentMode = currentMode,
+            detail = currentSubMode
+        )
+        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(7.dp)) {
+            Box(
+                Modifier.weight(1f)
+                    .background(Color(0xFF14221A), RoundedCornerShape(7.dp))
+                    .border(1.dp, LiveNeon.copy(alpha = .55f), RoundedCornerShape(7.dp))
+                    .clickable(enabled = !processing) {
+                        if (drawingActive) onPauseResume() else onStart()
+                    }
+                    .padding(vertical = 10.dp),
+                contentAlignment = Alignment.Center
+            ) {
+                Text(
+                    if (processing) "PREPARING" else if (drawingActive && paused) "RESUME" else if (drawingActive) "PAUSE" else "START",
+                    color = LiveNeon, fontSize = 9.sp, fontWeight = FontWeight.Bold
+                )
+            }
+            Box(
+                Modifier.weight(1f)
+                    .background(Color(0xFF14221A), RoundedCornerShape(7.dp))
+                    .border(1.dp, LiveNeon.copy(alpha = .55f), RoundedCornerShape(7.dp))
+                    .clickable(enabled = drawingActive && !processing, onClick = onStop)
+                    .padding(vertical = 10.dp),
+                contentAlignment = Alignment.Center
+            ) {
+                Text("STOP", color = LiveNeon, fontSize = 9.sp, fontWeight = FontWeight.Bold)
+            }
+        }
+    }
+}
