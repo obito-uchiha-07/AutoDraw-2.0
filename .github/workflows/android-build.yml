@@ -5,6 +5,7 @@ on:
   push:
     branches:
       - vyrox-full-ui-redesign
+      - backup-before-restore-1048-2027-01-02
   workflow_dispatch:
     inputs:
       build_type:
@@ -27,7 +28,7 @@ jobs:
   build:
     runs-on: ubuntu-latest
     env:
-      BUILD_TYPE: ${{ inputs.build_type || 'release' }}
+      BUILD_TYPE: ${{ inputs.build_type || (github.ref_name == 'backup-before-restore-1048-2027-01-02' && 'debug') || 'release' }}
     steps:
       - name: Configure Git SHA-256
         run: git config --global init.defaultObjectFormat sha256
@@ -147,6 +148,7 @@ jobs:
           retention-days: 90
 
       - name: Prepare stable update assets
+        if: env.BUILD_TYPE == 'release'
         run: |
           if [ "${{ env.BUILD_TYPE }}" = "release" ]; then
             cp dist/VYROX-DRAW-release.apk dist/VYROX-update.apk
@@ -157,6 +159,7 @@ jobs:
           fi
 
       - name: Publish both APKs to GitHub Releases
+        if: env.BUILD_TYPE == 'release'
         uses: softprops/action-gh-release@v2
         with:
           tag_name: vyrox-build-${{ github.run_number }}
