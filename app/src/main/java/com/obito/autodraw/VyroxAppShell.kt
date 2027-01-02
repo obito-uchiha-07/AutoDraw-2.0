@@ -1175,16 +1175,15 @@ private fun VyroxWePlayRegistrationPage(
     var confirmationVisible by rememberSaveable { mutableStateOf(false) }
     var userAgreed by rememberSaveable { mutableStateOf(false) }
     var profileState by remember { mutableStateOf<WePlayProfileState>(WePlayProfileState.Idle) }
-    val debugLogs = remember { mutableStateListOf<String>() }
     var webView by remember { mutableStateOf<android.webkit.WebView?>(null) }
     var lookupJob by remember { mutableStateOf<kotlinx.coroutines.Job?>(null) }
     val lookupScope = rememberCoroutineScope()
     val profileCache = remember { mutableMapOf<String, Pair<Long, WePlayData>>() }
     val validId = userId.length in 6..15 && userId.all { it.isDigit() }
+    val context = LocalContext.current
 
-    // Keep the WebView attached to the Compose hierarchy. It is visually hidden,
-    // but remains attached so Android does not throttle its page timers.
-    androidx.compose.ui.viewinterop.AndroidView(
+    // Keep one attached WebView alive across lookups instead of recreating it per request.
+    AndroidView(
         factory = { viewContext ->
             android.webkit.WebView(viewContext).apply {
                 settings.javaScriptEnabled = true
@@ -1207,18 +1206,26 @@ private fun VyroxWePlayRegistrationPage(
         }
     }
 
+    fun changeId() {
+        lookupJob?.cancel()
+        confirmationVisible = false
+        userAgreed = false
+        profileState = WePlayProfileState.Idle
+    }
+
     fun submitLookup(uid: String) {
         lookupJob?.cancel()
+        confirmationVisible = false
         userAgreed = false
-        confirmationVisible = true
-        debugLogs.clear()
-        debugLogs.add("[START] Verification requested")
         profileState = WePlayProfileState.Loading
+        android.util.Log.d("VYROX-WePlay", "Lookup started")
 
         val cached = profileCache[uid]
         if (cached != null && android.os.SystemClock.elapsedRealtime() - cached.first < 10 * 60 * 1000L) {
             val data = cached.second
             profileState = WePlayProfileState.Verified(data.uid, data.nickname, data.charm, data.profilePicUrl)
+            confirmationVisible = true
+            android.util.Log.d("VYROX-WePlay", "Recent successful profile cache hit")
             return
         }
         profileCache.remove(uid)
@@ -1227,40 +1234,32 @@ private fun VyroxWePlayRegistrationPage(
             try {
                 var host = webView
                 var attempts = 0
-                while (host == null && attempts < 60) {
+                while (host == null && attempts < 40) {
                     kotlinx.coroutines.delay(50L)
                     host = webView
                     attempts++
                 }
                 val readyWebView = host
                     ?: throw IllegalStateException("Profile checker is not ready. Please try again.")
-                debugLogs.add("[WEBVIEW] Attached WebView ready")
                 val data = WePlayWebViewScraper.lookup(uid, readyWebView) { message ->
-                    debugLogs.add("[${java.text.SimpleDateFormat("HH:mm:ss", java.util.Locale.US).format(java.util.Date())}] $message")
-                    while (debugLogs.size > 80) debugLogs.removeAt(0)
+                    android.util.Log.d("VYROX-WePlay", message)
                 }
                 if (data.uid != uid) throw IllegalStateException("WePlay returned a different ID.")
-                debugLogs.add("[SUCCESS] Verified profile received and UID matched")
                 profileCache[uid] = android.os.SystemClock.elapsedRealtime() to data
-                profileState = WePlayProfileState.Verified(
-                    data.uid, data.nickname, data.charm, data.profilePicUrl
-                )
+                profileState = WePlayProfileState.Verified(data.uid, data.nickname, data.charm, data.profilePicUrl)
+                confirmationVisible = true
+                android.util.Log.d("VYROX-WePlay", "Profile lookup completed")
             } catch (timeout: kotlinx.coroutines.TimeoutCancellationException) {
-                debugLogs.add("[ERROR] Timeout: ${timeout.message ?: "operation timed out"}")
-                // A withTimeout failure is a real lookup result, not a user cancellation.
-                // If it is rethrown here, the UI remains stuck in Loading forever.
+                android.util.Log.e("VYROX-WePlay", "Lookup timed out", timeout)
                 profileState = WePlayProfileState.UnverifiedFallback(
-                    uid,
-                    "WePlay did not respond in time. Check your internet connection and try again."
+                    uid, "WePlay did not respond in time. Check your internet connection and try again."
                 )
             } catch (cancelled: kotlinx.coroutines.CancellationException) {
-                // Keep deliberate cancellation (for example, changing the entered ID) silent.
                 throw cancelled
             } catch (error: Throwable) {
-                debugLogs.add("[ERROR] ${error.javaClass.simpleName}: ${error.message ?: "No error message"}")
+                android.util.Log.e("VYROX-WePlay", "Lookup failed", error)
                 profileState = WePlayProfileState.UnverifiedFallback(
-                    uid,
-                    error.message ?: "Profile details are temporarily unavailable."
+                    uid, error.message ?: "Profile details are temporarily unavailable."
                 )
             }
         }
@@ -1274,17 +1273,11 @@ private fun VyroxWePlayRegistrationPage(
         horizontalAlignment = Alignment.CenterHorizontally
     ) {
         Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-            androidx.compose.foundation.Image(
-                painter = painterResource(id = R.drawable.ic_vyrox),
-                contentDescription = "VYROX emblem",
-                modifier = Modifier.size(38.dp)
-            )
+            Image(painter = painterResource(id = R.drawable.ic_vyrox), contentDescription = "VYROX emblem", modifier = Modifier.size(38.dp))
             Spacer(Modifier.width(10.dp))
             Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(1.dp)) {
-                Text("VYROX", color = Color(0xFFE0E5EA), fontSize = 22.sp,
-                    fontWeight = FontWeight.Black, letterSpacing = 2.sp)
-                Text("ACCOUNT REGISTRATION", color = Color(0xFF858F9A), fontSize = 9.sp,
-                    fontWeight = FontWeight.Bold, letterSpacing = 1.4.sp)
+                Text("VYROX", color = Color(0xFFE0E5EA), fontSize = 22.sp, fontWeight = FontWeight.Black, letterSpacing = 2.sp)
+                Text("ACCOUNT REGISTRATION", color = Color(0xFF858F9A), fontSize = 9.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.4.sp)
             }
             Text("01 / 02", color = Color(0xFFBFC7D0), fontSize = 10.sp, fontWeight = FontWeight.Bold)
         }
@@ -1292,220 +1285,136 @@ private fun VyroxWePlayRegistrationPage(
             Box(Modifier.weight(1f).height(3.dp).background(Color(0xFFBFC7D0), RoundedCornerShape(4.dp)))
             Box(Modifier.weight(1f).height(3.dp).background(Color(0xFF343D47), RoundedCornerShape(4.dp)))
         }
-        Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(5.dp)) {
-            Text("IDENTITY REGISTRATION", color = Color(0xFF858F9A), fontSize = 10.sp,
-                fontWeight = FontWeight.Bold, letterSpacing = 1.7.sp)
-            Text("Connect WePlay", color = Color(0xFFF0F2F4), fontSize = 27.sp,
-                fontWeight = FontWeight.ExtraBold)
-            Text("Enter your WePlay ID, then confirm that the ID belongs to you.",
-                color = Color(0xFFA5AFB9), fontSize = 12.sp)
-        }
-        Surface(
-            modifier = Modifier.fillMaxWidth(),
-            color = Color(0xFF171C22),
-            shape = RoundedCornerShape(18.dp),
-            border = androidx.compose.foundation.BorderStroke(1.dp, Color(0xFF626D78).copy(alpha = .7f))
-        ) {
-            Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-                    Text("WEPLAY ACCOUNT", color = Color(0xFFF0F2F4), fontSize = 12.sp,
-                        fontWeight = FontWeight.Bold, letterSpacing = .8.sp)
-                    Spacer(Modifier.weight(1f))
-                    Text("ID REQUIRED", color = Color(0xFFBFC7D0), fontSize = 9.sp, fontWeight = FontWeight.Bold)
-                }
-                Text("WEPLAY USER ID", color = Color(0xFFA5AFB9), fontSize = 10.sp,
-                    fontWeight = FontWeight.Bold, letterSpacing = .7.sp)
-                OutlinedTextField(
-                    value = userId,
-                    onValueChange = { value ->
-                        lookupJob?.cancel()
-                        userId = value.filter { it.isDigit() }.take(15)
-                        confirmationVisible = false
-                        userAgreed = false
-                        profileState = WePlayProfileState.Idle
-                    },
-                    modifier = Modifier.fillMaxWidth(),
-                    singleLine = true,
-                    placeholder = { Text("Enter numeric WePlay ID", color = Color(0xFF858F9A)) },
-                    shape = RoundedCornerShape(12.dp),
-                    colors = OutlinedTextFieldDefaults.colors(
-                        focusedTextColor = Color(0xFFF0F2F4),
-                        unfocusedTextColor = Color(0xFFF0F2F4),
-                        focusedBorderColor = Color(0xFFBFC7D0),
-                        unfocusedBorderColor = Color(0xFF626D78),
-                        cursorColor = Color(0xFFBFC7D0)
-                    )
-                )
-                Button(
-                    onClick = { submitLookup(userId) },
-                    enabled = validId,
-                    modifier = Modifier.fillMaxWidth().height(46.dp),
-                    shape = RoundedCornerShape(12.dp),
-                    colors = ButtonDefaults.buttonColors(
-                        containerColor = Color(0xFFBFC7D0),
-                        contentColor = Color(0xFF090C10),
-                        disabledContainerColor = Color(0xFF343D47),
-                        disabledContentColor = Color(0xFF858F9A)
-                    )
-                ) {
-                    Text("CONTINUE TO ID CONFIRMATION", fontSize = 10.sp, fontWeight = FontWeight.ExtraBold)
+
+        when (val state = profileState) {
+            WePlayProfileState.Loading -> {
+                Spacer(Modifier.height(42.dp))
+                CircularProgressIndicator(color = Color(0xFFBFC7D0), strokeWidth = 3.dp)
+                Text("CONNECTING TO WEPLAY", color = Color(0xFFF0F2F4), fontSize = 16.sp, fontWeight = FontWeight.ExtraBold, letterSpacing = 1.sp)
+                Text("Fetching your account profile...", color = Color(0xFFA5AFB9), fontSize = 12.sp)
+                LinearProgressIndicator(modifier = Modifier.fillMaxWidth(.72f), color = Color(0xFFBFC7D0), trackColor = Color(0xFF343D47))
+                Text("PLEASE WAIT", color = Color(0xFF858F9A), fontSize = 9.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.2.sp)
+                OutlinedButton(onClick = { changeId() }) { Text("CANCEL · USE ANOTHER ID") }
+            }
+            is WePlayProfileState.UnverifiedFallback -> {
+                Text("IDENTITY REGISTRATION", color = Color(0xFF858F9A), fontSize = 10.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.7.sp)
+                Text("WePlay lookup unavailable", color = Color(0xFFF0F2F4), fontSize = 22.sp, fontWeight = FontWeight.ExtraBold)
+                Surface(modifier = Modifier.fillMaxWidth(), color = Color(0xFF171C22), shape = RoundedCornerShape(16.dp),
+                    border = androidx.compose.foundation.BorderStroke(1.dp, Color(0xFF626D78))) {
+                    Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                        Text(state.message, color = Color(0xFFA5AFB9), fontSize = 12.sp)
+                        Button(onClick = { submitLookup(state.uid) }, modifier = Modifier.fillMaxWidth(),
+                            colors = ButtonDefaults.buttonColors(containerColor = Color(0xFFBFC7D0), contentColor = Color(0xFF090C10))) {
+                            Text("RETRY LOOKUP")
+                        }
+                        OutlinedButton(onClick = { changeId() }, modifier = Modifier.fillMaxWidth()) { Text("USE ANOTHER ID") }
+                    }
                 }
             }
+            else -> {
+                Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(5.dp)) {
+                    Text("IDENTITY REGISTRATION", color = Color(0xFF858F9A), fontSize = 10.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.7.sp)
+                    Text("Connect WePlay", color = Color(0xFFF0F2F4), fontSize = 27.sp, fontWeight = FontWeight.ExtraBold)
+                    Text("Enter your WePlay ID, then confirm that the ID belongs to you.", color = Color(0xFFA5AFB9), fontSize = 12.sp)
+                }
+                Surface(modifier = Modifier.fillMaxWidth(), color = Color(0xFF171C22), shape = RoundedCornerShape(18.dp),
+                    border = androidx.compose.foundation.BorderStroke(1.dp, Color(0xFF626D78).copy(alpha = .7f))) {
+                    Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                            Text("WEPLAY ACCOUNT", color = Color(0xFFF0F2F4), fontSize = 12.sp, fontWeight = FontWeight.Bold, letterSpacing = .8.sp)
+                            Spacer(Modifier.weight(1f))
+                            Text("ID REQUIRED", color = Color(0xFFBFC7D0), fontSize = 9.sp, fontWeight = FontWeight.Bold)
+                        }
+                        Text("WEPLAY USER ID", color = Color(0xFFA5AFB9), fontSize = 10.sp, fontWeight = FontWeight.Bold, letterSpacing = .7.sp)
+                        OutlinedTextField(value = userId, onValueChange = { value ->
+                            userId = value.filter { it.isDigit() }.take(15)
+                            changeId()
+                        }, modifier = Modifier.fillMaxWidth(), singleLine = true,
+                            placeholder = { Text("Enter numeric WePlay ID", color = Color(0xFF858F9A)) },
+                            shape = RoundedCornerShape(12.dp),
+                            colors = OutlinedTextFieldDefaults.colors(
+                                focusedTextColor = Color(0xFFF0F2F4), unfocusedTextColor = Color(0xFFF0F2F4),
+                                focusedBorderColor = Color(0xFFBFC7D0), unfocusedBorderColor = Color(0xFF626D78),
+                                cursorColor = Color(0xFFBFC7D0)
+                            ))
+                        Button(onClick = { submitLookup(userId) }, enabled = validId,
+                            modifier = Modifier.fillMaxWidth().height(46.dp), shape = RoundedCornerShape(12.dp),
+                            colors = ButtonDefaults.buttonColors(containerColor = Color(0xFFBFC7D0), contentColor = Color(0xFF090C10),
+                                disabledContainerColor = Color(0xFF343D47), disabledContentColor = Color(0xFF858F9A))) {
+                            Text("VERIFY WEPLAY ID", fontSize = 10.sp, fontWeight = FontWeight.ExtraBold)
+                        }
+                    }
+                }
+                Text("NEXT: PERMISSION CENTER", color = Color(0xFF858F9A), fontSize = 9.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.2.sp)
+            }
         }
+        Spacer(Modifier.height(8.dp))
+    }
 
-        if (confirmationVisible) {
-            val verified = profileState as? WePlayProfileState.Verified
-            val isLoading = profileState is WePlayProfileState.Loading
-            Surface(
-                modifier = Modifier.fillMaxWidth(),
-                color = Color(0xFF171C22),
-                shape = RoundedCornerShape(16.dp),
-                border = androidx.compose.foundation.BorderStroke(1.dp, Color(0xFF858F9A))
-            ) {
-                Column(Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                    Text("CONFIRM YOUR WEPLAY ID", color = Color(0xFFF0F2F4),
-                        fontSize = 12.sp, fontWeight = FontWeight.Bold)
+    val verified = profileState as? WePlayProfileState.Verified
+    if (confirmationVisible && verified != null) {
+        androidx.compose.ui.window.Dialog(onDismissRequest = { changeId() }) {
+            Surface(modifier = Modifier.fillMaxWidth(), color = Color(0xFF171C22), shape = RoundedCornerShape(20.dp),
+                border = androidx.compose.foundation.BorderStroke(1.dp, Color(0xFF858F9A))) {
+                Column(Modifier.padding(16.dp).verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                    Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                        TextButton(onClick = { changeId() }, contentPadding = PaddingValues(0.dp)) {
+                            Text("‹  BACK", color = Color(0xFFBFC7D0), fontWeight = FontWeight.Bold)
+                        }
+                        Spacer(Modifier.weight(1f))
+                        TextButton(onClick = { changeId() }, contentPadding = PaddingValues(0.dp)) {
+                            Text("USE ANOTHER ID", color = Color(0xFFBFC7D0), fontSize = 10.sp, fontWeight = FontWeight.Bold)
+                        }
+                    }
+                    Text("CONFIRM YOUR WEPLAY ID", color = Color(0xFFF0F2F4), fontSize = 16.sp, fontWeight = FontWeight.ExtraBold)
                     Text("WEPLAY PROFILE", color = Color(0xFFA5AFB9), fontSize = 10.sp, fontWeight = FontWeight.Bold, letterSpacing = .8.sp)
-                    Row(
-                        Modifier.fillMaxWidth().background(Color(0xFF222932), RoundedCornerShape(12.dp)).padding(12.dp),
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(12.dp)
-                    ) {
-                        Box(
-                            Modifier.size(58.dp).background(Color(0xFF343D47), RoundedCornerShape(12.dp))
-                                .border(1.dp, Color(0xFF626D78), RoundedCornerShape(12.dp)),
-                            contentAlignment = Alignment.Center
-                        ) {
-                            val photoUrl = verified?.profilePicUrl
-                            if (!photoUrl.isNullOrBlank()) {
-                                coil.compose.AsyncImage(
-                                    model = coil.request.ImageRequest.Builder(LocalContext.current)
-                                        .data(photoUrl)
-                                        .diskCachePolicy(coil.request.CachePolicy.ENABLED)
-                                        .memoryCachePolicy(coil.request.CachePolicy.ENABLED)
-                                        .crossfade(true)
-                                        .build(),
-                                    contentDescription = "WePlay profile photo",
-                                    contentScale = androidx.compose.ui.layout.ContentScale.Crop,
-                                    modifier = Modifier.fillMaxSize().clip(RoundedCornerShape(12.dp))
-                                )
-                            } else if (isLoading) {
-                                CircularProgressIndicator(
-                                    modifier = Modifier.size(25.dp),
-                                    color = Color(0xFFBFC7D0),
-                                    strokeWidth = 2.dp
-                                )
+                    Row(Modifier.fillMaxWidth().background(Color(0xFF222932), RoundedCornerShape(12.dp)).padding(12.dp),
+                        verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                        Box(Modifier.size(64.dp).background(Color(0xFF343D47), RoundedCornerShape(12.dp))
+                            .border(1.dp, Color(0xFF626D78), RoundedCornerShape(12.dp)), contentAlignment = Alignment.Center) {
+                            if (!verified.profilePicUrl.isNullOrBlank()) {
+                                coil.compose.AsyncImage(model = coil.request.ImageRequest.Builder(context).data(verified.profilePicUrl).crossfade(true).build(),
+                                    contentDescription = "WePlay profile photo", contentScale = ContentScale.Crop,
+                                    modifier = Modifier.fillMaxSize().clip(RoundedCornerShape(12.dp)))
                             } else {
-                                Text("?", color = Color(0xFFBFC7D0), fontSize = 27.sp, fontWeight = FontWeight.Bold)
+                                Text("W", color = Color(0xFFBFC7D0), fontSize = 25.sp, fontWeight = FontWeight.Black)
                             }
                         }
                         Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                            Text(
-                                verified?.nickname?.let { "PROFILE: $it" } ?: "PROFILE: UNKNOWN",
-                                color = Color(0xFFF0F2F4), fontSize = 12.sp, fontWeight = FontWeight.Bold
-                            )
-                            Text(
-                                verified?.nickname?.let { "NICKNAME: $it" } ?: "NICKNAME: UNKNOWN",
-                                color = Color(0xFFA5AFB9), fontSize = 10.sp
-                            )
+                            Text(verified.nickname, color = Color(0xFFF0F2F4), fontSize = 14.sp, fontWeight = FontWeight.Bold)
+                            Text("UID: \${verified.uid}", color = Color(0xFFA5AFB9), fontSize = 11.sp)
                         }
                     }
-                    Column(
-                        Modifier.fillMaxWidth().background(Color(0xFF222932), RoundedCornerShape(10.dp)).padding(12.dp),
-                        verticalArrangement = Arrangement.spacedBy(7.dp)
-                    ) {
-                        Text("WEPLAY ID", color = Color(0xFFA5AFB9), fontSize = 9.sp, fontWeight = FontWeight.Bold)
-                        Text(userId, color = Color(0xFFF0F2F4), fontSize = 21.sp, fontWeight = FontWeight.Bold)
-                        HorizontalDivider(color = Color(0xFF626D78).copy(alpha = .5f))
-                        Text(
-                            verified?.charm?.let { "CHARMS: $it" } ?: "CHARMS: UNKNOWN",
-                            color = Color(0xFFF0F2F4), fontSize = 11.sp, fontWeight = FontWeight.Bold
-                        )
-                    }
-                    when (profileState) {
-                        WePlayProfileState.Loading -> {
-                            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                                CircularProgressIndicator(modifier = Modifier.size(15.dp), strokeWidth = 2.dp, color = Color(0xFFBFC7D0))
-                                Text("Verifying WePlay ID...", color = Color(0xFFBFC7D0), fontSize = 11.sp, fontWeight = FontWeight.Bold)
-                            }
-                        }
-                        is WePlayProfileState.Verified -> {
-                            Text("✓ PROFILE VERIFIED BY WEPLAY", color = Color(0xFF8FD5AE), fontSize = 10.sp, fontWeight = FontWeight.Bold)
-                        }
-                        else -> {
-                            Text(
-                                "Profile details and charms are temporarily unavailable. The ID shown above is the one you entered and has not been verified by WePlay.",
-                                color = Color(0xFFA5AFB9), fontSize = 11.sp
-                            )
+                    Surface(modifier = Modifier.fillMaxWidth(), color = Color(0xFF222932), shape = RoundedCornerShape(10.dp),
+                        border = androidx.compose.foundation.BorderStroke(1.dp, Color(0xFF626D78).copy(alpha = .55f))) {
+                        Row(Modifier.padding(13.dp), verticalAlignment = Alignment.CenterVertically) {
+                            Text("CHARMS", color = Color(0xFFA5AFB9), fontSize = 11.sp, fontWeight = FontWeight.Bold)
+                            Spacer(Modifier.weight(1f))
+                            Text(verified.charm, color = Color(0xFFF0F2F4), fontSize = 18.sp, fontWeight = FontWeight.ExtraBold)
                         }
                     }
-                    Surface(
-                        modifier = Modifier.fillMaxWidth(),
-                        color = Color(0xFF10151B),
-                        shape = RoundedCornerShape(10.dp),
-                        border = androidx.compose.foundation.BorderStroke(1.dp, Color(0xFF626D78).copy(alpha = .65f))
-                    ) {
-                        Column(Modifier.padding(10.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                            Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-                                Text("LIVE DEBUG CONSOLE", color = Color(0xFFBFC7D0), fontSize = 10.sp, fontWeight = FontWeight.ExtraBold, letterSpacing = .8.sp)
-                                Spacer(Modifier.weight(1f))
-                                Text(if (isLoading) "RUNNING" else if (verified != null) "SUCCESS" else "STOPPED", color = if (isLoading) Color(0xFFE4C77A) else if (verified != null) Color(0xFF8FD5AE) else Color(0xFFE58A8A), fontSize = 9.sp, fontWeight = FontWeight.Bold)
-                            }
-                            Column(
-                                Modifier.fillMaxWidth().heightIn(max = 230.dp).verticalScroll(rememberScrollState()),
-                                verticalArrangement = Arrangement.spacedBy(4.dp)
-                            ) {
-                                if (debugLogs.isEmpty()) {
-                                    Text("Waiting for verification…", color = Color(0xFF858F9A), fontSize = 10.sp)
-                                } else {
-                                    debugLogs.forEach { line ->
-                                        Text(line, color = if (line.contains("ERROR")) Color(0xFFFF9292) else if (line.contains("SUCCESS") || line.contains("FOUND")) Color(0xFF8FD5AE) else Color(0xFFBFC7D0), fontSize = 9.sp)
-                                    }
-                                }
-                            }
+                    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        Text("✓", color = Color(0xFF8FD5AE), fontSize = 20.sp, fontWeight = FontWeight.Black)
+                        Text("PROFILE FOUND", color = Color(0xFF8FD5AE), fontSize = 11.sp, fontWeight = FontWeight.Bold)
+                    }
+                    HorizontalDivider(color = Color(0xFF626D78).copy(alpha = .5f))
+                    Row(Modifier.fillMaxWidth().clickable { userAgreed = !userAgreed },
+                        verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        Checkbox(checked = userAgreed, onCheckedChange = { userAgreed = it },
+                            colors = CheckboxDefaults.colors(checkedColor = Color(0xFFBFC7D0), checkmarkColor = Color(0xFF090C10)))
+                        Text("I confirm this is my own WePlay ID and agree to continue.", color = Color(0xFFF0F2F4), fontSize = 11.sp)
+                    }
+                    Button(onClick = {
+                        if (userAgreed && verified.uid == userId) {
+                            onConfirmed(WePlayData(verified.uid, verified.nickname, verified.charm, verified.profilePicUrl))
                         }
-                    }
-                    Row(
-                        Modifier.fillMaxWidth().clickable(enabled = verified != null) {
-                            userAgreed = !userAgreed
-                        }.padding(vertical = 4.dp),
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(10.dp)
-                    ) {
-                        Checkbox(
-                            checked = userAgreed,
-                            enabled = verified != null,
-                            onCheckedChange = { userAgreed = it }
-                        )
-                        Text(
-                            "I confirm this is my own WePlay ID and agree to continue.",
-                            color = if (verified != null) Color(0xFFF0F2F4) else Color(0xFF858F9A),
-                            fontSize = 11.sp
-                        )
-                    }
-                    Button(
-                        onClick = {
-                            verified?.takeIf { it.uid == userId }?.let { data ->
-                                onConfirmed(WePlayData(data.uid, data.nickname, data.charm, data.profilePicUrl))
-                            }
-                        },
-                        enabled = userAgreed && verified?.uid == userId && !isLoading,
-                        modifier = Modifier.fillMaxWidth().height(46.dp),
+                    }, enabled = userAgreed && verified.uid == userId, modifier = Modifier.fillMaxWidth().height(46.dp),
                         shape = RoundedCornerShape(12.dp),
-                        colors = ButtonDefaults.buttonColors(
-                            containerColor = Color(0xFFBFC7D0),
-                            contentColor = Color(0xFF090C10),
-                            disabledContainerColor = Color(0xFF343D47),
-                            disabledContentColor = Color(0xFF858F9A)
-                        )
-                    ) {
+                        colors = ButtonDefaults.buttonColors(containerColor = Color(0xFFBFC7D0), contentColor = Color(0xFF090C10))) {
                         Text("I AGREE · CONTINUE", fontSize = 11.sp, fontWeight = FontWeight.ExtraBold)
                     }
                 }
             }
         }
-        Text("NEXT: PERMISSION CENTER", color = Color(0xFF858F9A), fontSize = 9.sp,
-            fontWeight = FontWeight.Bold, letterSpacing = 1.2.sp)
-        Spacer(Modifier.height(8.dp))
     }
 }
