@@ -52,13 +52,15 @@ class MainActivity : ComponentActivity() {
 }
 
 @Composable
-fun MatrixRain() {
+fun MatrixRain(enabled: Boolean = true) {
     val columns = 22
     val progress = remember { List(columns) { Animatable(Random.nextFloat()) } }
 
-    LaunchedEffect(Unit) {
-        progress.forEachIndexed { index, anim ->
-            launch { launchRain(anim, index) }
+    LaunchedEffect(enabled) {
+        if (enabled) {
+            progress.forEachIndexed { index, anim ->
+                launch { launchRain(anim, index) }
+            }
         }
     }
 
