@@ -2,7 +2,7 @@ name: AutoDraw Android Build
 
 on:
   push:
-    branches: [main]
+    branches: [main, backup-before-restore-1048-2027-01-02]
   workflow_dispatch:
 
 jobs:
@@ -16,7 +16,7 @@ jobs:
       - name: Checkout source
         uses: actions/checkout@v5
         with:
-          ref: main
+          ref: ${{ github.ref }}
           fetch-depth: 0
 
       - name: Setup Java
@@ -38,6 +38,12 @@ jobs:
         uses: gradle/actions/setup-gradle@v4
         with:
           gradle-version: '8.11.1'
+
+      - name: Run unit tests
+        run: gradle testDebugUnitTest
+
+      - name: Run Android lint
+        run: gradle lintDebug
 
       - name: Build Debug APK
         run: gradle assembleDebug
