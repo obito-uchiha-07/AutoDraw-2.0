@@ -91,7 +91,7 @@ private val ShellText: Color @Composable get() = MaterialTheme.colorScheme.onSur
 
 private enum class VyroxPage(val label: String, val icon: String) {
     HOME("Home", "⌂"), SMART_FRAME("Smart Drawing Frame", "▣"), DRAWING_VIEW("Drawing View", "◉"), SETTINGS("Settings", "⚙"),
-    HELP("Help & Support", "?"),
+    HELP("Help & Support", "?"), WEPLAY_PROFILE("WePlay Profile", "◎"),
     DRAWING("Drawing", "✎"), TOOLS("Image Tools", "◈"), QUEUE("Image Queue", "▤")
 }
 @Composable
@@ -282,6 +282,16 @@ private fun VyroxAppShellContent(theme: String, onThemeChange: (String) -> Unit)
     var savedWeplayId by remember(weplayPrefs) {
         mutableStateOf(weplayPrefs.getString("weplay_user_id", "").orEmpty())
     }
+    var savedWeplayNickname by remember(weplayPrefs) {
+        mutableStateOf(weplayPrefs.getString("weplay_nickname", "").orEmpty())
+    }
+    var savedWeplayCharm by remember(weplayPrefs) {
+        mutableStateOf(weplayPrefs.getString("weplay_charm", "").orEmpty())
+    }
+    var savedWeplayPhoto by remember(weplayPrefs) {
+        mutableStateOf(weplayPrefs.getString("weplay_profile_photo", "").orEmpty())
+    }
+    var showWePlayRegistration by remember { mutableStateOf(false) }
     var firstRunSetupComplete by remember(setupPrefs) {
         mutableStateOf(setupPrefs.getBoolean("first_run_complete", false))
     }
@@ -361,7 +371,7 @@ private fun VyroxAppShellContent(theme: String, onThemeChange: (String) -> Unit)
                     
                 }
                 HorizontalDivider(color = ShellViolet.copy(alpha = .48f))
-                listOf(VyroxPage.HOME, VyroxPage.SMART_FRAME, VyroxPage.DRAWING_VIEW, VyroxPage.SETTINGS, VyroxPage.HELP).forEachIndexed { index, item ->
+                listOf(VyroxPage.HOME, VyroxPage.SMART_FRAME, VyroxPage.DRAWING_VIEW, VyroxPage.WEPLAY_PROFILE, VyroxPage.SETTINGS, VyroxPage.HELP).forEachIndexed { index, item ->
                     var rowVisible by remember(item) { mutableStateOf(false) }
                     LaunchedEffect(drawer.isOpen, item) {
                         if (drawer.isOpen) { kotlinx.coroutines.delay(index * 32L); rowVisible = true }
@@ -522,16 +532,23 @@ private fun VyroxAppShellContent(theme: String, onThemeChange: (String) -> Unit)
             },
             bottomBar = {},
         ) { padding ->
-            if (!weplayRegistrationComplete) {
+            if (!weplayRegistrationComplete || (page == VyroxPage.WEPLAY_PROFILE && showWePlayRegistration)) {
                 VyroxWePlayRegistrationPage(
                     initialUserId = savedWeplayId,
-                    onConfirmed = { enteredId ->
+                    onConfirmed = { data ->
                         weplayPrefs.edit()
-                            .putString("weplay_user_id", enteredId)
+                            .putString("weplay_user_id", data.uid)
+                            .putString("weplay_nickname", data.nickname)
+                            .putString("weplay_charm", data.charm)
+                            .putString("weplay_profile_photo", data.profilePicUrl.orEmpty())
                             .putBoolean("registration_complete", true)
                             .apply()
-                        savedWeplayId = enteredId
+                        savedWeplayId = data.uid
+                        savedWeplayNickname = data.nickname
+                        savedWeplayCharm = data.charm
+                        savedWeplayPhoto = data.profilePicUrl.orEmpty()
                         weplayRegistrationComplete = true
+                        showWePlayRegistration = false
                     }
                 )
             } else if (!firstRunSetupComplete) {
@@ -589,6 +606,13 @@ private fun VyroxAppShellContent(theme: String, onThemeChange: (String) -> Unit)
                             VyroxPage.DRAWING, VyroxPage.TOOLS, VyroxPage.QUEUE -> Unit
                             VyroxPage.SETTINGS -> VyroxSettingsPage(theme, onThemeChange)
                             VyroxPage.HELP -> HelpSupportPage()
+                            VyroxPage.WEPLAY_PROFILE -> VyroxWePlayProfilePage(
+                                uid = savedWeplayId,
+                                nickname = savedWeplayNickname,
+                                charm = savedWeplayCharm,
+                                photoUrl = savedWeplayPhoto,
+                                onVerify = { showWePlayRegistration = true }
+                            )
                         }
                     }
             }
@@ -1021,9 +1045,67 @@ private fun HelpSupportPage() {
 
  
 @Composable
+private fun VyroxWePlayProfilePage(
+    uid: String,
+    nickname: String,
+    charm: String,
+    photoUrl: String,
+    onVerify: () -> Unit
+) {
+    Column(
+        Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(16.dp),
+        verticalArrangement = Arrangement.spacedBy(14.dp)
+    ) {
+        Text("WEPLAY PROFILE", color = ShellText, fontSize = 22.sp, fontWeight = FontWeight.Black, letterSpacing = .8.sp)
+        Text("Verified account details are saved locally on this device.", color = ShellMuted, fontSize = 12.sp)
+        Column(
+            Modifier.fillMaxWidth().background(ShellCard, RoundedCornerShape(16.dp))
+                .border(1.dp, ShellViolet.copy(alpha = .55f), RoundedCornerShape(16.dp)).padding(16.dp),
+            verticalArrangement = Arrangement.spacedBy(12.dp)
+        ) {
+            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                if (photoUrl.isNotBlank()) {
+                    coil.compose.AsyncImage(
+                        model = photoUrl,
+                        contentDescription = "WePlay profile photo",
+                        contentScale = ContentScale.Crop,
+                        modifier = Modifier.size(66.dp).clip(RoundedCornerShape(13.dp))
+                    )
+                } else {
+                    Box(Modifier.size(66.dp).background(MaterialTheme.colorScheme.surfaceVariant, RoundedCornerShape(13.dp)),
+                        contentAlignment = Alignment.Center) {
+                        Text("W", color = ShellText, fontSize = 25.sp, fontWeight = FontWeight.Bold)
+                    }
+                }
+                Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
+                    Text(nickname.ifBlank { "No verified profile" }, color = ShellText, fontSize = 16.sp, fontWeight = FontWeight.Bold)
+                    Text(if (uid.isBlank()) "No WePlay ID saved" else "WEPLAY ID · $uid",
+                        color = ShellMuted, fontSize = 10.sp, fontWeight = FontWeight.Bold)
+                }
+            }
+            HorizontalDivider(color = ShellViolet.copy(alpha = .3f))
+            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+                Text("CHARMS", color = ShellMuted, fontSize = 11.sp, fontWeight = FontWeight.Bold)
+                Text(charm.ifBlank { "Not available" }, color = ShellText, fontSize = 12.sp, fontWeight = FontWeight.Bold)
+            }
+            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+                Text("STATUS", color = ShellMuted, fontSize = 11.sp, fontWeight = FontWeight.Bold)
+                Text(if (uid.isNotBlank() && nickname.isNotBlank()) "SAVED PROFILE" else "NOT VERIFIED",
+                    color = if (uid.isNotBlank() && nickname.isNotBlank()) Color(0xFF8FD5AE) else ShellMuted,
+                    fontSize = 10.sp, fontWeight = FontWeight.Bold)
+            }
+        }
+        Button(onClick = onVerify, modifier = Modifier.fillMaxWidth().height(48.dp)) {
+            Text(if (uid.isBlank()) "VERIFY WEPLAY ID" else "VERIFY / UPDATE WEPLAY ID",
+                fontWeight = FontWeight.ExtraBold, fontSize = 11.sp)
+        }
+    }
+}
+
+@Composable
 private fun VyroxWePlayRegistrationPage(
     initialUserId: String,
-    onConfirmed: (String) -> Unit
+    onConfirmed: (WePlayData) -> Unit
 ) {
     var userId by rememberSaveable { mutableStateOf(initialUserId) }
     var confirmationVisible by rememberSaveable { mutableStateOf(false) }
@@ -1050,12 +1132,13 @@ private fun VyroxWePlayRegistrationPage(
         modifier = Modifier.size(1.dp).alpha(0.01f)
     )
 
+    val latestWebView by rememberUpdatedState(webView)
+    val latestLookupJob by rememberUpdatedState(lookupJob)
     DisposableEffect(Unit) {
         onDispose {
-            lookupJob?.cancel()
-            webView?.stopLoading()
-            webView?.destroy()
-            webView = null
+            latestLookupJob?.cancel()
+            latestWebView?.stopLoading()
+            latestWebView?.destroy()
         }
     }
 
@@ -1075,16 +1158,17 @@ private fun VyroxWePlayRegistrationPage(
 
         lookupJob = lookupScope.launch {
             try {
-                var attachedWebView = webView
-                repeat(60) {
-                    if (attachedWebView == null) {
-                        kotlinx.coroutines.delay(50L)
-                        attachedWebView = webView
-                    }
+                var host = webView
+                var attempts = 0
+                while (host == null && attempts < 60) {
+                    kotlinx.coroutines.delay(50L)
+                    host = webView
+                    attempts++
                 }
-                val host = attachedWebView
+                val readyWebView = host
                     ?: throw IllegalStateException("Profile checker is not ready. Please try again.")
-                val data = WePlayWebViewScraper.lookup(uid, host)
+                val data = WePlayWebViewScraper.lookup(uid, readyWebView)
+                if (data.uid != uid) throw IllegalStateException("WePlay returned a different ID.")
                 profileCache[uid] = android.os.SystemClock.elapsedRealtime() to data
                 profileState = WePlayProfileState.Verified(
                     data.uid, data.nickname, data.charm, data.profilePicUrl
@@ -1292,8 +1376,12 @@ private fun VyroxWePlayRegistrationPage(
                         )
                     }
                     Button(
-                        onClick = { onConfirmed(userId) },
-                        enabled = userAgreed && verified != null && !isLoading,
+                        onClick = {
+                            verified?.takeIf { it.uid == userId }?.let { data ->
+                                onConfirmed(WePlayData(data.uid, data.nickname, data.charm, data.profilePicUrl))
+                            }
+                        },
+                        enabled = userAgreed && verified?.uid == userId && !isLoading,
                         modifier = Modifier.fillMaxWidth().height(46.dp),
                         shape = RoundedCornerShape(12.dp),
                         colors = ButtonDefaults.buttonColors(
